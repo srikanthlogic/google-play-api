@@ -145,6 +145,7 @@ Sunset: Wed, 01 Jan 2026 00:00:00 GMT
         <tr><td>402</td><td><code>INSUFFICIENT_CREDITS</code></td><td>The org ledger cannot cover the endpoint's cost. Nothing is charged.</td></tr>
         <tr><td>402</td><td><code>ANONYMOUS_QUOTA_EXHAUSTED</code></td><td>A keyless caller has spent the per-IP daily allowance (<code>GPLAY_ANON_DAILY_CREDITS</code>, 100 by default).</td></tr>
         <tr><td>403</td><td><code>KEY_REVOKED</code></td><td>The key exists but was revoked. Create a new one with <code>npm run apikey -- create</code>.</td></tr>
+        <tr><td>401</td><td><code>KEY_EXPIRED</code></td><td>The key is past its rotation grace period (<code>grace_until</code>). Use the replacement key issued by <code>rotate</code>.</td></tr>
         <tr><td>429</td><td><code>RATE_LIMITED</code></td><td>The plan's requests-per-minute ceiling was hit. <code>Retry-After</code> is set in seconds.</td></tr>
       </tbody>
     </table>
