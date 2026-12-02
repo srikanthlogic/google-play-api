@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Top-ups with XLM — Google Play API Docs</title>
+  <link rel="stylesheet" href="/docs/css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/docs/">gplay<span class="accent">api</span></a>
+    <nav>
+      <a href="/docs/">Home</a>
+      <a href="/docs/endpoints.html">Endpoints</a>
+      <a href="/docs/graphql.html">GraphQL</a>
+      <a href="/docs/errors.html">Errors</a>
+      <a href="/docs/throttling.html">Throttling</a>
+      <a href="/docs/pricing.html">Pricing</a>
+      <a href="/docs/billing.html">Top-ups</a>
+      <a href="/docs/auth.html">Auth</a>
+      <a href="/docs/localization.html">Localization</a>
+      <a href="/docs/deployment.html">Deployment</a>
+      <a href="/docs/roadmap.html">v2 Roadmap</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>Top-ups with XLM</h1>
+    <p class="lead">Credits are bought with Stellar lumens (XLM) until a card
+      processor is worth its fee. One receiving account, one memo per invoice.
+      No platform sits in the middle, so nothing is deducted beyond the network
+      fee — currently 0.00001 XLM per transaction.</p>
+
+    <h2>Why crypto first</h2>
+    <table>
+      <tr><th>Rail</th><th>Fee on a top-up</th><th>Notes</th></tr>
+      <tr><td>Stellar, direct to our account</td><td>0 % + ~0.00001 XLM</td><td>What we run. Settlement in ~5 s, no chargebacks, we reconcile from the ledger.</td></tr>
+      <tr><td>BTCPay Server (self-hosted)</td><td>0 %</td><td>Free software, but a server, a node and an on-call rotation we do not have yet.</td></tr>
+      <tr><td>NOWPayments</td><td>~0.5–1.5 %</td><td>Custodial; handles many coins and fiat off-ramp.</td></tr>
+      <tr><td>CoinGate / Coinbase Commerce / BitPay</td><td>~1 %, BitPay 1–2 % + $0.25</td><td>More integration surface than a top-up rail needs.</td></tr>
+      <tr><td>Cards (Stripe)</td><td>2.9 % + $0.30 + currency</td><td>The right answer once volume justifies subscriptions and invoices.</td></tr>
+    </table>
+
+    <p>A $5 top-up costs 15 cents on a card and effectively nothing on Stellar.
+      For an API sold in small increments to developers, that difference is the
+      margin.</p>
+
+    <h2>Buying credits</h2>
+    <p>Ask for an invoice with the key you already have. The call is free — a
+      customer at zero balance must still be able to reach the screen that
+      refills it.</p>
+
+    <pre><code>curl -X POST https://gplayapiv2.fly.dev/v2/me/topup \
+  -H "authorization: Bearer gpa_&lt;prefix&gt;_&lt;secret&gt;" \
+  -H "content-type: application/json" \
+  -d '{"credits": 5000}'</code></pre>
+
+    <p>The response is everything a wallet needs:</p>
+
+    <pre><code>{
+  "id": "inv_q65x5s",
+  "credits": 5000,
+  "amountXlm": "10.0000000",
+  "status": "pending",
+  "payTo": {
+    "address": "G…",
+    "memo": "GPANZVMUK4FYS",
+    "amountXlm": "10.0000000",
+    "asset": "XLM"
+  },
+  "expiresAt": "2026-12-02T15:05:00.000Z",
+  "reused": false
+}</code></pre>
+
+    <p>Send exactly <code>amountXlm</code> in native XLM to
+      <code>payTo.address</code> with <code>payTo.memo</code> set as a
+      <strong>text memo (memo type 1)</strong>. The memo is what identifies your
+      org — a payment without it cannot be reconciled and is not credited
+      automatically.</p>
+
+    <p>Refreshing a payment page reuses the same invoice for 15 minutes and
+      refreshes it for 30, so re-rendering cannot mint a second memo.</p>
+
+    <h2>When the credits land</h2>
+    <p>A watcher polls the receiving account every few minutes, matches each
+      incoming payment to its invoice by memo, and grants the credits once.
+      Replays are harmless: the transaction hash is unique in the ledger, so the
+      second run credits nothing.</p>
+
+    <p>Wallets are not equally good at this. Exchanges routinely strip memos on
+      withdrawal — if you top up from an exchange, send to a wallet you control
+      first, then to us with the memo attached.</p>
+
+    <h2>What is deliberately not handled</h2>
+    <ul>
+      <li><strong>Partial payments.</strong> A payment below the invoice amount
+        is recorded but not credited; send the remainder and the full invoice
+        is credited once the total clears.</li>
+      <li><strong>Overpayments.</strong> The invoice is credited once; the
+        excess stays on the account. Tell us if that matters at your volume.</li>
+      <li><strong>Refunds.</strong> Credits are refunded in XLM to the sending
+        address, at our discretion, within 30 days of the request.</li>
+      <li><strong>Other assets.</strong> XLM only for now. USDC on Stellar is a
+        one-line change and a price feed we have not built.</li>
+      <li><strong>Automatic pricing.</strong> The XLM price per 1,000 credits
+        is a configured number, not a live feed. It moves when we change it,
+        and only between invoices.</li>
+    </ul>
+
+    <h2>Checking what you bought</h2>
+    <p><code>GET /v2/me/invoices</code> lists your last ten invoices with their
+      status; <code>GET /v2/me/credits</code> shows the resulting balance. Both
+      are free.</p>
+
+    <h2>Operating the rail</h2>
+    <pre><code>XLM_ADDRESS=G…                 # receiving account
+XLM_PER_1000_CREDITS=2         # price per 1,000 credits
+HORIZON_URL=https://horizon.stellar.org
+
+npm run topup -- create --org demo --credits 5000   # operator-side invoice
+npm run watch:xlm -- --dry-run                      # see matches, credit nothing
+npm run watch:xlm                                   # credit and expire</code></pre>
+
+    <p>Without <code>XLM_ADDRESS</code> the endpoint answers
+      <code>503</code> with <code>about:blank#TOPUPS_NOT_CONFIGURED</code>
+      rather than pretending the rail exists.</p>
+  </main>
+
+  <footer>
+    <p>google-play-api v2 — MIT. Numbers on this page are checked against
+      <code>lib/billing/xlm.js</code> and the enforced credit table, not
+      copied from a pitch deck.</p>
+  </footer>
+  <script src="/docs/js/main.js"></script>
+</body>
+</html>

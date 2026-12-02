@@ -45,11 +45,31 @@ Sessions must not become a second auth system: dashboard auth is cookie+session 
 
 **Gate (not yet met):** a new user reaches a working key in under 2 minutes with no operator involvement; a revoked key 401s within 5 s at the edge; usage rows reconcile exactly to ledger debits for a 24 h window; dashboard shows the same numbers as `/v2/me/credits`. Today only the middle two hold.
 
-## R3 — Money
+## R3 — Money — **crypto first, cards when they earn their fee**
 
-`D5` published cost table + free tier · `D6` Stripe credit packs + webhook top-up (idempotent on event id) · 402 semantics finalized (don't charge validation 400s, do charge authed 404 lookups) · `D11` ToS + abuse controls (key sharing, card testing) · `D12` audit log for key and credit events.
+Shipped 2026-12-02: `D6a` XLM top-ups on Stellar. One receiving account, one
+memo per invoice, stroops end to end (no float decides whether a customer is
+credited), `POST /v2/me/topup` free for the customer at zero balance,
+`GET /v2/me/invoices`, and a watcher whose idempotency is the ledger's unique
+`xlm:<tx>` request id. A deployment without `XLM_ADDRESS` answers
+`503 about:blank#TOPUPS_NOT_CONFIGURED` instead of a mystery 500.
 
-**Gate:** a Stripe test-mode purchase credits the wallet once, and a replayed webhook credits nothing; insufficient balance returns 402 with `…/insufficient-credits` and never calls upstream; every credit mutation has an audit row with actor and request id; a public pricing page matches the enforced table row for row.
+Why not Stripe first: a $5 top-up costs 2.9 % + $0.30 on a card and ~nothing on
+Stellar, and we have no merchant entity to invoice from yet. Stripe (`D6`)
+stays queued behind the trigger — monthly subscriptions, or a customer who
+cannot hold XLM — not behind a date.
+
+**Open in R3:** live price feed for XLM/credits (today a configured number) ·
+receipt email on credit (needs the Gmail transport) · refund runbook in XLM ·
+`D11` abuse controls (key sharing, card-less signup farming) · `D12` audit rows
+for money events, not just key events.
+
+**Gate:** a payment with the invoice memo credits exactly once and a replayed
+watcher run credits nothing (proven on Stellar testnet 2026-12-02, tx
+`6349f6f2…`); a payment with no memo or the wrong memo credits nothing and is
+visible in the watcher summary; an underpaid invoice is recorded as `short`
+and credited when the remainder lands; the public pricing page and
+`lib/plans.js` agree row for row.
 
 ## R4 — Reliability at the scale the price implies
 

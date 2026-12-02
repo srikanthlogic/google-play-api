@@ -170,6 +170,7 @@ Copy `.env.sample` to `.env`:
 
 ## v2 SaaS Substrate (M3)
 
+- **Money is XLM, not cards (for now).** Credits are bought on Stellar: one receiving account (`XLM_ADDRESS`), one memo per invoice (`invoices` table, migration 003), amounts in stroops — never floats. `POST /v2/me/topup` is free (a broke customer must reach the refill screen), `GET /v2/me/invoices` lists them, and `npm run watch:xlm` reconciles from Horizon; idempotency is the ledger's unique `xlm:<tx>` request id. Stripe is `D6`, triggered by subscriptions or a customer who cannot hold XLM, not by a date. Docs: `docs/billing.html`.
 - **Database is Neon PostgreSQL**, the only engine. `DATABASE_URL` is the single knob; `scripts/db-migrate.mjs` (also `npm run db:migrate`) applies `lib/store/migrations/*.sql` idempotently and migrations also run on boot. Never reintroduce a second dialect (SQLite/pg-mem) — the suites must exercise the engine production runs.
 - **`GPLAY_STORE=off`** disables storage: `/v2` auth and credit metering stand down, `/v2/readyz` reports `storage: off`. That is the correct state for any deploy without `DATABASE_URL`, and it must never crash boot.
 - **`GPLAY_AUTH_MODE`**: `optional` (default; keys honoured, anonymous callers metered per IP hash and capped by `GPLAY_ANON_DAILY_CREDITS`), `required` (401 without a key), `off`.

@@ -31,7 +31,9 @@ import {
   ChangesReportSchema,
   MeCreditsSchema,
   MeUsageSchema,
-  MeKeysSchema
+  MeKeysSchema,
+  InvoiceSchema,
+  MeInvoicesSchema
 } from '../lib/schemas.js';
 import { z } from 'zod';
 
@@ -85,6 +87,9 @@ const RESPONSES = {
   MeCredits: MeCreditsSchema,
   MeUsage: MeUsageSchema,
   MeKeys: MeKeysSchema,
+  Invoice: InvoiceSchema,
+  MeInvoices: MeInvoicesSchema,
+  TopupRequest: z.object({ credits: z.number().int().positive() }),
   Problem: ProblemSchema,
   LegacyError: z.object({ error: z.string(), message: z.string(), url: z.string().optional() }),
   DevHelp: z.object({ message: z.string(), example: z.string() })
@@ -188,6 +193,17 @@ const META = {
   },
   '/me/keys': {
     get: { summary: 'Keys belonging to the authenticated org (prefix + last four only)', tags: ['me'], ok: 'MeKeys' }
+  },
+  '/me/topup': {
+    post: {
+      summary: 'Buy credits with XLM — returns the invoice to pay (address, memo, amount)',
+      tags: ['billing'],
+      ok: 'Invoice',
+      body: 'TopupRequest'
+    }
+  },
+  '/me/invoices': {
+    get: { summary: 'Recent XLM invoices for the authenticated org', tags: ['billing'], ok: 'MeInvoices' }
   }
 };
 
@@ -242,6 +258,13 @@ function buildOperation (method, meta) {
         ...(COMMON_QUERY_DOCS[q] || { schema: { type: 'string' } })
       }))
     ];
+  }
+
+  if (meta.body) {
+    op.requestBody = {
+      required: true,
+      content: { 'application/json': { schema: ref(meta.body) } }
+    };
   }
 
   if (meta.raw) {
