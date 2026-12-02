@@ -184,8 +184,12 @@ app.use((err, req, res, _next) => {
 
 async function boot() {
   const store = getStore();
-  await store.migrate();
-  logger.info(`Store ready (${process.env.GPLAY_STORE || (process.env.DATABASE_URL ? 'postgres' : 'memory')})`);
+  if (store) {
+    await store.migrate();
+    logger.info(`Store ready (${process.env.GPLAY_STORE || (process.env.DATABASE_URL ? 'postgres' : 'off')})`);
+  } else {
+    logger.warn('Storage disabled (GPLAY_STORE=off): /v2 auth and credit metering are off');
+  }
 
   const server = app.listen(port, () => {
     logger.info(`Server started on port ${port}`);
