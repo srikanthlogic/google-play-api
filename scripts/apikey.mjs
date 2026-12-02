@@ -123,6 +123,15 @@ async function create(store, flags) {
     org.plan = planName;
   }
 
+  const maxKeys = getPlan(org.plan).maxKeys;
+  const { count } = await store.one(
+    'SELECT COUNT(*) AS count FROM api_keys WHERE org_id = ? AND status = \'active\'',
+    [org.id]
+  );
+  if (Number(count) >= maxKeys) {
+    throw new Error(`org ${orgName} already holds ${count} active keys (plan ${org.plan} allows ${maxKeys}); revoke one first`);
+  }
+
   const generated = newKey();
   await store.exec(
     `INSERT INTO api_keys (id, org_id, name, prefix, last4, hash, status, created_at)
