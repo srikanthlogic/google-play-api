@@ -33,13 +33,17 @@ Tests run against a real PostgreSQL (`TEST_DATABASE_URL`, one schema per test, C
 
 **Still open on this rung:** the Fly dev/prod apps run with `GPLAY_STORE=off` until `DATABASE_URL` and `GPLAY_IP_SALT` are set as app secrets; key rotation with a 24 h grace window; per-key IP allowlist.
 
-## R2 — Accounts and self-serve keys
+## R2 — Accounts and self-serve keys — **half climbed (2026-12-02)**
 
-`D2` orgs/workspaces + signup · `D3` rotate with 24 h grace + per-key IP allowlist · `D7` usage dashboard (credits over time, cost by endpoint) · `D9` `/v2/me/usage`, `/v2/me/credits`, `/v2/me/keys` · `E2` cache store behind an interface (LRU now, Redis when there is a second instance) · `E3` background jobs (monthly allowance refill, expired-key sweep, cache warm) · `E5` admin read surface.
+Shipped: `D3` (create/list/revoke/rotate with a configurable grace window, per-key IP allowlist, plan key ceiling, `audit_events` trail) and `D9` (`/v2/me/credits`, `/v2/me/usage`, `/v2/me/keys`, free to read, org-scoped). Gate script: `npm run accept:r2`, run in CI on every PR — it drives a real server against a real database and asserts rotation, grace expiry, immediate revocation, allowlist refusal, and cross-org isolation.
+
+Open: `D2` signup (needs an email transport decision — SMTP env vars vs magic link through an existing provider; without one, signup cannot verify and key farms open), `D7` dashboard (needs `D2` sessions to be honest), `E2` cache interface, `E3` expired-key sweep and a scheduler for the monthly refill (the refill itself ships as `npm run refill`, idempotent per org per month via a `monthly:<org>:<YYYY-MM>` ledger id), `E5` admin reads.
+
+Known cost to fix in R4: the auth middleware reads `api_keys` on every request, so revocation is instant but each call pays a database round trip. A ≤2 s positive-only cache keeps both promises; do not add a longer TTL.
 
 Sessions must not become a second auth system: dashboard auth is cookie+session for humans, API keys stay the only machine credential. Signup without email verification invites key farms — verify before a key is issued; abuse controls land in R3 with the money.
 
-**Gate:** a new user reaches a working key in under 2 minutes with no operator involvement; a revoked key 401s within 5 s at the edge; usage rows reconcile exactly to ledger debits for a 24 h window; dashboard shows the same numbers as `/v2/me/credits`.
+**Gate (not yet met):** a new user reaches a working key in under 2 minutes with no operator involvement; a revoked key 401s within 5 s at the edge; usage rows reconcile exactly to ledger debits for a 24 h window; dashboard shows the same numbers as `/v2/me/credits`. Today only the middle two hold.
 
 ## R3 — Money
 

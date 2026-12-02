@@ -16,7 +16,8 @@
     "test:unit": "node --test --experimental-test-module-mocks --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=test/junit-unit.xml test/*.test.js",
     "pretest": "npm run test:unit",
     "test:unit:coverage": "c8 --reporter=text --reporter=lcov --reporter=json-summary node --test --experimental-test-module-mocks test/*.test.js",
-    "accept:r2": "node scripts/r2-acceptance.mjs"
+    "accept:r2": "node scripts/r2-acceptance.mjs",
+    "refill": "node scripts/monthly-refill.mjs"
   },
   "author": "Facundo Olano",
   "license": "ISC",
