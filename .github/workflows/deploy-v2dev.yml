@@ -23,6 +23,26 @@ env:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    services:
+      # bruno/test.js boot a real server, and the storage tests need a real
+      # PostgreSQL — the same engine as Neon.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: gplay
+          POSTGRES_PASSWORD: gplay
+          POSTGRES_DB: gplay_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gplay -d gplay_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://gplay:gplay@127.0.0.1:5432/gplay_test
+      DATABASE_URL: postgres://gplay:gplay@127.0.0.1:5432/gplay_test
+      GPLAY_AUTH_MODE: off
     steps:
       - name: Check out source
         uses: actions/checkout@v4

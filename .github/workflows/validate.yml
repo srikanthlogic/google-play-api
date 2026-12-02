@@ -17,7 +17,24 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    services:
+      # Storage tests run against a real PostgreSQL, the same engine as Neon.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: gplay
+          POSTGRES_PASSWORD: gplay
+          POSTGRES_DB: gplay_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gplay -d gplay_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://gplay:gplay@127.0.0.1:5432/gplay_test
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -42,7 +59,12 @@ jobs:
       - name: Generate OpenAPI document
         run: npm run generateoas
 
+      # The HTTP collections exercise the routes, not the metering; keep auth off
+      # there so a missing key never turns a contract test red.
       - name: Run API tests
+        env:
+          DATABASE_URL: postgres://gplay:gplay@127.0.0.1:5432/gplay_test
+          GPLAY_AUTH_MODE: off
         run: ${{ inputs.run-coverage && 'npm run test:coverage' || 'npm test' }}
 
       - name: Publish test results (JUnit)
