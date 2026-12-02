@@ -108,7 +108,7 @@ On the `/v2` base path (`req.baseUrl === '/v2'`), responses are validated agains
 ├── scripts/               # generate-oas.mjs, smoke.js, ci-summary.js
 ├── bruno/                 # Bruno API collections (GPlayAPIUnitTests, GooglePlayAPI)
 ├── docs/                  # Static documentation microsite served at /docs/
-├── v2-plan/               # v2 planning docs (DEFICIENCIES.md, ...)
+├── v2-plan/               # v2 planning docs (SAAS-LADDER.md is the active plan, DEFICIENCIES.md the upstream ledger)
 ├── PostmanCollections/    # Legacy Postman collection (superseded by scripts/generate-oas.mjs)
 ├── openapi/               # Generated OpenAPI 3.1 spec (gitignored, regenerated in CI)
 ├── fly.toml               # Fly.io config (dev instance: gplayapidev)
@@ -167,6 +167,16 @@ Copy `.env.sample` to `.env`:
 | `UPSTREAM_TIMEOUT_MS` | 15000 | Per-call timeout budget for scraper calls |
 | `UPSTREAM_TIMEOUT_RETRY_AFTER` | 5 | Seconds advertised in `Retry-After` on 504 |
 | `GRAPHQL_MAX_DEPTH` | 10 | Max nested field selection depth for `/v2/graphql` queries (over-deep → HTTP 400) |
+
+## v2 SaaS Substrate (M3)
+
+- **Database is Neon PostgreSQL**, the only engine. `DATABASE_URL` is the single knob; `scripts/db-migrate.mjs` (also `npm run db:migrate`) applies `lib/store/migrations/*.sql` idempotently and migrations also run on boot. Never reintroduce a second dialect (SQLite/pg-mem) — the suites must exercise the engine production runs.
+- **`GPLAY_STORE=off`** disables storage: `/v2` auth and credit metering stand down, `/v2/readyz` reports `storage: off`. That is the correct state for any deploy without `DATABASE_URL`, and it must never crash boot.
+- **`GPLAY_AUTH_MODE`**: `optional` (default; keys honoured, anonymous callers metered per IP hash and capped by `GPLAY_ANON_DAILY_CREDITS`), `required` (401 without a key), `off`.
+- **Keys** are `gpa_<prefix>_<secret>`; only the scrypt hash is stored. Operator CLI: `node scripts/apikey.mjs create|list|revoke|grant`. Self-serve signup does not exist yet (R2 in `v2-plan/SAAS-LADDER.md`).
+- **Ledger is append-only**; balance is `SUM(delta)`, debits run under a row lock, `request_id` is unique so a retried request is charged once.
+- **Tests need a real database**: `TEST_DATABASE_URL` (CI provisions `postgres:17`; locally `postgres://gplay:gplay@127.0.0.1:5432/gplay_test`). Suites skip loudly without it rather than passing against different semantics.
+- **Deploy requires the secret**: `flyctl secrets set DATABASE_URL=... GPLAY_IP_SALT=... -a gplayapiv2` before metering works in that environment.
 
 ## Deployment (Fly.io)
 
