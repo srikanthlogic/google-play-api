@@ -62,6 +62,11 @@ jobs:
       - name: Lint (enforce)
         run: npx eslint .
 
+      # npm <=10 posts the retired /-/npm/v1/security/audits/quick endpoint and gets
+      # HTTP 400 'Invalid package tree' — npm 11 uses the bulk advisory endpoint (#203).
+      - name: Ensure npm 11 (bulk advisory endpoint)
+        run: npm install -g npm@11
+
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
 
