@@ -158,9 +158,20 @@ app.use((req, res, next) => {
 
 app.use((err, req, res, _next) => {
   const status = getErrorStatusCode(err);
-  logger.error({ error: err.message, stack: err.stack, code: err.code, status }, 'Request error');
+  // A client error is not an incident: log 4xx below error level so the ops
+  // agent's level>=50 -> 5xx rule stops filing HIGH issues for 404s (#211).
+  const level = status >= 500 ? 'error' : (status === 404 ? 'debug' : 'warn');
+  logger[level]({
+    error: err.message,
+    stack: status >= 500 ? err.stack : undefined,
+    code: err.code,
+    statusCode: status,
+    status,
+    method: req.method,
+    path: req.originalUrl
+  }, 'Request error');
   if (err.issues) {
-    logger.error({ schemaIssues: err.issues }, 'Schema validation failure');
+    logger.warn({ schemaIssues: err.issues, statusCode: 400 }, 'Schema validation failure');
   }
   const problem = problemDetails(err, req, status);
   res.status(status);
