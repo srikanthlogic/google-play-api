@@ -94,12 +94,19 @@ app.get('/v2/healthz', function (req, res) {
   res.json({ status: 'ok' });
 });
 
-app.get('/v2/readyz', async function (req, res, next) {
+app.get('/v2/readyz', async function (req, res, _next) {
+  const store = getStore();
+  if (!store) {
+    // Readiness means "can serve /v2", not "has a database": scraping works
+    // without storage, auth and metering simply stand down.
+    res.json({ status: 'ready', storage: 'off' });
+    return;
+  }
   try {
-    await getStore().one('SELECT 1 AS ok');
-    res.json({ status: 'ready' });
+    await store.one('SELECT 1 AS ok');
+    res.json({ status: 'ready', storage: 'postgres' });
   } catch (err) {
-    next(new Error(`storage not ready: ${err.message}`));
+    res.status(503).json({ status: 'degraded', storage: 'unreachable', detail: err.message });
   }
 });
 
