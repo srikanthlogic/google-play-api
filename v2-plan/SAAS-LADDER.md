@@ -37,7 +37,19 @@ Tests run against a real PostgreSQL (`TEST_DATABASE_URL`, one schema per test, C
 
 Shipped: `D3` (create/list/revoke/rotate with a configurable grace window, per-key IP allowlist, plan key ceiling, `audit_events` trail) and `D9` (`/v2/me/credits`, `/v2/me/usage`, `/v2/me/keys`, free to read, org-scoped). `G2` (CORS: `X-API-Key` accepted in preflight, metering/cache headers exposed, no credentials with a wildcard origin, 10-minute preflight cache). Gate script: `npm run accept:r2`, run in CI on every PR — it drives a real server against a real database and asserts rotation, grace expiry, immediate revocation, allowlist refusal, and cross-org isolation.
 
-Open: `D2` signup (needs an email transport decision — SMTP env vars vs magic link through an existing provider; without one, signup cannot verify and key farms open), `D7` dashboard (needs `D2` sessions to be honest), `E2` cache interface, `E3` expired-key sweep and a scheduler for the monthly refill (the refill itself ships as `npm run refill`, idempotent per org per month via a `monthly:<org>:<YYYY-MM>` ledger id), `E5` admin reads.
+Open: `D2` signup — **decided 2026-12-02: magic link over Gmail.** One transport
+(Gmail SMTP app password, `GMAIL_SMTP_USER` + `GMAIL_SMTP_APP_PASSWORD`) rather
+than a transactional-email vendor, because the operator already owns the inbox
+and a signup volume of tens per week does not justify a vendor onboarding.
+Shape: `POST /api/signup` (email) → row in `login_tokens` (scrypt hash of a
+32-byte token, 15 min TTL, single use, one live token per email) → mail with
+`https://…/verify?t=…` → `GET /api/verify` consumes the token, creates
+`users` + an org on the free plan, issues the first key (shown once), sets an
+HttpOnly session cookie. Machine auth stays API keys; the cookie only ever
+unlocks the dashboard. Blocked on one thing only: the app password as a Fly
+secret — without it, signup cannot verify and key farms open.
+
+Also open on this rung: `D7` dashboard (needs `D2` sessions to be honest), `E2` cache interface, `E3` expired-key sweep and a scheduler for the monthly refill (the refill itself ships as `npm run refill`, idempotent per org per month via a `monthly:<org>:<YYYY-MM>` ledger id), `E5` admin reads.
 
 Known cost to fix in R4: the auth middleware reads `api_keys` on every request, so revocation is instant but each call pays a database round trip. A ≤2 s positive-only cache keeps both promises; do not add a longer TTL.
 
