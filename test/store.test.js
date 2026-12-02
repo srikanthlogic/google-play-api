@@ -45,7 +45,7 @@ test('the driver migrates idempotently and exposes the full interface', async (t
   await store.migrate();
 
   const rows = await store.all('SELECT version FROM schema_migrations ORDER BY version');
-  assert.deepEqual(rows.map((row) => Number(row.version)), [1]);
+  assert.deepEqual(rows.map((row) => Number(row.version)), [1, 2]);
 });
 
 test('the base Store class documents the contract by throwing', async () => {

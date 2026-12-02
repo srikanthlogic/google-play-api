@@ -64,6 +64,11 @@ jobs:
       - name: Generate OpenAPI document
         run: npm run generateoas
 
+      - name: R2 acceptance gate (rotation, grace, revocation, allowlist)
+        run: npm run accept:r2
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+
       # The HTTP collections exercise the routes, not the metering; keep auth off
       # there so a missing key never turns a contract test red.
       - name: Run API tests

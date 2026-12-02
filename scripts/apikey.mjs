@@ -4,18 +4,23 @@
 /**
  * Operator CLI for orgs, API keys and credit grants.
  *
- *   node scripts/apikey.mjs create --org <name> --name <label> [--plan free|pro|scale] [--credits 1000]
+ *   node scripts/apikey.mjs create --org <name> --name <label> [--plan free|pro|scale] [--credits 1000] [--allow-cidr <cidr>]...
  *   node scripts/apikey.mjs list --org <name>
  *   node scripts/apikey.mjs revoke --prefix <prefix>
+ *   node scripts/apikey.mjs rotate --prefix <prefix> [--grace-hours 24] [--allow-cidr <cidr>]...
  *   node scripts/apikey.mjs grant --org <name> --credits <n> [--note <text>]
  *
- * The full key is printed exactly once, on create; only its hash is stored.
+ * The full key is printed exactly once, on create or rotate; only its hash is
+ * stored. Every lifecycle action appends an audit_events row; an audit failure
+ * is logged but never aborts the key operation.
  */
 
 import crypto from 'node:crypto';
 import { getStore } from '../lib/store/index.js';
 import { PLANS, getPlan } from '../lib/plans.js';
 import { grantCredits, getBalance } from '../lib/ledger.js';
+import { parseCidr } from '../lib/net/cidr.js';
+import logger from '../lib/logger.js';
 
 const BASE32 = 'abcdefghijklmnopqrstuvwxyz234567';
 const KEY_PREFIX = 'gpa_';
@@ -49,6 +54,19 @@ function newKey() {
   };
 }
 
+/** `--allow-cidr` is repeatable; every other flag keeps last-one-wins. */
+function setFlag(flags, name, value) {
+  if (name !== 'allow-cidr') {
+    flags[name] = value;
+    return;
+  }
+  if (flags[name] === undefined) {
+    flags[name] = value;
+  } else {
+    flags[name] = Array.isArray(flags[name]) ? [...flags[name], value] : [flags[name], value];
+  }
+}
+
 function parseArgs(argv) {
   const positional = [];
   const flags = {};
@@ -60,15 +78,15 @@ function parseArgs(argv) {
     }
     const eq = arg.indexOf('=');
     if (eq !== -1) {
-      flags[arg.slice(2, eq)] = arg.slice(eq + 1);
+      setFlag(flags, arg.slice(2, eq), arg.slice(eq + 1));
       continue;
     }
     const name = arg.slice(2);
     const next = argv[i + 1];
     if (next === undefined || next.startsWith('--')) {
-      flags[name] = true;
+      setFlag(flags, name, true);
     } else {
-      flags[name] = next;
+      setFlag(flags, name, next);
       i += 1;
     }
   }
@@ -97,6 +115,53 @@ function parseCredits(value) {
   return amount;
 }
 
+function parseGraceHours(value) {
+  if (value === undefined) return 24;
+  const hours = Number(value);
+  if (!Number.isInteger(hours) || hours < 0 || hours > 168) {
+    throw new Error('--grace-hours must be an integer between 0 and 168');
+  }
+  return hours;
+}
+
+/** Null means unrestricted; repeated flags become a JSONB array. */
+function parseAllowlist(flags) {
+  const value = flags['allow-cidr'];
+  if (value === undefined) return null;
+  const entries = Array.isArray(value) ? value : [value];
+  const cidrs = entries.map((entry) => {
+    if (typeof entry !== 'string' || !entry.trim()) {
+      throw new Error('--allow-cidr requires a CIDR value');
+    }
+    const cidr = entry.trim();
+    if (!parseCidr(cidr)) {
+      throw new Error(`invalid CIDR for --allow-cidr: ${cidr}`);
+    }
+    return cidr;
+  });
+  return [...new Set(cidrs)];
+}
+
+function allowlistParam(allowlist) {
+  return allowlist === null ? null : JSON.stringify(allowlist);
+}
+
+/**
+ * Append one audit row. The audit trail is valuable but secondary: a failed
+ * insert must never undo or abort the key operation that already happened.
+ */
+async function writeAudit(store, { orgId, keyId = null, action, target, name = null, prefix = null, allowlist = null }) {
+  try {
+    await store.exec(
+      `INSERT INTO audit_events (org_id, key_id, actor, action, target, meta)
+       VALUES (?, ?, 'cli', ?, ?, ?::jsonb)`,
+      [orgId, keyId, action, target, JSON.stringify({ name, prefix, allowlist })]
+    );
+  } catch (err) {
+    logger.error({ err: err.message, action, target }, 'audit event write failed');
+  }
+}
+
 async function findOrg(store, name) {
   return store.one('SELECT id, name, plan FROM orgs WHERE name = ?', [name]);
 }
@@ -109,6 +174,7 @@ async function create(store, flags) {
     throw new Error(`unknown plan: ${planName}`);
   }
   const credits = parseCredits(flags.credits);
+  const allowlist = parseAllowlist(flags);
 
   let org = await findOrg(store, orgName);
   const isNewOrg = !org;
@@ -133,11 +199,30 @@ async function create(store, flags) {
   }
 
   const generated = newKey();
+  const keyId = crypto.randomUUID();
   await store.exec(
-    `INSERT INTO api_keys (id, org_id, name, prefix, last4, hash, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, 'active', ?)`,
-    [crypto.randomUUID(), org.id, keyName, generated.prefix, generated.last4, generated.hash, new Date().toISOString()]
+    `INSERT INTO api_keys (id, org_id, name, prefix, last4, hash, status, created_at, ip_allowlist)
+     VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?::jsonb)`,
+    [
+      keyId,
+      org.id,
+      keyName,
+      generated.prefix,
+      generated.last4,
+      generated.hash,
+      new Date().toISOString(),
+      allowlistParam(allowlist)
+    ]
   );
+  await writeAudit(store, {
+    orgId: org.id,
+    keyId,
+    action: 'create',
+    target: keyId,
+    name: keyName,
+    prefix: generated.prefix,
+    allowlist
+  });
 
   // Grant on first key only, so re-keying an org never mints free credits.
   const grant = credits === undefined ? (isNewOrg ? getPlan(org.plan).monthlyCredits : 0) : credits;
@@ -169,15 +254,101 @@ async function list(store, flags) {
 
 async function revoke(store, flags) {
   const prefix = requireFlag(flags, 'prefix');
-  const { changes } = await store.exec(
-    'UPDATE api_keys SET status = \'revoked\', revoked_at = ? WHERE prefix = ? AND status = \'active\'',
-    [new Date().toISOString(), prefix]
+  const row = await store.one(
+    'SELECT id, org_id, name, prefix, status, ip_allowlist FROM api_keys WHERE prefix = ?',
+    [prefix]
   );
-  if (changes === 0) {
+  if (!row) {
     fail(`unknown key prefix: ${prefix}`);
     return;
   }
+  if (row.status !== 'active') {
+    fail(`key prefix ${prefix} is already ${row.status}`);
+    return;
+  }
+
+  const { changes } = await store.exec(
+    'UPDATE api_keys SET status = \'revoked\', revoked_at = ? WHERE id = ? AND status = \'active\'',
+    [new Date().toISOString(), row.id]
+  );
+  if (changes === 0) {
+    fail(`key prefix ${prefix} could not be revoked`);
+    return;
+  }
+
+  await writeAudit(store, {
+    orgId: row.org_id,
+    keyId: row.id,
+    action: 'revoke',
+    target: row.id,
+    name: row.name,
+    prefix: row.prefix,
+    allowlist: row.ip_allowlist
+  });
   process.stdout.write(`prefix=${prefix}\nstatus=revoked\n`);
+}
+
+async function rotate(store, flags) {
+  const prefix = requireFlag(flags, 'prefix');
+  const graceHours = parseGraceHours(flags['grace-hours']);
+  const allowlist = parseAllowlist(flags);
+
+  const old = await store.one(
+    `SELECT k.id, k.org_id, k.name, k.prefix, k.status, o.name AS org_name
+     FROM api_keys k JOIN orgs o ON o.id = k.org_id WHERE k.prefix = ?`,
+    [prefix]
+  );
+  if (!old) {
+    fail(`unknown key prefix: ${prefix}`);
+    return;
+  }
+  if (old.status !== 'active') {
+    fail(`cannot rotate a ${old.status} key: ${prefix}`);
+    return;
+  }
+
+  const generated = newKey();
+  const newId = crypto.randomUUID();
+  const now = new Date();
+  const graceUntil = new Date(now.getTime() + graceHours * 60 * 60 * 1000);
+  const newName = `${old.name} (rotated)`;
+
+  await store.tx(async () => {
+    // The old key stays active; grace_until is what ends it after the window.
+    await store.exec('UPDATE api_keys SET grace_until = ? WHERE id = ?', [graceUntil.toISOString(), old.id]);
+    await store.exec(
+      `INSERT INTO api_keys
+         (id, org_id, name, prefix, last4, hash, status, created_at, rotated_from, ip_allowlist)
+       VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?::jsonb)`,
+      [
+        newId,
+        old.org_id,
+        newName,
+        generated.prefix,
+        generated.last4,
+        generated.hash,
+        now.toISOString(),
+        old.id,
+        allowlistParam(allowlist)
+      ]
+    );
+  });
+
+  await writeAudit(store, {
+    orgId: old.org_id,
+    keyId: newId,
+    action: 'rotate',
+    target: newId,
+    name: newName,
+    prefix: generated.prefix,
+    allowlist
+  });
+
+  process.stdout.write(`key=${generated.key}\n`);
+  process.stdout.write(`prefix=${generated.prefix}\n`);
+  process.stdout.write(`last4=${generated.last4}\n`);
+  process.stdout.write(`org=${old.org_name}\n`);
+  process.stdout.write(`graceUntil=${graceUntil.toISOString()}\n`);
 }
 
 async function grant(store, flags) {
@@ -193,6 +364,11 @@ async function grant(store, flags) {
   }
   const note = typeof flags.note === 'string' ? flags.note : 'manual grant';
   await grantCredits({ orgId: org.id, credits, note });
+  await writeAudit(store, {
+    orgId: org.id,
+    action: 'grant',
+    target: org.id
+  });
 
   process.stdout.write(`org=${orgName}\n`);
   process.stdout.write(`granted=${credits}\n`);
@@ -201,8 +377,9 @@ async function grant(store, flags) {
 
 function usage() {
   process.stderr.write(
-    'usage: apikey.mjs <create|list|revoke|grant> [--org <name>] [--name <label>] ' +
-    '[--plan free|pro|scale] [--credits <n>] [--note <text>] [--prefix <prefix>]\n'
+    'usage: apikey.mjs <create|list|revoke|rotate|grant> [--org <name>] [--name <label>] ' +
+    '[--plan free|pro|scale] [--credits <n>] [--note <text>] [--prefix <prefix>] ' +
+    '[--grace-hours <0..168>] [--allow-cidr <cidr>]...\n'
   );
 }
 
@@ -228,6 +405,9 @@ async function main(argv) {
       break;
     case 'revoke':
       await revoke(store, flags);
+      break;
+    case 'rotate':
+      await rotate(store, flags);
       break;
     case 'grant':
       await grant(store, flags);
