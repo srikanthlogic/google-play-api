@@ -8,6 +8,10 @@ import fs from 'fs';
 import morgan from 'morgan';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
+
+import { authenticate } from './lib/middleware/auth.js';
+import { chargeCredits } from './lib/middleware/credits.js';
+import { getStore } from './lib/store/index.js';
 import logger from './lib/logger.js';
 import { getErrorStatusCode, problemDetails } from './lib/errors.js';
 
@@ -86,12 +90,55 @@ app.get('/healthz', function (req, res) {
   res.json({ status: 'ok' });
 });
 
+app.get('/v2/healthz', function (req, res) {
+  res.json({ status: 'ok' });
+});
+
+app.get('/v2/readyz', async function (req, res, next) {
+  try {
+    await getStore().one('SELECT 1 AS ok');
+    res.json({ status: 'ready' });
+  } catch (err) {
+    next(new Error(`storage not ready: ${err.message}`));
+  }
+});
+
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument, options));
 app.use('/api/', (req, res, next) => {
   res.set('Deprecation', 'true');
   res.set('Sunset', v1Sunset);
   next();
 });
+// --- v2 SaaS gate: rate limit -> authenticate -> meter -----------------------
+const v2Limiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: (req) => (req.auth?.planLimits?.rpm || 60),
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  keyGenerator: (req) => (req.auth?.keyId ? `key:${req.auth.keyId}` : `ip:${req.ip}`),
+  handler: (req, res) => {
+    const reset = req.rateLimit?.resetTime ? Math.ceil((req.rateLimit.resetTime - Date.now()) / 1000) : 60;
+    res.set('Retry-After', String(Math.max(reset, 1)));
+    res.status(429).json({
+      type: 'about:blank#RATE_LIMITED',
+      title: 'Rate limit exceeded',
+      status: 429,
+      code: 'RATE_LIMITED',
+      detail: `Plan ${req.auth?.plan || 'anonymous'} allows ${req.auth?.planLimits?.rpm || 60} requests per minute.`
+    });
+  }
+});
+
+// Auth and metering are mounted globally and skip anything outside /v2 (a
+// mounted '/v2/' would rewrite req.path to the stripped path, so the metered
+// check inside the middleware would never see the '/v2' prefix).
+app.use(authenticate());
+if (!rateLimitDisabled) {
+  app.use('/v2/', v2Limiter);
+}
+app.use(chargeCredits());
+
+
 // GraphQL (v2): mounted before the shared router so it never enters
 // lib/index.js — the OAS generator fails CI on router routes without
 // metadata, and the /api/ deprecation headers must not apply here.
@@ -124,22 +171,34 @@ app.use((err, req, res, _next) => {
   res.json(problem);
 });
 
-const server = app.listen(port, () => {
-  logger.info(`Server started on port ${port}`);
-});
+async function boot() {
+  const store = getStore();
+  await store.migrate();
+  logger.info(`Store ready (${process.env.GPLAY_STORE || (process.env.DATABASE_URL ? 'postgres' : 'memory')})`);
 
-const gracefulShutdown = (signal) => {
-  logger.info(`${signal} received, shutting down gracefully`);
-  server.close(() => {
-    logger.info('Server closed');
-    process.exit(0);
+  const server = app.listen(port, () => {
+    logger.info(`Server started on port ${port}`);
   });
-  // Force exit after 5 seconds if connections don't close
-  setTimeout(() => {
-    logger.warn('Forcing shutdown after timeout');
-    process.exit(0);
-  }, 5000);
-};
 
-process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
-process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+  const gracefulShutdown = (signal) => {
+    logger.info(`${signal} received, shutting down gracefully`);
+    server.close(async () => {
+      await store.close().catch(() => {});
+      logger.info('Server closed');
+      process.exit(0);
+    });
+    // Force exit after 5 seconds if connections don't close
+    setTimeout(() => {
+      logger.warn('Forcing shutdown after timeout');
+      process.exit(0);
+    }, 5000);
+  };
+
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+}
+
+boot().catch((err) => {
+  logger.error({ err: err.message }, 'Failed to start');
+  process.exit(1);
+});
