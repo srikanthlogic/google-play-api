@@ -67,11 +67,11 @@
 
 | # | Atomic issue | Type | Notes |
 |---|-------------|------|-------|
-| D1 | No authentication at all | feature | API-key auth: `Authorization: Bearer gpa_...` or `X-API-Key`. Anonymous tier optional (see Q3). |
+| D1 | No authentication at all | feature | 🚧 In progress — v2/m3-core (core ledger/auth landed behind `GPLAY_AUTH_MODE=optional`). API-key auth: `Authorization: Bearer gpa_...` or `X-API-Key`. Anonymous tier optional (see Q3). |
 | D2 | No user/org accounts | feature | Signup (email+password or OAuth), org/workspace model. Decide scope — see questions. |
-| D3 | No API-key management | feature | Create/revoke/rotate keys, name, per-key scope (read-only), optional IP allowlist. |
-| D4 | No credit ledger | feature | Atomic credit deduction per request with per-endpoint cost table (e.g., search=1, app=1, batch=N, reviews-export=5). Idempotent deduction, transactional with request success (don't charge for 5xx). |
-| D5 | No credit pricing/cost model | product | Define cost table + free tier (e.g., 100 credits/day anon, 1k/month free account), paid packs. |
+| D3 | No API-key management | feature | 🚧 In progress — v2/m3-core (core ledger/auth landed behind `GPLAY_AUTH_MODE=optional`). Create/revoke/rotate keys, name, per-key scope (read-only), optional IP allowlist. |
+| D4 | No credit ledger | feature | 🚧 In progress — v2/m3-core (core ledger/auth landed behind `GPLAY_AUTH_MODE=optional`). Atomic credit deduction per request with per-endpoint cost table (e.g., search=1, app=1, batch=N, reviews-export=5). Idempotent deduction, transactional with request success (don't charge for 5xx). |
+| D5 | No credit pricing/cost model | product | 🚧 In progress — v2/m3-core (core ledger/auth landed behind `GPLAY_AUTH_MODE=optional`). Define cost table + free tier (e.g., 100 credits/day anon, 1k/month free account), paid packs. |
 | D6 | No payments integration | feature | Stripe checkout for credit packs (one-time) and/or subscriptions. Webhook → ledger top-up. |
 | D7 | No usage dashboard | feature | Per-key usage over time, remaining credits, cost by endpoint. Needs usage log store. |
 | D8 | No quota/rate tiers | feature | Per-plan RPM limits (free 10 rpm, pro 120 rpm...) on top of credits. Redis or in-memory token bucket keyed by API key. |
@@ -84,7 +84,7 @@
 
 | # | Atomic issue | Type | Notes |
 |---|-------------|------|-------|
-| E1 | No persistence layer | feature | Pick: SQLite (Turso/LiteFS on Fly) vs. Postgres (Neon/Supabase) vs. DuckDB. Users, keys, ledger, usage. Recommendation pending Q answers. |
+| E1 | No persistence layer | feature | **Decided 2026-12-02: PostgreSQL (Neon) is the system of record** — one dialect for prod and tests; DuckDB rejected (OLAP), SQLite rejected (second dialect, no shared disk across Fly machines). Shipped: orgs, API keys (scrypt), append-only credit ledger, usage rollups, anon daily bucket. |
 | E2 | No cache store | feature | In-proc LRU for v2.0; optional Redis (Upstash) when multi-instance. Fly machines auto-stop complicates shared state — see Q5. |
 | E3 | No background jobs | feature | Credit-pack expiry emails, usage rollups, cache warm for popular apps. Light scheduler (in-proc cron) first. |
 | E4 | No structured usage logs | feature | Every request: key, endpoint, credits charged, latency, cache hit, upstream status → DB + Loki. |

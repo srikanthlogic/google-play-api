@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auth &amp; API keys — Google Play API Docs</title>
+  <link rel="stylesheet" href="/docs/css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/docs/">gplay<span class="accent">api</span></a>
+    <nav>
+      <a href="/docs/">Home</a>
+      <a href="/docs/endpoints.html">Endpoints</a>
+      <a href="/docs/errors.html">Errors</a>
+      <a href="/docs/throttling.html">Throttling</a>
+      <a href="/docs/pricing.html">Pricing</a>
+      <a href="/docs/auth.html">Auth</a>
+      <a href="/docs/localization.html">Localization</a>
+      <a href="/docs/deployment.html">Deployment</a>
+      <a href="/docs/roadmap.html">v2 Roadmap</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>Auth &amp; API keys</h1>
+    <p class="lead">Authentication applies to the <code>/v2/</code> surface.
+      The frozen <code>/api/</code> (v1) surface is unchanged and still needs
+      no key.</p>
+
+    <div class="notice">
+      <strong>M3 status:</strong> API-key auth and the credit ledger have
+      landed behind <code>GPLAY_AUTH_MODE=optional</code>, which is the
+      default. There is no self-serve signup or dashboard yet; keys are
+      managed with the operator script below.
+    </div>
+
+    <h2>Sending a key</h2>
+    <p>Pass the key in either header:</p>
+<pre><code>Authorization: Bearer gpa_&lt;prefix&gt;_&lt;secret&gt;
+X-API-Key: gpa_&lt;prefix&gt;_&lt;secret&gt;</code></pre>
+<pre><code>curl "https://gplayapiv2.fly.dev/v2/apps/com.instagram.android?country=US&amp;lang=en" \
+  -H "Authorization: Bearer gpa_&lt;prefix&gt;_&lt;secret&gt;"</code></pre>
+
+    <h2>Key format and lifecycle</h2>
+    <ul>
+      <li>The full key is shown <strong>once</strong>, when it is created.
+        Store it immediately in a secret manager.</li>
+      <li>After creation, listings show only <code>gpa_&lt;prefix&gt;</code>
+        plus the last four characters. The prefix identifies the key; it is
+        not the secret.</li>
+      <li>The secret half is stored as a salted scrypt hash. It cannot be
+        recovered from the database. If a key is lost, revoke it and create
+        a new one.</li>
+    </ul>
+
+    <h2>Modes</h2>
+    <p><code>GPLAY_AUTH_MODE</code> controls enforcement on <code>/v2/</code>:</p>
+    <table>
+      <tr><th>Mode</th><th>Behavior</th></tr>
+      <tr><td><code>off</code></td><td>No authentication. Every caller is anonymous.</td></tr>
+      <tr><td><code>optional</code> (default)</td><td>A key is accepted when present. Anonymous callers keep working and share a small daily free pool keyed by a hash of the client IP (100 credits/day).</td></tr>
+      <tr><td><code>required</code></td><td>A valid key is mandatory. Requests without one get <code>401</code>.</td></tr>
+    </table>
+
+    <h2>Status codes</h2>
+    <table>
+      <tr><th>Status</th><th>Meaning</th></tr>
+      <tr><td><code>401</code></td><td>Key missing, malformed or unknown (<code>UNAUTHORIZED</code>).</td></tr>
+      <tr><td><code>402</code></td><td>The org balance or the anonymous daily allowance cannot cover the cost (<code>INSUFFICIENT_CREDITS</code>, <code>ANONYMOUS_QUOTA_EXHAUSTED</code>).</td></tr>
+      <tr><td><code>403</code></td><td>The key was revoked (<code>KEY_REVOKED</code>).</td></tr>
+      <tr><td><code>429</code></td><td>Plan rate limit hit (<code>RATE_LIMITED</code>); <code>Retry-After</code> is set.</td></tr>
+    </table>
+    <p>Error bodies use the same RFC 9457 <code>application/problem+json</code>
+      shape as the rest of v2. See <a href="/docs/errors.html">Errors</a>.</p>
+
+    <h2>Managing keys today</h2>
+    <p>Until the self-serve dashboard ships, keys are created and managed with
+      the operator script:</p>
+    <table>
+      <tr><th>Command</th><th>Purpose</th></tr>
+      <tr><td><code>node scripts/apikey.mjs create --org acme --name ci --plan free</code></td><td>Create an org if needed, mint a key, and print the secret once.</td></tr>
+      <tr><td><code>node scripts/apikey.mjs list</code></td><td>List keys as prefix plus the last four characters.</td></tr>
+      <tr><td><code>node scripts/apikey.mjs revoke</code></td><td>Revoke a key immediately.</td></tr>
+      <tr><td><code>node scripts/apikey.mjs grant --org acme --credits 5000</code></td><td>Add credits to an org's ledger.</td></tr>
+    </table>
+    <p>The self-serve dashboard is not built yet. There is no signup flow or
+      checkout surface.</p>
+
+    <h2>Exempt paths</h2>
+    <p>These health endpoints never require a key:</p>
+    <ul>
+      <li><code>/v2/healthz</code></li>
+      <li><code>/v2/readyz</code></li>
+    </ul>
+  </main>
+
+  <footer>
+    <p>Google Play API · <a href="https://github.com/srikanthlogic/google-play-api">github.com/srikanthlogic/google-play-api</a></p>
+  </footer>
+  <script src="/docs/js/main.js"></script>
+</body>
+</html>
