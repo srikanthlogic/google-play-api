@@ -11,6 +11,7 @@ import rateLimit from 'express-rate-limit';
 
 import { authenticate } from './lib/middleware/auth.js';
 import { chargeCredits } from './lib/middleware/credits.js';
+import { corsOptions } from './lib/cors.js';
 import { getStore } from './lib/store/index.js';
 import logger from './lib/logger.js';
 import { getErrorStatusCode, problemDetails } from './lib/errors.js';
@@ -19,14 +20,6 @@ const app = Express();
 const port = process.env.PORT || 3000;
 
 app.set('trust proxy', 1);
-
-const corsOptions = {
-  origin: '*',
-  // POST is required for GraphQL documents sent as JSON bodies (/v2/graphql).
-  methods: ['GET', 'HEAD', 'POST', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept'],
-  optionsSuccessStatus: 204
-};
 
 app.use(cors(corsOptions));
 
