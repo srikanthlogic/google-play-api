@@ -28,7 +28,10 @@ import {
   IteratorPageSchema,
   HealthReportSchema,
   HistoryListSchema,
-  ChangesReportSchema
+  ChangesReportSchema,
+  MeCreditsSchema,
+  MeUsageSchema,
+  MeKeysSchema
 } from '../lib/schemas.js';
 import { z } from 'zod';
 
@@ -79,6 +82,9 @@ const RESPONSES = {
   HealthReport: HealthReportSchema,
   HistoryList: HistoryListSchema,
   ChangesReport: ChangesReportSchema,
+  MeCredits: MeCreditsSchema,
+  MeUsage: MeUsageSchema,
+  MeKeys: MeKeysSchema,
   Problem: ProblemSchema,
   LegacyError: z.object({ error: z.string(), message: z.string(), url: z.string().optional() }),
   DevHelp: z.object({ message: z.string(), example: z.string() })
@@ -173,6 +179,15 @@ const META = {
   },
   '/apps/:appId/changes': {
     get: { summary: 'Field-level changes between snapshots since a date', tags: ['history'], ok: 'ChangesReport', pathParams: ['appId'], queryParams: ['since'] }
+  },
+  '/me/credits': {
+    get: { summary: 'Credits, plan allowance and active-key count for the authenticated org', tags: ['me'], ok: 'MeCredits' }
+  },
+  '/me/usage': {
+    get: { summary: 'Usage rollups for the authenticated org (by endpoint, day or key)', tags: ['me'], ok: 'MeUsage', queryParams: ['from', 'to', 'groupBy'] }
+  },
+  '/me/keys': {
+    get: { summary: 'Keys belonging to the authenticated org (prefix + last four only)', tags: ['me'], ok: 'MeKeys' }
   }
 };
 
@@ -193,7 +208,10 @@ const COMMON_QUERY_DOCS = {
   category: { description: 'Category key — see GET /categories/', schema: { type: 'string' }, example: 'GAME_ACTION' },
   collection: { description: 'Collection key — see GET /collections/', schema: { type: 'string' }, example: 'TOP_FREE' },
   format: { description: 'Export wire format', schema: { type: 'string', enum: ['ndjson', 'csv'], default: 'csv' } },
-  probe: { description: 'Run a live upstream probe (~1s)', schema: { type: 'boolean', default: false } }
+  probe: { description: 'Run a live upstream probe (~1s)', schema: { type: 'boolean', default: false } },
+  from: { description: 'Inclusive start day (YYYY-MM-DD, UTC); defaults to 29 days before `to`', schema: { type: 'string', format: 'date' }, example: '2026-11-02' },
+  to: { description: 'Inclusive end day (YYYY-MM-DD, UTC); defaults to today', schema: { type: 'string', format: 'date' }, example: '2026-12-02' },
+  groupBy: { description: 'Usage bucket dimension', schema: { type: 'string', enum: ['endpoint', 'day', 'key'], default: 'endpoint' } }
 };
 
 const PATH_PARAM = (name) => ({
