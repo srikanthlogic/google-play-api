@@ -35,7 +35,7 @@ Tests run against a real PostgreSQL (`TEST_DATABASE_URL`, one schema per test, C
 
 ## R2 — Accounts and self-serve keys — **half climbed (2026-12-02)**
 
-Shipped: `D3` (create/list/revoke/rotate with a configurable grace window, per-key IP allowlist, plan key ceiling, `audit_events` trail) and `D9` (`/v2/me/credits`, `/v2/me/usage`, `/v2/me/keys`, free to read, org-scoped). Gate script: `npm run accept:r2`, run in CI on every PR — it drives a real server against a real database and asserts rotation, grace expiry, immediate revocation, allowlist refusal, and cross-org isolation.
+Shipped: `D3` (create/list/revoke/rotate with a configurable grace window, per-key IP allowlist, plan key ceiling, `audit_events` trail) and `D9` (`/v2/me/credits`, `/v2/me/usage`, `/v2/me/keys`, free to read, org-scoped). `G2` (CORS: `X-API-Key` accepted in preflight, metering/cache headers exposed, no credentials with a wildcard origin, 10-minute preflight cache). Gate script: `npm run accept:r2`, run in CI on every PR — it drives a real server against a real database and asserts rotation, grace expiry, immediate revocation, allowlist refusal, and cross-org isolation.
 
 Open: `D2` signup (needs an email transport decision — SMTP env vars vs magic link through an existing provider; without one, signup cannot verify and key farms open), `D7` dashboard (needs `D2` sessions to be honest), `E2` cache interface, `E3` expired-key sweep and a scheduler for the monthly refill (the refill itself ships as `npm run refill`, idempotent per org per month via a `monthly:<org>:<YYYY-MM>` ledger id), `E5` admin reads.
 
