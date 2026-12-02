@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [Unreleased] — v2 SaaS foundation
 
 ### Added
 - **GraphQL endpoint** at `POST /v2/graphql` (GraphiQL IDE served to browsers on GET)
@@ -32,6 +32,15 @@
   `lib/gplayClient.js` (shared with the GraphQL resolvers); review
   post-processing moved to `lib/reviewUtils.js`; `PERMISSION_TYPE_NAMES`
   moved to `lib/constants.js` — no behavioral change to REST
+
+### Added — v2 SaaS substrate (E1: PostgreSQL/Neon)
+- API-key authentication for `/v2/`: `Authorization: Bearer gpa_<prefix>_<secret>` or `X-API-Key`, controlled by `GPLAY_AUTH_MODE` (`off`, `optional`, `required`).
+- Credit ledger with atomic deduction per successful request, RFC 9457 `402 insufficient-credits` responses, and `X-Credits-*` response headers.
+- Per-plan quotas: free (10 req/min, 1,000 credits/month, 2 keys), pro (60 req/min, 50,000 credits/month, 10 keys), scale (300 req/min, 500,000 credits/month, 50 keys).
+- `scripts/apikey.mjs` operator CLI with `create`, `list`, `revoke` and `grant`.
+- Docs pages for [Auth & API keys](docs/auth.html) and [Pricing & credits](docs/pricing.html), linked from every docs page nav.
+### Notes
+- `/api/` (v1) is unchanged: no keys, no credits, same legacy response shape.
 
 ## [1.6.1] - 2026-02-11
 

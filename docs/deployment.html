@@ -16,6 +16,8 @@
       <a href="/docs/graphql.html">GraphQL</a>
       <a href="/docs/errors.html">Errors</a>
       <a href="/docs/throttling.html">Throttling</a>
+      <a href="/docs/pricing.html">Pricing</a>
+      <a href="/docs/auth.html">Auth</a>
       <a href="/docs/localization.html">Localization</a>
       <a href="/docs/deployment.html">Deployment</a>
       <a href="/docs/roadmap.html">v2 Roadmap</a>
@@ -53,7 +55,25 @@
       <tr><td><code>COUNTRY_OF_QUERY</code></td><td><code>IN</code></td><td>Default country for queries</td></tr>
       <tr><td><code>LOGGING</code></td><td><code>false</code></td><td>Enable HTTP request logging (morgan)</td></tr>
       <tr><td colspan="2">Throttling</td><td>See <a href="/docs/throttling.html">Throttling</a></td></tr>
+      <tr><td colspan="2">Auth &amp; credits</td><td>See <a href="/docs/auth.html">Auth</a> and <a href="/docs/pricing.html">Pricing</a></td></tr>
+      <tr><td><code>DATABASE_URL</code></td><td>—</td><td>PostgreSQL DSN for orgs, keys and the credit ledger (Neon in production). Unset means <code>GPLAY_STORE=off</code>.</td></tr>
+      <tr><td><code>GPLAY_STORE</code></td><td><code>postgres</code> when <code>DATABASE_URL</code> is set</td><td><code>postgres</code> or <code>off</code> (no auth, no metering).</td></tr>
+      <tr><td><code>GPLAY_AUTH_MODE</code></td><td><code>optional</code></td><td><code>optional</code>, <code>required</code> or <code>off</code> on <code>/v2/</code>.</td></tr>
+      <tr><td><code>GPLAY_ANON_DAILY_CREDITS</code></td><td><code>100</code></td><td>Daily credit allowance per hashed client IP for keyless callers.</td></tr>
+      <tr><td><code>GPLAY_IP_SALT</code></td><td>—</td><td>HMAC key for the anonymous IP bucket. Set a random value in production.</td></tr>
     </table>
+
+    <h2>Database</h2>
+    <p>The ledger lives in PostgreSQL (Neon). Migrations apply on boot from
+      <code>lib/store/migrations/</code> and are guarded by a
+      <code>schema_migrations</code> row plus an advisory lock, so several
+      machines may start at once. Apply them ahead of a deploy with:</p>
+<pre><code>flyctl secrets set DATABASE_URL="postgres://…@ep-….neon.tech/neondb?sslmode=verify-full"
+npm run db:migrate        # optional: the server also migrates on boot</code></pre>
+    <p>Use the direct (non-pooler) host from a Fly machine; the
+      <code>-pooler</code> host is for serverless runtimes that cannot hold a
+      connection pool. Keys and credit grants are managed with
+      <code>npm run apikey -- create --org … --name …</code>.</p>
 
     <h2>Docker</h2>
 <pre><code>docker build -t google-play-api .

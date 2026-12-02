@@ -16,6 +16,11 @@
       <a href="/docs/graphql.html">GraphQL</a>
       <a href="/docs/errors.html">Errors</a>
       <a href="/docs/throttling.html">Throttling</a>
+<<<<<<< HEAD
+=======
+      <a href="/docs/pricing.html">Pricing</a>
+      <a href="/docs/auth.html">Auth</a>
+>>>>>>> 9a56854 (docs(v2): auth, pricing and database pages; 401/402/403/429 codes; E1 decided)
       <a href="/docs/localization.html">Localization</a>
       <a href="/docs/deployment.html">Deployment</a>
       <a href="/docs/roadmap.html">v2 Roadmap</a>
@@ -55,6 +60,7 @@ Content-Type: application/problem+json
   "code": "VALIDATION_ERROR",
   "instance": "/v2/apps/?num=0"
 }</code></pre>
+<<<<<<< HEAD
     <p>Fields:</p>
     <ul>
       <li><code>type</code> — stable URI identifying the problem class.</li>
@@ -121,6 +127,30 @@ Sunset: Wed, 01 Jan 2026 00:00:00 GMT
 }</code></pre>
     <p>Same paths, legacy body. Clients should migrate to the v2 shape — the
       v1 headers make the timeline explicit.</p>
+=======
+    <p>Frozen v1 responses retain their legacy JSON shape and receive <code>Deprecation: true</code> and <code>Sunset</code> headers.</p>
+    <h2>Auth and quota errors on <code>/v2/</code></h2>
+    <p>Every <code>/v2/</code> request is identified before it reaches the scraper. Failures use the same problem document as the rest of the API, with a stable <code>code</code>.</p>
+<pre><code>{
+  "type": "about:blank#INSUFFICIENT_CREDITS",
+  "title": "Insufficient credits",
+  "status": 402,
+  "code": "INSUFFICIENT_CREDITS",
+  "detail": "This request costs 1 credits; the org balance is 0."
+}</code></pre>
+    <table>
+      <thead><tr><th>Status</th><th>code</th><th>When</th></tr></thead>
+      <tbody>
+        <tr><td>401</td><td><code>UNAUTHORIZED</code></td><td>No key on a <code>GPLAY_AUTH_MODE=required</code> deployment, a malformed key, or an unknown key. The response carries <code>WWW-Authenticate: Bearer</code>.</td></tr>
+        <tr><td>402</td><td><code>INSUFFICIENT_CREDITS</code></td><td>The org ledger cannot cover the endpoint's cost. Nothing is charged.</td></tr>
+        <tr><td>402</td><td><code>ANONYMOUS_QUOTA_EXHAUSTED</code></td><td>A keyless caller has spent the per-IP daily allowance (<code>GPLAY_ANON_DAILY_CREDITS</code>, 100 by default).</td></tr>
+        <tr><td>403</td><td><code>KEY_REVOKED</code></td><td>The key exists but was revoked. Create a new one with <code>npm run apikey -- create</code>.</td></tr>
+        <tr><td>429</td><td><code>RATE_LIMITED</code></td><td>The plan's requests-per-minute ceiling was hit. <code>Retry-After</code> is set in seconds.</td></tr>
+      </tbody>
+    </table>
+    <h2>Unknown query parameters</h2>
+    <p>On <code>/v2/</code>, query parameters that an endpoint does not declare are rejected with <code>400 VALIDATION_ERROR</code> instead of being silently forwarded upstream — string query values cannot satisfy upstream schema types like booleans (<code>paginate</code> on <code>/apps/:appId/reviews</code> was the motivating case, issue <a href="https://github.com/srikanthlogic/google-play-api/issues/192">#192</a>). The frozen <code>/api/</code> v1 surface stays lenient and ignores unknown parameters for backwards compatibility.</p>
+>>>>>>> 9a56854 (docs(v2): auth, pricing and database pages; 401/402/403/429 codes; E1 decided)
   </main>
 
   <footer>

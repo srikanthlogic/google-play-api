@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pricing &amp; credits — Google Play API Docs</title>
+  <link rel="stylesheet" href="/docs/css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/docs/">gplay<span class="accent">api</span></a>
+    <nav>
+      <a href="/docs/">Home</a>
+      <a href="/docs/endpoints.html">Endpoints</a>
+      <a href="/docs/errors.html">Errors</a>
+      <a href="/docs/throttling.html">Throttling</a>
+      <a href="/docs/pricing.html">Pricing</a>
+      <a href="/docs/auth.html">Auth</a>
+      <a href="/docs/localization.html">Localization</a>
+      <a href="/docs/deployment.html">Deployment</a>
+      <a href="/docs/roadmap.html">v2 Roadmap</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>Pricing &amp; credits</h1>
+    <p class="lead">Every <code>/v2/</code> call draws from a per-key credit
+      wallet. Each plan pairs a monthly credit allowance with a
+      requests-per-minute ceiling.</p>
+
+    <div class="notice">
+      <strong>Proposed — not yet enforced in production.</strong> The tables
+      below describe the intended M3 credit model. Deployments currently run
+      with <code>GPLAY_AUTH_MODE=optional</code>; the ledger is wired in but
+      this pricing is not yet a production billing commitment.
+    </div>
+
+    <h2>Credit costs</h2>
+    <table>
+      <tr><th>Endpoint</th><th>Credits</th></tr>
+      <tr><td>Search</td><td>1</td></tr>
+      <tr><td>Suggest</td><td>1</td></tr>
+      <tr><td>App details</td><td>1</td></tr>
+      <tr><td>Similar apps</td><td>1</td></tr>
+      <tr><td>Permissions</td><td>1</td></tr>
+      <tr><td>Data safety</td><td>1</td></tr>
+      <tr><td>Reviews (per page)</td><td>1</td></tr>
+      <tr><td>Country availability</td><td>1</td></tr>
+      <tr><td>Batch app details</td><td>1 per requested app (minimum 1)</td></tr>
+      <tr><td>Reviews export</td><td>5</td></tr>
+      <tr><td>Lists</td><td>1</td></tr>
+      <tr><td>Developer apps</td><td>1</td></tr>
+      <tr><td>History and change detection</td><td>0</td></tr>
+      <tr><td>Categories, collections, health</td><td>0</td></tr>
+    </table>
+
+    <h2>Plans</h2>
+    <table>
+      <tr><th>Plan</th><th>Requests / minute</th><th>Credits / month</th><th>API keys</th></tr>
+      <tr><td>Free</td><td>10</td><td>1,000</td><td>2</td></tr>
+      <tr><td>Pro</td><td>60</td><td>50,000</td><td>10</td></tr>
+      <tr><td>Scale</td><td>300</td><td>500,000</td><td>50</td></tr>
+    </table>
+
+    <h2>How billing behaves</h2>
+    <ul>
+      <li>A credit is deducted once per successful request, after the upstream
+        call succeeds.</li>
+      <li><code>5xx</code> responses are never charged.</li>
+      <li><code>4xx</code> validation errors are not charged.</li>
+      <li>When the wallet is empty the API returns
+        <code>402 Payment Required</code> with
+        <code>Content-Type: application/problem+json</code> and a
+        <code>type</code> ending in
+        <code>about:blank#INSUFFICIENT_CREDITS</code>; anonymous callers get <code>about:blank#ANONYMOUS_QUOTA_EXHAUSTED</code>.</li>
+    </ul>
+<pre><code>HTTP/1.1 402 Payment Required
+Content-Type: application/problem+json
+
+{
+  "type": "about:blank#INSUFFICIENT_CREDITS",
+  "title": "Insufficient credits",
+  "status": 402,
+  "code": "INSUFFICIENT_CREDITS",
+  "detail": "This request costs 1 credits; the org balance is 0."
+}</code></pre>
+
+    <h2>Response headers</h2>
+    <table>
+      <tr><th>Header</th><th>Meaning</th></tr>
+      <tr><td><code>X-Credits-Charged</code></td><td>Credits this call will be billed; <code>0</code> for free endpoints.</td></tr>
+      <tr><td><code>X-RateLimit-Plan</code></td><td>Plan whose per-minute ceiling applies to the key.</td></tr>
+      <tr><td><code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code>, <code>RateLimit-Reset</code></td><td>Standard rate-limit headers from the limiter (RFC 9239 draft-7 field names).</td></tr>
+    </table>
+
+    <h2>Anonymous access</h2>
+    <p>With <code>GPLAY_AUTH_MODE=optional</code> (the default), callers
+      without a key get <strong>100 credits/day per IP</strong>, keyed by a
+      hash of the client IP. Create a key for a larger monthly allowance.</p>
+
+    <h2>Not shipped yet</h2>
+    <p>Stripe top-ups and the usage dashboard are planned, not shipped. There
+      is no checkout flow or billing webhook today; credits are granted with
+      <code>scripts/apikey.mjs grant</code>.</p>
+  </main>
+
+  <footer>
+    <p>Google Play API · <a href="https://github.com/srikanthlogic/google-play-api">github.com/srikanthlogic/google-play-api</a></p>
+  </footer>
+  <script src="/docs/js/main.js"></script>
+</body>
+</html>
