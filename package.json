@@ -15,7 +15,8 @@
     "test:coverage": "c8 --reporter=text --reporter=lcov --reporter=json-summary --all --include=lib --include=server.js sh -c 'node --test --experimental-test-module-mocks test/*.test.js && node test.js'",
     "test:unit": "node --test --experimental-test-module-mocks --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=test/junit-unit.xml test/*.test.js",
     "pretest": "npm run test:unit",
-    "test:unit:coverage": "c8 --reporter=text --reporter=lcov --reporter=json-summary node --test --experimental-test-module-mocks test/*.test.js"
+    "test:unit:coverage": "c8 --reporter=text --reporter=lcov --reporter=json-summary node --test --experimental-test-module-mocks test/*.test.js",
+    "accept:r2": "node scripts/r2-acceptance.mjs"
   },
   "author": "Facundo Olano",
   "license": "ISC",
