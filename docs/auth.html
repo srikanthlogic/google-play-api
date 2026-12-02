@@ -74,6 +74,15 @@ X-API-Key: gpa_&lt;prefix&gt;_&lt;secret&gt;</code></pre>
     <p>Error bodies use the same RFC 9457 <code>application/problem+json</code>
       shape as the rest of v2. See <a href="/docs/errors.html">Errors</a>.</p>
 
+    <h2>Reading your own usage</h2>
+    <p>A valid key can read the org it belongs to without an operator:</p>
+    <ul>
+      <li><code>GET /v2/me/credits</code> — balance, plan allowance, spend this calendar month (UTC), active key count.</li>
+      <li><code>GET /v2/me/usage?from=&amp;to=&amp;groupBy=endpoint|day|key</code> — usage rollups, default last 30 days by endpoint.</li>
+      <li><code>GET /v2/me/keys</code> — key metadata (prefix + last four only; never the hash or secret).</li>
+    </ul>
+    <p>These reads are always scoped to <code>req.auth.orgId</code>; the client cannot ask for another org.</p>
+
     <h2>Managing keys today</h2>
     <p>Until the self-serve dashboard ships, keys are created and managed with
       the operator script:</p>

@@ -64,6 +64,15 @@
       <tr><td>GET</td><td><code>/api/collections?lang=</code></td><td>Collections.</td></tr>
     </table>
 
+    <h2>Self-service (v2, API key required)</h2>
+    <table>
+      <tr><th>Method</th><th>Path</th><th>Description</th></tr>
+      <tr><td>GET</td><td><code>/v2/me/credits</code></td><td>Balance, plan allowance, credits spent this calendar month (UTC) and active key count for the authenticated org.</td></tr>
+      <tr><td>GET</td><td><code>/v2/me/usage?from=YYYY-MM-DD&amp;to=YYYY-MM-DD&amp;groupBy=endpoint|day|key</code></td><td>Usage rollups for the authenticated org. Defaults to the last 30 days grouped by endpoint; ranges over 366 days or with <code>from &gt; to</code> return <code>400 about:blank#INVALID_RANGE</code>.</td></tr>
+      <tr><td>GET</td><td><code>/v2/me/keys</code></td><td>Keys belonging to the authenticated org: id, name, prefix, last four characters, plan, status and rotation/grace dates. Never the hash or full secret.</td></tr>
+    </table>
+    <p>Every response is scoped to the org behind the presented key; no endpoint accepts an org id from the client.</p>
+
     <h2>System</h2>
     <table>
       <tr><th>Method</th><th>Path</th><th>Description</th></tr>

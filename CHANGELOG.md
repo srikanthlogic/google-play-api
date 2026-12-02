@@ -3,6 +3,12 @@
 ## [Unreleased] — v2 SaaS foundation
 
 ### Added
+- **Self-service reads** under `/v2/me/` (API key required, scoped to
+  `req.auth.orgId`): `GET /v2/me/credits` (balance, plan allowance, month
+  spend, active key count), `GET /v2/me/usage` (rollups by endpoint/day/key,
+  default last 30 days) and `GET /v2/me/keys` (prefix + last four only, never
+  the hash or secret). Usage ranges over 366 days return
+  `400 about:blank#INVALID_RANGE`.
 - **GraphQL endpoint** at `POST /v2/graphql` (GraphiQL IDE served to browsers on GET)
   - Full read parity with the v2 REST surface: `app`, `apps` (batch as an
     `AppOk | AppError` union), `search`/`developerApps` (cursor pages),
