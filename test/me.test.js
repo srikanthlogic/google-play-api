@@ -260,6 +260,10 @@ test('GET /v2/me/keys lists only safe key metadata for the org', async (t) => {
   if (!ctx) return;
   const { store, base } = ctx;
 
+  // Derived from the clock so the rotation grace window never lapses: a past
+  // date would make authenticate() reject the request with 401 KEY_EXPIRED.
+  const graceUntil = new Date(Date.now() + 7 * DAY_MS).toISOString();
+
   await addOrg(store, { id: 'org_a', plan: 'scale' });
   const key = await addKey(store, {
     orgId: 'org_a',
@@ -267,7 +271,7 @@ test('GET /v2/me/keys lists only safe key metadata for the org', async (t) => {
     prefix: 'aaaaaaaaaa',
     createdAt: '2026-01-02T03:04:05.000Z',
     rotatedFrom: 'old-key-id',
-    graceUntil: '2026-12-03T00:00:00.000Z'
+    graceUntil
   });
   await addKey(store, { orgId: 'org_a', name: 'revoked', prefix: 'bbbbbbbbbb', status: 'revoked' });
 
@@ -287,7 +291,7 @@ test('GET /v2/me/keys lists only safe key metadata for the org', async (t) => {
     status: 'active',
     createdAt: '2026-01-02T03:04:05.000Z',
     rotatedFrom: 'old-key-id',
-    graceUntil: '2026-12-03T00:00:00.000Z'
+    graceUntil
   });
   assert.equal(Object.hasOwn(listed, 'hash'), false);
   assert.equal(text.includes('scrypt$'), false);
