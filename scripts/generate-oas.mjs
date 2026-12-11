@@ -267,7 +267,7 @@ const META = {
   },
   '/admin/health': {
     get: {
-      summary: 'Upstream integrity snapshot plus database reachability',
+      summary: 'Live upstream probe plus database reachability',
       tags: ['admin'],
       ok: 'AdminHealth',
       security: true
@@ -364,6 +364,13 @@ function buildOperation (method, meta) {
     op.security = [{ AdminBearer: [] }];
   }
 
+  // E5: /v2/admin is mounted only under /v2 (server.js), so the global /api
+  // server entry must not advertise these operations. An operation-level
+  // servers list overrides the global one for exactly these six operations.
+  if (meta.tags.includes('admin')) {
+    op.servers = [{ url: '/v2', description: 'Admin surface (v2 only)' }];
+  }
+
   if (meta.raw) {
     op.responses['200'] = { description: meta.summary.replace(/^\w/, c => c.toLowerCase()), content: meta.raw };
   } else if (meta.ok) {
@@ -443,7 +450,7 @@ function main () {
     info: {
       title: 'Google Play API',
       version: '2.0.0',
-      description: 'REST API over Google Play Store data. Every path below is served under `/v2/` (canonical, RFC 9457 errors) and under `/api/` (v1 legacy shape, deprecated — Sunset header announces retirement). Generated from zod schemas in `lib/schemas.js`.',
+      description: 'REST API over Google Play Store data. Every path below is served under `/v2/` (canonical, RFC 9457 errors) and under `/api/` (v1 legacy shape, deprecated — Sunset header announces retirement), except the `/admin/*` operations, which exist only under `/v2/`. Generated from zod schemas in `lib/schemas.js`.',
       license: { name: 'MIT' }
     },
     servers: [

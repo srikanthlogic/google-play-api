@@ -2,8 +2,15 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import Express from 'express';
+import gplay from '@mradex77/google-play-scraper';
 
 import { getStore, resetStore } from '../lib/store/index.js';
 import { createSchema, skipWithoutDb } from './helpers/db.js';
@@ -23,6 +30,7 @@ import adminRouter, { adminPageHandler } from '../lib/admin.js';
 const ADMIN_TOKEN = 'test-admin-token-0123456789';
 const SCRYPT_KEYLEN = 32;
 const DAY_MS = 24 * 60 * 60 * 1000;
+const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 function day(offset = 0) {
   return new Date(Date.now() + offset * DAY_MS).toISOString().slice(0, 10);
@@ -593,16 +601,106 @@ test('admin usage scopes one org or aggregates all orgs, with day as the default
   assert.equal(inverted.body.code, 'INVALID_RANGE');
 });
 
-test('admin health reports database reachability and /admin serves a token-entry console', async (t) => {
+test('admin health probes upstream live and reports database reachability', async (t) => {
   const ctx = await setup(t);
   if (!ctx) return;
   const { base } = ctx;
+
+  const appProbe = t.mock.method(gplay, 'app', async (opts) => ({ appId: opts.appId }));
 
   const health = await request(base, '/v2/admin/health', { adminToken: ADMIN_TOKEN });
   assert.equal(health.status, 200);
   assert.equal(AdminHealthSchema.safeParse(health.body).success, true);
   assert.equal(health.body.db, true);
   assert.equal(typeof health.body.uptimeSec, 'number');
+  assert.deepEqual(health.body.probe, { ok: true });
+  assert.equal(health.body.status, 'ok');
+  assert.equal(appProbe.mock.callCount(), 1);
+  assert.deepEqual(appProbe.mock.calls[0].arguments, [
+    { appId: 'com.google.android.gm', country: 'US', lang: 'en' }
+  ]);
+});
+
+test('admin health with GPLAY_STORE=off reports db:false and degrades when the live probe fails', async (t) => {
+  const ctx = await setup(t);
+  if (!ctx) return;
+  const { base } = ctx;
+
+  const appProbe = t.mock.method(gplay, 'app', async () => {
+    throw new Error('upstream unavailable');
+  });
+  process.env.GPLAY_STORE = 'off';
+  resetStore();
+
+  const health = await request(base, '/v2/admin/health', { adminToken: ADMIN_TOKEN });
+  assert.equal(health.status, 200);
+  assert.equal(AdminHealthSchema.safeParse(health.body).success, true);
+  assert.equal(health.body.db, false);
+  assert.deepEqual(health.body.probe, { ok: false });
+  assert.equal(health.body.status, 'degraded');
+  assert.equal(appProbe.mock.callCount(), 1);
+});
+
+test('generated OpenAPI restricts every admin operation to the v2 server', (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gplay-oas-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  execFileSync(process.execPath, [path.join(REPO_ROOT, 'scripts/generate-oas.mjs')], {
+    cwd: tmp,
+    stdio: 'pipe'
+  });
+
+  const spec = JSON.parse(fs.readFileSync(path.join(tmp, 'openapi/swagger.json'), 'utf8'));
+  const adminPaths = Object.keys(spec.paths).filter((p) => p.startsWith('/admin/')).sort();
+  assert.deepEqual(adminPaths, [
+    '/admin/health',
+    '/admin/keys/:id/status',
+    '/admin/orgs',
+    '/admin/orgs/:id',
+    '/admin/orgs/:id/credits',
+    '/admin/usage'
+  ]);
+
+  for (const adminPath of adminPaths) {
+    for (const [method, operation] of Object.entries(spec.paths[adminPath])) {
+      assert.deepEqual(
+        (operation.servers || []).map((server) => server.url),
+        ['/v2'],
+        `${method.toUpperCase()} ${adminPath} must resolve only under /v2`
+      );
+    }
+  }
+
+  // The global list still documents both mounts for non-admin operations.
+  assert.deepEqual(spec.servers.map((server) => server.url), ['/v2', '/api']);
+  assert.equal(Object.hasOwn(spec.paths['/apps/:appId'].get, 'servers'), false);
+});
+
+test('deployment docs cover the admin token, console routes and rotation', () => {
+  const html = fs.readFileSync(path.join(REPO_ROOT, 'docs/deployment.html'), 'utf8');
+
+  assert.match(html, /GPLAY_ADMIN_TOKEN/);
+  assert.match(html, /href="\/docs\/deployment\.html#operator-console"|id="operator-console"/);
+  assert.match(html, /<code>\/admin<\/code>/);
+  for (const route of [
+    '/v2/admin/orgs',
+    '/v2/admin/orgs/:id',
+    '/v2/admin/orgs/:id/credits',
+    '/v2/admin/keys/:id/status',
+    '/v2/admin/health',
+    '/v2/admin/usage'
+  ]) {
+    assert.ok(html.includes(route), route);
+  }
+  assert.match(html, /live upstream probe/i);
+  assert.match(html, /Refresh/);
+  assert.match(html, /rotat/i);
+});
+
+test('/admin serves a token-entry console without embedding the token', async (t) => {
+  const ctx = await setup(t);
+  if (!ctx) return;
+  const { base } = ctx;
 
   const page = await withoutToken(base, '/admin');
   assert.equal(page.status, 200);
