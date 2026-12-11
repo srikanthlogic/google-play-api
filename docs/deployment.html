@@ -62,7 +62,43 @@
       <tr><td><code>GPLAY_AUTH_MODE</code></td><td><code>optional</code></td><td><code>optional</code>, <code>required</code> or <code>off</code> on <code>/v2/</code>.</td></tr>
       <tr><td><code>GPLAY_ANON_DAILY_CREDITS</code></td><td><code>100</code></td><td>Daily credit allowance per hashed client IP for keyless callers.</td></tr>
       <tr><td><code>GPLAY_IP_SALT</code></td><td>—</td><td>HMAC key for the anonymous IP bucket. Set a random value in production.</td></tr>
+      <tr><td><code>GPLAY_ADMIN_TOKEN</code></td><td>— (unset)</td><td>Operator bearer token for the six <code>/v2/admin</code> routes and the <code>/admin</code> console. Unset disables the admin API with <code>503</code>; see <a href="#operator-console">Operator console</a>.</td></tr>
     </table>
+
+    <h2 id="operator-console">Operator console</h2>
+    <p>
+      Set <code>GPLAY_ADMIN_TOKEN</code> to a long random value to enable the
+      operator surface. The JSON routes are mounted only under
+      <code>/v2/admin</code> (never <code>/api</code>), and every request must
+      send <code>Authorization: Bearer &lt;token&gt;</code>:
+    </p>
+    <ul>
+      <li><code>GET /v2/admin/orgs</code> — search organizations by id or name.</li>
+      <li><code>GET /v2/admin/orgs/:id</code> — organization balance, keys, ledger and audit.</li>
+      <li><code>POST /v2/admin/orgs/:id/credits</code> — manual credit adjustment with a reason (audited).</li>
+      <li><code>POST /v2/admin/keys/:id/status</code> — suspend or reinstate an API key with a reason (audited).</li>
+      <li><code>GET /v2/admin/health</code> — live upstream probe plus database reachability.</li>
+      <li><code>GET /v2/admin/usage</code> — usage rollups for one org or all orgs.</li>
+    </ul>
+    <p>
+      Open <code>/admin</code> in a browser, paste the token into the
+      <strong>Admin token</strong> field and press <strong>Connect</strong>.
+      The token is kept in <code>sessionStorage</code> only, and the
+      <strong>Refresh</strong> button in the Upstream health panel calls
+      <code>GET /v2/admin/health</code>, so it performs a live upstream probe
+      and reports database reachability alongside the observed-traffic stats.
+    </p>
+    <p>
+      To rotate the token, generate a new high-entropy value, set it on every
+      deployed app and restart or redeploy:
+    </p>
+<pre><code>flyctl secrets set GPLAY_ADMIN_TOKEN="&lt;new-random-token&gt;" -a gplayapiv2
+flyctl apps restart gplayapiv2   # or redeploy the image</code></pre>
+    <p>
+      Only one token is valid at a time, so the old value stops working as soon
+      as the new secret is live. Re-enter the new token in the
+      <code>/admin</code> console after the cutover.
+    </p>
 
     <h2>Database</h2>
     <p>The ledger lives in PostgreSQL (Neon). Migrations apply on boot from
