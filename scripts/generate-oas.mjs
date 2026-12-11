@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import router from '../lib/index.js';
+import adminRouter from '../lib/admin.js';
 import {
   AppSchema,
   ReviewSchema,
@@ -33,7 +34,14 @@ import {
   MeUsageSchema,
   MeKeysSchema,
   InvoiceSchema,
-  MeInvoicesSchema
+  MeInvoicesSchema,
+  AdminOrgListSchema,
+  AdminOrgDetailSchema,
+  AdminAdjustRequestSchema,
+  AdminAdjustResultSchema,
+  AdminKeyStatusRequestSchema,
+  AdminKeyStatusResultSchema,
+  AdminHealthSchema
 } from '../lib/schemas.js';
 import { z } from 'zod';
 
@@ -89,6 +97,13 @@ const RESPONSES = {
   MeKeys: MeKeysSchema,
   Invoice: InvoiceSchema,
   MeInvoices: MeInvoicesSchema,
+  AdminOrgList: AdminOrgListSchema,
+  AdminOrgDetail: AdminOrgDetailSchema,
+  AdminAdjustRequest: AdminAdjustRequestSchema,
+  AdminAdjustResult: AdminAdjustResultSchema,
+  AdminKeyStatusRequest: AdminKeyStatusRequestSchema,
+  AdminKeyStatusResult: AdminKeyStatusResultSchema,
+  AdminHealth: AdminHealthSchema,
   TopupRequest: z.object({ credits: z.number().int().positive() }),
   Problem: ProblemSchema,
   LegacyError: z.object({ error: z.string(), message: z.string(), url: z.string().optional() }),
@@ -103,6 +118,13 @@ function inventory () {
     if (!layer.route) continue;
     const methods = Object.keys(layer.route.methods).filter(m => layer.route.methods[m]);
     routes.push({ path: layer.route.path, methods });
+  }
+  // E5: the admin router is mounted at /v2/admin in server.js; the spec keeps
+  // the /admin prefix so every path resolves against the /v2 server entry.
+  for (const layer of adminRouter.stack) {
+    if (!layer.route) continue;
+    const methods = Object.keys(layer.route.methods).filter(m => layer.route.methods[m]);
+    routes.push({ path: `/admin${layer.route.path}`, methods });
   }
   return routes;
 }
@@ -204,6 +226,70 @@ const META = {
   },
   '/me/invoices': {
     get: { summary: 'Recent XLM invoices for the authenticated org', tags: ['billing'], ok: 'MeInvoices' }
+  },
+  '/admin/orgs': {
+    get: {
+      summary: 'Search organizations by id/name (operator token required)',
+      tags: ['admin'],
+      ok: 'AdminOrgList',
+      queryParams: ['q', 'limit'],
+      security: true
+    }
+  },
+  '/admin/orgs/:id': {
+    get: {
+      summary: 'Organization detail: balance, keys, ledger and audit (latest 20 each)',
+      tags: ['admin'],
+      ok: 'AdminOrgDetail',
+      pathParams: ['id'],
+      security: true
+    }
+  },
+  '/admin/orgs/:id/credits': {
+    post: {
+      summary: 'Adjust an organization credit balance with a reason (audited)',
+      tags: ['admin'],
+      ok: 'AdminAdjustResult',
+      body: 'AdminAdjustRequest',
+      pathParams: ['id'],
+      security: true
+    }
+  },
+  '/admin/keys/:id/status': {
+    post: {
+      summary: 'Suspend or reinstate an API key with a reason (audited)',
+      tags: ['admin'],
+      ok: 'AdminKeyStatusResult',
+      body: 'AdminKeyStatusRequest',
+      pathParams: ['id'],
+      security: true
+    }
+  },
+  '/admin/health': {
+    get: {
+      summary: 'Upstream integrity snapshot plus database reachability',
+      tags: ['admin'],
+      ok: 'AdminHealth',
+      security: true
+    }
+  },
+  '/admin/usage': {
+    get: {
+      summary: 'Usage rollups for one org, or across all orgs when org is omitted',
+      tags: ['admin'],
+      ok: 'MeUsage',
+      queryParams: [
+        'org',
+        'from',
+        'to',
+        {
+          name: 'groupBy',
+          description: 'Usage bucket dimension (admin default: day)',
+          schema: { type: 'string', enum: ['endpoint', 'day', 'key'], default: 'day' }
+        }
+      ],
+      security: true
+    }
   }
 };
 
@@ -227,7 +313,9 @@ const COMMON_QUERY_DOCS = {
   probe: { description: 'Run a live upstream probe (~1s)', schema: { type: 'boolean', default: false } },
   from: { description: 'Inclusive start day (YYYY-MM-DD, UTC); defaults to 29 days before `to`', schema: { type: 'string', format: 'date' }, example: '2026-11-02' },
   to: { description: 'Inclusive end day (YYYY-MM-DD, UTC); defaults to today', schema: { type: 'string', format: 'date' }, example: '2026-12-02' },
-  groupBy: { description: 'Usage bucket dimension', schema: { type: 'string', enum: ['endpoint', 'day', 'key'], default: 'endpoint' } }
+  groupBy: { description: 'Usage bucket dimension', schema: { type: 'string', enum: ['endpoint', 'day', 'key'], default: 'endpoint' } },
+  limit: { description: 'Maximum results returned (admin)', schema: { type: 'integer', minimum: 1, maximum: 50, default: 20 } },
+  org: { description: 'Organization id to scope the admin usage report', schema: { type: 'string', minLength: 1 } }
 };
 
 const PATH_PARAM = (name) => ({
@@ -252,11 +340,14 @@ function buildOperation (method, meta) {
   if (meta.queryParams) {
     op.parameters = [
       ...(op.parameters || []),
-      ...meta.queryParams.map(q => ({
-        name: q,
-        in: 'query',
-        ...(COMMON_QUERY_DOCS[q] || { schema: { type: 'string' } })
-      }))
+      ...meta.queryParams.map((q) => {
+        if (typeof q !== 'string') return { in: 'query', ...q };
+        return {
+          name: q,
+          in: 'query',
+          ...(COMMON_QUERY_DOCS[q] || { schema: { type: 'string' } })
+        };
+      })
     ];
   }
 
@@ -265,6 +356,12 @@ function buildOperation (method, meta) {
       required: true,
       content: { 'application/json': { schema: ref(meta.body) } }
     };
+  }
+
+  // E5: the admin surface authenticates with the operator bearer token, never
+  // a customer API key.
+  if (meta.security) {
+    op.security = [{ AdminBearer: [] }];
   }
 
   if (meta.raw) {
@@ -293,6 +390,16 @@ function buildOperation (method, meta) {
         'application/problem+json': { schema: ref('Problem') },
         'application/json': { schema: ref('LegacyError') }
       }
+    };
+  }
+  if (meta.security) {
+    op.responses['401'] = {
+      description: 'Operator token missing or invalid',
+      content: { 'application/problem+json': { schema: ref('Problem') } }
+    };
+    op.responses['503'] = {
+      description: 'Admin surface disabled (GPLAY_ADMIN_TOKEN unset)',
+      content: { 'application/problem+json': { schema: ref('Problem') } }
     };
   }
   return op;
@@ -344,7 +451,16 @@ function main () {
       { url: '/api', description: 'v1 legacy (deprecated)' }
     ],
     paths,
-    components: { schemas: components },
+    components: {
+      schemas: components,
+      securitySchemes: {
+        AdminBearer: {
+          type: 'http',
+          scheme: 'bearer',
+          description: 'Operator token from GPLAY_ADMIN_TOKEN (never a customer API key).'
+        }
+      }
+    },
     'x-generated-by': 'scripts/generate-oas.mjs (zod schemas)'
   };
 

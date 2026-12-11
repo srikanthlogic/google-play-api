@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Google Play API — operator console</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 15px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; margin: 0; padding: 24px; max-width: 1100px; }
+  h1 { font-size: 1.4rem; margin: 0 0 16px; }
+  h2 { font-size: 1.1rem; margin: 24px 0 8px; }
+  form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  input, select, button { font: inherit; padding: 6px 8px; }
+  input[type=password] { min-width: 320px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 8px; }
+  th, td { text-align: left; border-bottom: 1px solid #8884; padding: 5px 6px; vertical-align: top; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { padding: 10px; border: 1px solid #8886; overflow: auto; max-height: 320px; }
+  .muted { opacity: .7; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .error { border-color: #c33; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Google Play API — operator console</h1>
+
+<form id="connect">
+  <label for="token">Admin token</label>
+  <input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="GPLAY_ADMIN_TOKEN">
+  <button type="submit">Connect</button>
+  <span id="connected" class="muted"></span>
+</form>
+
+<section id="searchSection" hidden>
+  <h2>Organizations</h2>
+  <form id="search">
+    <input id="q" type="search" placeholder="Search id or name">
+    <label>Limit <input id="limit" type="number" min="1" max="50" value="20" style="width: 5em"></label>
+    <button type="submit">Search</button>
+  </form>
+  <table>
+    <thead><tr><th>ID</th><th>Name</th><th>Plan</th><th>Credits</th><th>Keys</th><th>Created</th></tr></thead>
+    <tbody id="orgRows"></tbody>
+  </table>
+
+  <h2>Organization detail</h2>
+  <p id="orgEmpty" class="muted">Open an organization from the table above.</p>
+  <div id="orgDetail" hidden>
+    <div id="orgSummary"></div>
+
+    <h2>Adjust credits</h2>
+    <form id="adjust">
+      <input id="delta" type="number" step="1" placeholder="Delta (e.g. 500 or -100)" required>
+      <input id="reason" type="text" minlength="3" placeholder="Reason (>= 3 chars)" required>
+      <button type="submit">Apply adjustment</button>
+    </form>
+
+    <h2>Keys</h2>
+    <table>
+      <thead><tr><th>ID</th><th>Name</th><th>Prefix</th><th>Last 4</th><th>Status</th><th>Created</th><th></th></tr></thead>
+      <tbody id="keyRows"></tbody>
+    </table>
+
+    <h2>Ledger (latest 20)</h2>
+    <table>
+      <thead><tr><th>ID</th><th>Kind</th><th>Delta</th><th>Note</th><th>Endpoint</th><th>Created</th></tr></thead>
+      <tbody id="ledgerRows"></tbody>
+    </table>
+
+    <h2>Audit (latest 20)</h2>
+    <table>
+      <thead><tr><th>ID</th><th>Actor</th><th>Action</th><th>Target</th><th>Meta</th><th>Created</th></tr></thead>
+      <tbody id="auditRows"></tbody>
+    </table>
+  </div>
+</section>
+
+<section id="healthSection" hidden>
+  <h2>Upstream health</h2>
+  <button id="refreshHealth" type="button">Refresh</button>
+  <pre id="health"></pre>
+</section>
+
+<h2>Response / errors</h2>
+<pre id="output" class="muted">Nothing yet.</pre>
+
+<script>
+(function () {
+  'use strict';
+
+  var TOKEN_KEY = 'gplayAdminToken';
+  var state = { token: sessionStorage.getItem(TOKEN_KEY) || '', selectedOrg: null };
+
+  var tokenInput = document.getElementById('token');
+  var connected = document.getElementById('connected');
+  var searchSection = document.getElementById('searchSection');
+  var healthSection = document.getElementById('healthSection');
+  var output = document.getElementById('output');
+
+  function setOutput(value) {
+    output.classList.remove('error');
+    output.textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+  }
+
+  function setError(value) {
+    output.classList.add('error');
+    output.textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+  }
+
+  async function call(path, options) {
+    var opts = options || {};
+    var headers = Object.assign({ authorization: 'Bearer ' + state.token }, opts.headers || {});
+    if (opts.body !== undefined) headers['content-type'] = 'application/json';
+    var res = await fetch(path, {
+      method: opts.method || 'GET',
+      headers: headers,
+      body: opts.body === undefined ? undefined : JSON.stringify(opts.body)
+    });
+    var text = await res.text();
+    var body;
+    try { body = text ? JSON.parse(text) : null; } catch (e) { body = text; }
+    if (!res.ok) {
+      setError(body);
+      throw new Error('HTTP ' + res.status);
+    }
+    setOutput(body);
+    return body;
+  }
+
+  function td(value) {
+    var cell = document.createElement('td');
+    cell.textContent = value === null || value === undefined ? '' : String(value);
+    return cell;
+  }
+
+  function show(token) {
+    state.token = token;
+    tokenInput.value = token;
+    connected.textContent = token ? 'Connected' : '';
+    searchSection.hidden = !token;
+    healthSection.hidden = !token;
+  }
+
+  async function searchOrgs(event) {
+    if (event) event.preventDefault();
+    var q = document.getElementById('q').value;
+    var limit = document.getElementById('limit').value || '20';
+    var query = new URLSearchParams({ q: q, limit: limit });
+    var data = await call('/v2/admin/orgs?' + query.toString());
+    var tbody = document.getElementById('orgRows');
+    tbody.replaceChildren();
+    (data.results || []).forEach(function (org) {
+      var row = document.createElement('tr');
+      row.appendChild(td(org.id));
+      row.appendChild(td(org.name));
+      row.appendChild(td(org.plan));
+      row.appendChild(td(org.credits));
+      row.appendChild(td(org.keys.active + ' active / ' + org.keys.suspended + ' suspended / ' + org.keys.revoked + ' revoked'));
+      row.appendChild(td(org.createdAt));
+      var action = document.createElement('td');
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Open';
+      button.addEventListener('click', function () { openOrg(org.id); });
+      action.appendChild(button);
+      row.appendChild(action);
+      tbody.appendChild(row);
+    });
+  }
+
+  async function openOrg(orgId) {
+    var data = await call('/v2/admin/orgs/' + encodeURIComponent(orgId));
+    state.selectedOrg = data.org.id;
+    document.getElementById('orgEmpty').hidden = true;
+    document.getElementById('orgDetail').hidden = false;
+    document.getElementById('orgSummary').textContent =
+      data.org.name + ' (' + data.org.id + ') — plan ' + data.org.plan + ', credits ' + data.org.credits + ', created ' + data.org.createdAt;
+
+    var keyRows = document.getElementById('keyRows');
+    keyRows.replaceChildren();
+    data.keys.forEach(function (key) {
+      var row = document.createElement('tr');
+      row.appendChild(td(key.id));
+      row.appendChild(td(key.name));
+      row.appendChild(td(key.prefix));
+      row.appendChild(td(key.last4));
+      row.appendChild(td(key.status));
+      row.appendChild(td(key.createdAt));
+      var action = document.createElement('td');
+      var next = key.status === 'suspended' ? 'active' : 'suspended';
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = next === 'suspended' ? 'Suspend' : 'Reinstate';
+      button.addEventListener('click', function () { setKeyStatus(key.id, next); });
+      action.appendChild(button);
+      row.appendChild(action);
+      keyRows.appendChild(row);
+    });
+
+    var ledgerRows = document.getElementById('ledgerRows');
+    ledgerRows.replaceChildren();
+    data.ledger.forEach(function (entry) {
+      var row = document.createElement('tr');
+      ['id', 'kind', 'delta', 'note', 'endpoint', 'createdAt'].forEach(function (field) {
+        row.appendChild(td(entry[field]));
+      });
+      ledgerRows.appendChild(row);
+    });
+
+    var auditRows = document.getElementById('auditRows');
+    auditRows.replaceChildren();
+    data.audit.forEach(function (entry) {
+      var row = document.createElement('tr');
+      row.appendChild(td(entry.id));
+      row.appendChild(td(entry.actor));
+      row.appendChild(td(entry.action));
+      row.appendChild(td(entry.target));
+      row.appendChild(td(entry.meta === null ? '' : JSON.stringify(entry.meta)));
+      row.appendChild(td(entry.createdAt));
+      auditRows.appendChild(row);
+    });
+  }
+
+  async function adjustCredits(event) {
+    event.preventDefault();
+    if (!state.selectedOrg) return;
+    var delta = Number(document.getElementById('delta').value);
+    var reason = document.getElementById('reason').value;
+    await call('/v2/admin/orgs/' + encodeURIComponent(state.selectedOrg) + '/credits', {
+      method: 'POST',
+      body: { delta: delta, reason: reason }
+    });
+    await openOrg(state.selectedOrg);
+  }
+
+  async function setKeyStatus(keyId, status) {
+    var reason = window.prompt('Reason for ' + status + ' (>= 3 characters)');
+    if (reason === null) return;
+    await call('/v2/admin/keys/' + encodeURIComponent(keyId) + '/status', {
+      method: 'POST',
+      body: { status: status, reason: reason }
+    });
+    if (state.selectedOrg) await openOrg(state.selectedOrg);
+  }
+
+  async function refreshHealth() {
+    var data = await call('/v2/admin/health');
+    document.getElementById('health').textContent = JSON.stringify(data, null, 2);
+  }
+
+  document.getElementById('connect').addEventListener('submit', function (event) {
+    event.preventDefault();
+    var token = tokenInput.value.trim();
+    if (!token) {
+      sessionStorage.removeItem(TOKEN_KEY);
+      show('');
+      setError('Paste the operator token.');
+      return;
+    }
+    sessionStorage.setItem(TOKEN_KEY, token);
+    show(token);
+    searchOrgs().catch(function () {});
+    refreshHealth().catch(function () {});
+  });
+
+  document.getElementById('search').addEventListener('submit', function (event) {
+    searchOrgs(event).catch(function () {});
+  });
+  document.getElementById('adjust').addEventListener('submit', function (event) {
+    adjustCredits(event).catch(function () {});
+  });
+  document.getElementById('refreshHealth').addEventListener('click', function () {
+    refreshHealth().catch(function () {});
+  });
+
+  if (state.token) {
+    show(state.token);
+    searchOrgs().catch(function () {});
+    refreshHealth().catch(function () {});
+  }
+})();
+</script>
+</body>
+</html>

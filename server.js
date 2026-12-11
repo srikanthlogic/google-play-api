@@ -2,6 +2,7 @@
 
 import Express from 'express';
 import router from './lib/index.js';
+import adminRouter, { adminPageHandler } from './lib/admin.js';
 import graphqlEndpoint from './lib/graphql/index.js';
 import swaggerUi from 'swagger-ui-express';
 import fs from 'fs';
@@ -61,6 +62,12 @@ app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'no-referrer');
   next();
 });
+
+// E5 (#152): operator surface. Mounted before global body parsing, customer
+// authenticate(), the v2 limiter and credit metering — the token boundary is
+// the only auth these routes ever see, and admin calls are never metered.
+app.get('/admin', adminPageHandler);
+app.use('/v2/admin', adminRouter);
 
 app.use(Express.json({ limit: '10mb' }));
 app.use(Express.urlencoded({ extended: true, limit: '10mb' }));
