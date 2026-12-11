@@ -113,17 +113,65 @@
       are free.</p>
 
     <h2>Operating the rail</h2>
-    <pre><code>XLM_ADDRESS=G…                 # receiving account
-XLM_PER_1000_CREDITS=2         # price per 1,000 credits
-HORIZON_URL=https://horizon.stellar.org
 
-npm run topup -- create --org demo --credits 5000   # operator-side invoice
-npm run watch:xlm -- --dry-run                      # see matches, credit nothing
-npm run watch:xlm                                   # credit and expire</code></pre>
+    <h3>1. Custody the receiving account</h3>
+    <p>Create one receiving account in a wallet <strong>we custody</strong> —
+      Freighter (browser) or Lobstr (mobile) are fine — and keep its
+      <strong>recovery phrase</strong> and signing key in the team's secret
+      store. This is a hot receiving account, not a customer account: only
+      operators should ever sign from it.
+      Fund it with <strong>at least the 1 XLM base reserve</strong>, plus a small
+      operating buffer for transaction fees, before telling anyone to pay it.
+      An unfunded account cannot receive a payment at all.</p>
+    <p>Point <code>HORIZON_URL</code> at the network the address lives on:
+      <code>https://horizon.stellar.org</code> for mainnet, or
+      <code>https://horizon-testnet.stellar.org</code> for testnet. Never mix a
+      testnet address with a mainnet Horizon (or the reverse) — the watcher will
+      simply scan an account that has no payments on that network.</p>
 
+    <h3>2. Set the secrets and the price</h3>
+    <p>Set the following as Fly secrets on <code>gplayapiv2</code>. Values below
+      are placeholders — replace every one with the real value; never commit an
+      address, a seed phrase or a database URL to the repository:</p>
+    <pre><code>flyctl secrets set -a gplayapiv2 \
+   DATABASE_URL=postgres://… \
+   XLM_ADDRESS=G… \
+   XLM_PER_1000_CREDITS=&lt;chosen price&gt; \
+   XLM_WATCH_INTERVAL_MS=300000</code></pre>
+    <p><code>XLM_PER_1000_CREDITS</code> defaults to <code>2</code> in code, but
+      <strong>2 is a placeholder, not a production price</strong>. Choose the
+      price deliberately and set it explicitly before accepting payments; it is
+      read when an invoice is created and never changes an invoice already
+      issued.</p>
     <p>Without <code>XLM_ADDRESS</code> the endpoint answers
       <code>503</code> with <code>about:blank#TOPUPS_NOT_CONFIGURED</code>
       rather than pretending the rail exists.</p>
+
+    <h3>3. Schedule the watcher</h3>
+    <p>The web process starts one reconciler when
+      <code>XLM_WATCH_INTERVAL_MS</code> is set, <strong>every five minutes
+      (300000 ms) after boot</strong> — there is no run at startup, so migrations
+      finish first. Unset, empty or <code>0</code> disables it; an invalid value
+      is logged and disables it rather than crashing the server. The timer is
+      unref'd and ticks are serialized, so a slow poll is skipped rather than
+      run twice. Each run credits idempotently: replaying a Horizon page charges
+      nothing twice.</p>
+    <p>For one-off operator work, the same command is still available:</p>
+    <pre><code>npm run topup -- create --org demo --credits 5000   # operator-side invoice
+npm run watch:xlm -- --dry-run                      # see matches, credit nothing
+npm run watch:xlm                                   # credit and expire</code></pre>
+
+    <h3>4. Subscribe to alerts</h3>
+    <p>Failed runs are logged at ERROR with event
+      <code>xlm_watch_failure</code> (including stdout/stderr and any exit code).
+      A payment with no or mismatched memo, or one below the invoice amount, is
+      logged at ERROR with event <code>xlm_payment_attention</code>, a
+      <code>kind</code> of <code>unknown</code> or <code>short</code>, a
+      <code>count</code> and the transaction/invoice details. Subscribe to both
+      events: silence on an attention event means a customer paid and got
+      nothing. Successful runs emit the INFO event
+      <code>xlm_watch_complete</code> with the scanned, credited and expired
+      counts.</p>
   </main>
 
   <footer>
