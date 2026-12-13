@@ -1,4 +1,4 @@
-# Google Play API
+# PlayPulse — Google Play sentiment API
 
 > REST + GraphQL wrapper over public Google Play metadata (apps, reviews,
 > search, permissions, data safety). Canonical base path is `/v2/`; `/api/`
