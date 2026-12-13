@@ -46,7 +46,16 @@ const runTests = async () => {
     console.log('Starting server...');
     serverProcess = spawn('node', ['server.js'], {
       stdio: 'pipe',
-      detached: false
+      detached: false,
+      // Storage-on boot is fail-closed without GPLAY_IP_SALT; CI sets
+      // DATABASE_URL for this server but its env does not reliably reach
+      // the spawn, so inject test-only defaults here (never in production:
+      // real deployments must set their own random salt).
+      env: {
+        ...process.env,
+        GPLAY_IP_SALT: process.env.GPLAY_IP_SALT || 'ci-only-random-salt-value-0123456789',
+        GPLAY_REFILL_SCHEDULER: process.env.GPLAY_REFILL_SCHEDULER || 'off'
+      }
     });
 
     serverProcess.stdout.on('data', (data) => {
