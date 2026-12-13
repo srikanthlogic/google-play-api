@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Top-ups with XLM — PlayPulse</title>
+  <meta name="description" content="Buy API credits with Stellar XLM: invoices, memos, reconciliation, delivery timing, and what is deliberately not handled." />
+  <link rel="stylesheet" href="/docs/css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3530'/%3E%3Cpolyline points='8,36 22,36 28,20 36,48 42,36 56,36' fill='none' stroke='%2335b08f' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="PlayPulse agent guide" />
+  <link rel="service-desc" type="application/json" href="/openapi.json" title="PlayPulse OpenAPI 3.1 specification" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="PlayPulse home"><span class="brand-name">Play<span class="accent">Pulse</span></span><span class="brand-sub">Google Play sentiment API</span></a>
+      <nav aria-label="Primary">
+      <a data-nav="product" href="/">Product</a>
+      <a data-nav="business" href="/docs/business.html" class="is-active" aria-current="page">Business</a>
+      <a data-nav="developers" href="/docs/developers.html">Developers</a>
+      <a data-nav="pricing" href="/docs/pricing.html">Pricing</a>
+      <a data-nav="docs" href="/docs/">Docs</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="/api-docs">API reference</a>
+        <a class="btn btn-primary btn-small" href="/auth/login">Sign up free</a>
+      </div>
+    </div>
+    <div class="subnav"><div class="subnav-inner" role="navigation" aria-label="Section">
+        <a href="/docs/business.html">For business</a>
+        <a href="/docs/pricing.html">Pricing</a>
+        <a href="/docs/billing.html" class="is-active" aria-current="page">Top-ups</a>
+      </div></div>
+  </header>
+
+  <main>
+    <h1>Top-ups with XLM</h1>
+    <p class="lead">Credits are bought with Stellar lumens (XLM) until a card
+      processor is worth its fee. One receiving account, one memo per invoice.
+      No platform sits in the middle, so nothing is deducted beyond the network
+      fee — currently 0.00001 XLM per transaction.</p>
+
+    <h2>Why crypto first</h2>
+    <table>
+      <tr><th>Rail</th><th>Fee on a top-up</th><th>Notes</th></tr>
+      <tr><td>Stellar, direct to our account</td><td>0 % + ~0.00001 XLM</td><td>What we run. Settlement in ~5 s, no chargebacks, we reconcile from the ledger.</td></tr>
+      <tr><td>BTCPay Server (self-hosted)</td><td>0 %</td><td>Free software, but a server, a node and an on-call rotation we do not have yet.</td></tr>
+      <tr><td>NOWPayments</td><td>~0.5–1.5 %</td><td>Custodial; handles many coins and fiat off-ramp.</td></tr>
+      <tr><td>CoinGate / Coinbase Commerce / BitPay</td><td>~1 %, BitPay 1–2 % + $0.25</td><td>More integration surface than a top-up rail needs.</td></tr>
+      <tr><td>Cards (Stripe)</td><td>2.9 % + $0.30 + currency</td><td>The right answer once volume justifies subscriptions and invoices.</td></tr>
+    </table>
+
+    <p>A $5 top-up costs 15 cents on a card and effectively nothing on Stellar.
+      For an API sold in small increments to developers, that difference is the
+      margin.</p>
+
+    <h2>Buying credits</h2>
+    <p>Ask for an invoice with the key you already have. The call is free — a
+      customer at zero balance must still be able to reach the screen that
+      refills it.</p>
+
+    <pre><code>curl -X POST https://gplayapiv2.fly.dev/v2/me/topup \
+  -H "authorization: Bearer gpa_&lt;prefix&gt;_&lt;secret&gt;" \
+  -H "content-type: application/json" \
+  -d '{"credits": 5000}'</code></pre>
+
+    <p>The response is everything a wallet needs:</p>
+
+    <pre><code>{
+  "id": "inv_q65x5s",
+  "credits": 5000,
+  "amountXlm": "10.0000000",
+  "status": "pending",
+  "payTo": {
+    "address": "G…",
+    "memo": "GPANZVMUK4FYS",
+    "amountXlm": "10.0000000",
+    "asset": "XLM"
+  },
+  "expiresAt": "2026-12-02T15:05:00.000Z",
+  "reused": false
+}</code></pre>
+
+    <p>Send exactly <code>amountXlm</code> in native XLM to
+      <code>payTo.address</code> with <code>payTo.memo</code> set as a
+      <strong>text memo (memo type 1)</strong>. The memo is what identifies your
+      org — a payment without it cannot be reconciled and is not credited
+      automatically.</p>
+
+    <p>Refreshing a payment page reuses the same invoice for 15 minutes and
+      refreshes it for 30, so re-rendering cannot mint a second memo.</p>
+
+    <h2>When the credits land</h2>
+    <p>A watcher polls the receiving account every few minutes, matches each
+      incoming payment to its invoice by memo, and grants the credits once.
+      Replays are harmless: the transaction hash is unique in the ledger, so the
+      second run credits nothing.</p>
+
+    <p>Wallets are not equally good at this. Exchanges routinely strip memos on
+      withdrawal — if you top up from an exchange, send to a wallet you control
+      first, then to us with the memo attached.</p>
+
+    <h2>What is deliberately not handled</h2>
+    <ul>
+      <li><strong>Partial payments.</strong> A payment below the invoice amount
+        is recorded but not credited; send the remainder and the full invoice
+        is credited once the total clears.</li>
+      <li><strong>Overpayments.</strong> The invoice is credited once; the
+        excess stays on the account. Tell us if that matters at your volume.</li>
+      <li><strong>Refunds.</strong> Credits are refunded in XLM to the sending
+        address, at our discretion, within 30 days of the request.</li>
+      <li><strong>Other assets.</strong> XLM only for now. USDC on Stellar is a
+        one-line change and a price feed we have not built.</li>
+      <li><strong>Automatic pricing.</strong> The XLM price per 1,000 credits
+        is a configured number, not a live feed. It moves when we change it,
+        and only between invoices.</li>
+    </ul>
+
+    <h2>Checking what you bought</h2>
+    <p><code>GET /v2/me/invoices</code> lists your last ten invoices with their
+      status; <code>GET /v2/me/credits</code> shows the resulting balance. Both
+      are free.</p>
+
+    <h2>Operating the rail</h2>
+    <pre><code>XLM_ADDRESS=G…                 # receiving account
+XLM_PER_1000_CREDITS=2         # price per 1,000 credits
+HORIZON_URL=https://horizon.stellar.org
+
+npm run topup -- create --org demo --credits 5000   # operator-side invoice
+npm run watch:xlm -- --dry-run                      # see matches, credit nothing
+npm run watch:xlm                                   # credit and expire</code></pre>
+
+    <p>Without <code>XLM_ADDRESS</code> the endpoint answers
+      <code>503</code> with <code>about:blank#TOPUPS_NOT_CONFIGURED</code>
+      rather than pretending the rail exists.</p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-cols">
+        <div>
+          <h3>Product</h3>
+          <ul>
+            <li><a href="/">What it does</a></li>
+            <li><a href="/docs/business.html">For business</a></li>
+            <li><a href="/docs/pricing.html">Pricing</a></li>
+            <li><a href="/auth/login">Sign up free</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Developers</h3>
+          <ul>
+            <li><a href="/docs/developers.html">Developer guide</a></li>
+            <li><a href="/docs/endpoints.html">Endpoints</a></li>
+            <li><a href="/docs/graphql.html">GraphQL</a></li>
+            <li><a href="/api-docs">API reference</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Documentation</h3>
+          <ul>
+            <li><a href="/docs/">All documentation</a></li>
+            <li><a href="/docs/deployment.html">Deployment</a></li>
+            <li><a href="/docs/roadmap.html">Roadmap</a></li>
+            <li><a href="/dashboard">Dashboard</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Legal</h3>
+          <ul>
+            <li><a href="/docs/terms.html">Terms of Service</a></li>
+            <li><a href="/docs/privacy.html">Privacy Policy</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-base">
+        <p>PlayPulse &mdash; Google Play reviews, ratings and listings as an API. Hear every review.</p>
+        <p>Independent project; not affiliated with Google. <a href="https://github.com/srikanthlogic/google-play-api">github.com/srikanthlogic/google-play-api</a></p>
+      </div>
+    </div>
+  </footer>
+  <script src="/docs/js/main.js"></script>
+</body>
+</html>

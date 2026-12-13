@@ -1,0 +1,18 @@
+{
+  "mcp": {
+    "servers": {
+      "workos": {
+        "type": "remote",
+        "url": "https://mcp.workos.com/mcp"
+      },
+      "fly": {
+        "type": "remote",
+        "url": "https://mcp.fly.io"
+      },
+      "neon": {
+        "type": "remote",
+        "url": "https://mcp.neon.tech/mcp"
+      }
+    }
+  }
+}

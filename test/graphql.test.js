@@ -33,7 +33,11 @@ const makeApp = (appId = 'com.example.app') => ({
   title: 'Example App',
   url: `https://play.google.com/store/apps/details?id=${appId}`,
   developer: 'Example Dev',
-  score: 4.5
+  developerId: 'Example Dev',
+  score: 4.5,
+  summaryHTML: '<p>Example summary</p>',
+  recentChangesHTML: '<p>Bug fixes</p>',
+  offersIAP: true
 });
 
 const makeReview = () => ({
@@ -43,6 +47,7 @@ const makeReview = () => ({
   date: '2026-01-02T03:04:05Z',
   url: 'https://play.google.com/store/review/r1',
   score: 5,
+  scoreText: '5',
   title: null,
   text: 'Great app',
   replyDate: '2026-01-03T00:00:00Z',
@@ -67,12 +72,12 @@ const fake = {
   dataSafety: async () => ({
     sharedData: [],
     collectedData: [{ data: 'Location', type: 'Precise location', purpose: 'App functionality', optional: false }],
-    securityPractices: [],
+    securityPractices: [{ practice: 'Data encrypted in transit', description: 'Yes', descriptionHTML: '<b>Yes</b>' }],
     privacyPolicyUrl: 'https://example.com/privacy'
   }),
   permissions: async () => [
-    { type: 0, permissions: ['Read device history'] },
-    { type: 1, permissions: ['Other'] },
+    { permission: 'android.permission.READ_CONTACTS', group: 'Contacts', type: 0, permissions: ['Read device history'] },
+    { permission: 'android.permission.CAMERA', group: 'Camera', type: 1, permissions: ['Other'] },
     { type: 7, permissions: ['Unknown group'] }
   ],
   reviews: async () => ({ data: [makeReview()], nextPaginationToken: null }),
@@ -143,6 +148,15 @@ test('app returns the app shape with v2 REST deep links', async () => {
   assert.equal(body.data.app.title, 'Example App');
   assert.ok(body.data.app.url.endsWith('/v2/apps/com.example.app'), `unexpected url: ${body.data.app.url}`);
   assert.equal(body.data.app.developer.devId, 'Example Dev');
+});
+
+test('app exposes scraper 1.6 HTML twins and offersIAP', async () => {
+  const { body } = await gql('{ app(appId: "com.example.app") { summaryHTML recentChangesHTML offersIAP developerId } }');
+  assert.equal(body.errors, undefined);
+  assert.equal(body.data.app.summaryHTML, '<p>Example summary</p>');
+  assert.equal(body.data.app.recentChangesHTML, '<p>Bug fixes</p>');
+  assert.equal(body.data.app.offersIAP, true);
+  assert.equal(body.data.app.developerId, 'Example Dev');
 });
 
 test('app defaults country/lang from single source of truth', async () => {
@@ -329,12 +343,30 @@ test('permissions maps numeric type to the group name', async () => {
   assert.deepEqual(body.data.permissions.map((p) => p.type), ['Device & app history', 'Other', '7']);
 });
 
+test('permissions exposes permission and group fields (scraper 1.4)', async () => {
+  const { body } = await gql('{ permissions(appId: "com.example.app") { permission group type } }');
+  assert.equal(body.errors, undefined);
+  assert.equal(body.data.permissions[0].permission, 'android.permission.READ_CONTACTS');
+  assert.equal(body.data.permissions[0].group, 'Contacts');
+  assert.equal(body.data.permissions[1].group, 'Camera');
+  assert.equal(body.data.permissions[2].group, null);
+});
+
+test('dataSafety securityPractices carry descriptionHTML (scraper 1.4)', async () => {
+  const { body } = await gql('{ dataSafety(appId: "com.example.app") { securityPractices } }');
+  assert.equal(body.errors, undefined);
+  assert.equal(body.data.dataSafety.securityPractices[0].practice, 'Data encrypted in transit');
+  assert.equal(body.data.dataSafety.securityPractices[0].descriptionHTML, '<b>Yes</b>');
+});
+
 test('permissions rejects a non-list upstream payload', async () => {
   fake.permissions = async () => ({ 'Device & app history': ['Read device history'] });
   const { body } = await gql('{ permissions(appId: "com.example.app") { type } }');
   assert.equal(body.errors[0].extensions.httpStatus, 502);
   fake.permissions = async () => [
-    { type: 0, permissions: ['Read device history'] }
+    { permission: 'android.permission.READ_CONTACTS', group: 'Contacts', type: 0, permissions: ['Read device history'] },
+    { permission: 'android.permission.CAMERA', group: 'Camera', type: 1, permissions: ['Other'] },
+    { type: 7, permissions: ['Unknown group'] }
   ];
 });
 
@@ -394,6 +426,47 @@ test('reviews honors userdata, replies, sort and cursor args', async () => {
   assert.equal(body.data.reviews.data[0].replyText, 'Thanks John Doe for the review');
   assert.equal(body.data.reviews.nextCursor, 'token-2');
   fake.reviews = async () => ({ data: [makeReview()], nextPaginationToken: null });
+});
+
+test('reviews exposes scoreText (scraper 1.6)', async () => {
+  const { body } = await gql('{ reviews(appId: "com.example.app") { data { score scoreText url } } }');
+  assert.equal(body.errors, undefined);
+  assert.equal(body.data.reviews.data[0].score, 5);
+  assert.equal(body.data.reviews.data[0].scoreText, '5');
+  assert.equal(body.data.reviews.data[0].url, 'https://play.google.com/store/review/r1');
+});
+
+test('reviews forwards score and device filter args (scraper 1.4)', async () => {
+  let captured;
+  fake.reviews = async (opts) => {
+    captured = opts;
+    return { data: [makeReview()], nextPaginationToken: null };
+  };
+  const { body } = await gql('{ reviews(appId: "com.example.app", score: 5, device: MOBILE) { data { id } } }');
+  assert.equal(body.errors, undefined);
+  assert.equal(captured.score, 5);
+  assert.equal(captured.device, 'mobile');
+  fake.reviews = async () => ({ data: [makeReview()], nextPaginationToken: null });
+});
+
+test('reviews omits score/device opts when args are absent', async () => {
+  let captured;
+  fake.reviews = async (opts) => {
+    captured = opts;
+    return { data: [makeReview()], nextPaginationToken: null };
+  };
+  const { body } = await gql('{ reviews(appId: "com.example.app") { data { id } } }');
+  assert.equal(body.errors, undefined);
+  assert.equal(captured.score, undefined);
+  assert.equal(captured.device, undefined);
+  fake.reviews = async () => ({ data: [makeReview()], nextPaginationToken: null });
+});
+
+test('reviews rejects out-of-range score with 400 validation taxonomy', async () => {
+  const { body } = await gql('{ reviews(appId: "com.example.app", score: 6) { data { id } } }');
+  assert.equal(body.errors[0].extensions.httpStatus, 400);
+  assert.equal(body.errors[0].extensions.code, 'VALIDATION_ERROR');
+  assert.match(body.errors[0].message, /score must be between 1 and 5/);
 });
 
 // ─── categories / collections ────────────────────────────────────────────────

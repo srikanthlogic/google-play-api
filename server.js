@@ -2,12 +2,20 @@
 
 import Express from 'express';
 import router from './lib/index.js';
+import adminRouter, { adminPageHandler } from './lib/admin.js';
 import graphqlEndpoint from './lib/graphql/index.js';
 import swaggerUi from 'swagger-ui-express';
 import fs from 'fs';
 import morgan from 'morgan';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
+
+import { authenticate, ipSaltIssue } from './lib/middleware/auth.js';
+import { chargeCredits } from './lib/middleware/credits.js';
+import { corsOptions } from './lib/cors.js';
+import { getStore } from './lib/store/index.js';
+import { startRefillScheduler } from './lib/refillScheduler.js';
+import { createAuthRouter, createWebhookRouter, dashboardSession } from './lib/workosRoutes.js';
 import logger from './lib/logger.js';
 import { getErrorStatusCode, problemDetails } from './lib/errors.js';
 
@@ -15,14 +23,6 @@ const app = Express();
 const port = process.env.PORT || 3000;
 
 app.set('trust proxy', 1);
-
-const corsOptions = {
-  origin: '*',
-  // POST is required for GraphQL documents sent as JSON bodies (/v2/graphql).
-  methods: ['GET', 'HEAD', 'POST', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept'],
-  optionsSuccessStatus: 204
-};
 
 app.use(cors(corsOptions));
 
@@ -62,11 +62,28 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('X-XSS-Protection', '1; mode=block');
   res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   next();
 });
 
-app.use(Express.json({ limit: '10mb' }));
-app.use(Express.urlencoded({ extended: true, limit: '10mb' }));
+// E5 (#152): operator surface. Mounted before global body parsing, customer
+// authenticate(), the v2 limiter and credit metering — the token boundary is
+// the only auth these routes ever see, and admin calls are never metered.
+app.get('/admin', adminPageHandler);
+app.use('/v2/admin', adminRouter);
+
+// WorkOS webhooks need the raw body for signature verification, so this
+// router mounts before the global JSON parser (it parses raw itself).
+app.use('/webhooks/workos', createWebhookRouter());
+// Human login routes + dashboard page (WorkOS sessions, never API keys).
+app.use(createAuthRouter());
+
+// 256kb is generous for every legitimate body here (batch caps at 20 ids,
+// GraphQL documents are small) and stops unauthenticated clients from making
+// the server parse megabyte payloads before auth runs.
+app.use(Express.json({ limit: '256kb' }));
+app.use(Express.urlencoded({ extended: true, limit: '256kb' }));
 
 if (process.env.LOGGING || false) {
   logger.info('Logging is enabled');
@@ -80,10 +97,41 @@ const options = {
 };
 
 app.use('/openapi.json', Express.static('openapi/swagger.json'));
+// Agent-native discovery: the llms.txt guide advertises the OpenAPI spec
+// and the human developer guide via RFC 8288 Link headers, and is mirrored
+// at the well-known location so crawlers/agents find it without the docs.
+const llmsStatic = Express.static('docs/llms.txt', {
+  setHeaders: (res) => {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Link', '</openapi.json>; rel="service-desc"; type="application/json", </docs/developers.html>; rel="service-doc"; type="text/html"');
+  }
+});
+app.use('/llms.txt', llmsStatic);
+app.use('/.well-known/llms.txt', llmsStatic);
 app.use('/docs', Express.static('docs', { index: 'index.html' }));
 
 app.get('/healthz', function (req, res) {
   res.json({ status: 'ok' });
+});
+
+app.get('/v2/healthz', function (req, res) {
+  res.json({ status: 'ok' });
+});
+
+app.get('/v2/readyz', async function (req, res, _next) {
+  const store = getStore();
+  if (!store) {
+    // Readiness means "can serve /v2", not "has a database": scraping works
+    // without storage, auth and metering simply stand down.
+    res.json({ status: 'ready', storage: 'off' });
+    return;
+  }
+  try {
+    await store.one('SELECT 1 AS ok');
+    res.json({ status: 'ready', storage: 'postgres' });
+  } catch (err) {
+    res.status(503).json({ status: 'degraded', storage: 'unreachable', detail: err.message });
+  }
 });
 
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument, options));
@@ -92,6 +140,39 @@ app.use('/api/', (req, res, next) => {
   res.set('Sunset', v1Sunset);
   next();
 });
+// --- v2 SaaS gate: rate limit -> authenticate -> meter -----------------------
+const v2Limiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: (req) => (req.auth?.planLimits?.rpm || 60),
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  keyGenerator: (req) => (req.auth?.keyId ? `key:${req.auth.keyId}` : `ip:${req.ip}`),
+  handler: (req, res) => {
+    const reset = req.rateLimit?.resetTime ? Math.ceil((req.rateLimit.resetTime - Date.now()) / 1000) : 60;
+    res.set('Retry-After', String(Math.max(reset, 1)));
+    res.status(429).json({
+      type: 'about:blank#RATE_LIMITED',
+      title: 'Rate limit exceeded',
+      status: 429,
+      code: 'RATE_LIMITED',
+      detail: `Plan ${req.auth?.plan || 'anonymous'} allows ${req.auth?.planLimits?.rpm || 60} requests per minute.`
+    });
+  }
+});
+
+// Auth and metering are mounted globally and skip anything outside /v2 (a
+// mounted '/v2/' would rewrite req.path to the stripped path, so the metered
+// check inside the middleware would never see the '/v2' prefix).
+// Dashboard sessions resolve to org identities on /v2/me/* only, before
+// API-key auth (which preserves a session identity when no key is sent).
+app.use('/v2/me', dashboardSession());
+app.use(authenticate());
+if (!rateLimitDisabled) {
+  app.use('/v2/', v2Limiter);
+}
+app.use(chargeCredits());
+
+
 // GraphQL (v2): mounted before the shared router so it never enters
 // lib/index.js — the OAS generator fails CI on router routes without
 // metadata, and the /api/ deprecation headers must not apply here.
@@ -99,8 +180,12 @@ app.all('/v2/graphql', graphqlEndpoint);
 app.use('/api/', router);
 app.use('/v2/', router);
 
+// Landing page at the root: free-plan pitch + sign-up entry point
+// (/auth/login). API docs remain at /api-docs.
+const landingHtml = fs.readFileSync(new URL('./docs/landing.html', import.meta.url), 'utf8');
+
 app.get('/', function (req, res) {
-  res.redirect('/api-docs');
+  res.type('html').send(landingHtml);
 });
 
 app.use((req, res, next) => {
@@ -111,9 +196,20 @@ app.use((req, res, next) => {
 
 app.use((err, req, res, _next) => {
   const status = getErrorStatusCode(err);
-  logger.error({ error: err.message, stack: err.stack, code: err.code, status }, 'Request error');
+  // A client error is not an incident: log 4xx below error level so the ops
+  // agent's level>=50 -> 5xx rule stops filing HIGH issues for 404s (#211).
+  const level = status >= 500 ? 'error' : (status === 404 ? 'debug' : 'warn');
+  logger[level]({
+    error: err.message,
+    stack: status >= 500 ? err.stack : undefined,
+    code: err.code,
+    statusCode: status,
+    status,
+    method: req.method,
+    path: req.originalUrl
+  }, 'Request error');
   if (err.issues) {
-    logger.error({ schemaIssues: err.issues }, 'Schema validation failure');
+    logger.warn({ schemaIssues: err.issues, statusCode: 400 }, 'Schema validation failure');
   }
   const problem = problemDetails(err, req, status);
   res.status(status);
@@ -124,22 +220,54 @@ app.use((err, req, res, _next) => {
   res.json(problem);
 });
 
-const server = app.listen(port, () => {
-  logger.info(`Server started on port ${port}`);
-});
+async function boot() {
+  let scheduler = null;
+  const store = getStore();
+  if (store) {
+    // Fail closed: storage-on deploys hash client IPs under GPLAY_IP_SALT for
+    // anonymous metering; a weak/absent salt is a misconfiguration, not a
+    // degraded mode. Storage-off local scraping remains unaffected.
+    const saltIssue = ipSaltIssue();
+    if (saltIssue) {
+      logger.fatal(`Refusing to boot with storage enabled: ${saltIssue}`);
+      process.exit(1);
+    }
+    await store.migrate();
+    logger.info(`Store ready (${process.env.GPLAY_STORE || (process.env.DATABASE_URL ? 'postgres' : 'off')})`);
+    // Weekly credits land automatically; the refill is idempotent, so this
+    // is safe across restarts and multiple machines. GPLAY_REFILL_SCHEDULER=off
+    // hands the job to an external scheduler (scripts/weekly-refill.mjs).
+    if (process.env.GPLAY_REFILL_SCHEDULER !== 'off') {
+      scheduler = startRefillScheduler();
+    }
+  } else {
+    logger.warn('Storage disabled (GPLAY_STORE=off): /v2 auth and credit metering are off');
+  }
 
-const gracefulShutdown = (signal) => {
-  logger.info(`${signal} received, shutting down gracefully`);
-  server.close(() => {
-    logger.info('Server closed');
-    process.exit(0);
+  const server = app.listen(port, () => {
+    logger.info(`Server started on port ${port}`);
   });
-  // Force exit after 5 seconds if connections don't close
-  setTimeout(() => {
-    logger.warn('Forcing shutdown after timeout');
-    process.exit(0);
-  }, 5000);
-};
 
-process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
-process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+  const gracefulShutdown = (signal) => {
+    scheduler?.stop();
+    logger.info(`${signal} received, shutting down gracefully`);
+    server.close(async () => {
+      await (store?.close())?.catch(() => {});
+      logger.info('Server closed');
+      process.exit(0);
+    });
+    // Force exit after 5 seconds if connections don't close
+    setTimeout(() => {
+      logger.warn('Forcing shutdown after timeout');
+      process.exit(0);
+    }, 5000);
+  };
+
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+}
+
+boot().catch((err) => {
+  logger.error({ err: err.message }, 'Failed to start');
+  process.exit(1);
+});

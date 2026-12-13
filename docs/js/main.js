@@ -1,14 +1,22 @@
 document.addEventListener('DOMContentLoaded', () => {
-  const nav = document.querySelector('.topbar nav');
-  const path = window.location.pathname.replace(/\/+$/, '') || '/';
-  if (!nav) return;
-  nav.querySelectorAll('a').forEach((a) => {
-    const href = a.getAttribute('href');
-    if (href && href !== '/docs/') {
-      const target = href.split('/').pop();
-      if (path.endsWith(target)) a.style.color = 'var(--text)';
-    } else if (path === '/docs' || path === '/docs/') {
-      a.style.color = 'var(--text)';
-    }
+  // Primary-nav highlighting is rendered server-side (class="is-active").
+  // This keeps it correct if a page is opened from a path the template
+  // did not anticipate (e.g. /docs served without the trailing slash).
+  const path = window.location.pathname;
+  const file = path.split('/').pop();
+  const sectionFor = (p) => {
+    if (p === '/' || p === '') return 'product';
+    if (file === 'business.html' || file === 'billing.html') return 'business';
+    if (file === 'pricing.html') return 'pricing';
+    if (['developers.html', 'endpoints.html', 'graphql.html', 'auth.html',
+      'errors.html', 'throttling.html', 'localization.html'].includes(file)) return 'developers';
+    return 'docs';
+  };
+  const section = sectionFor(path);
+  document.querySelectorAll('.topbar nav a[data-nav]').forEach((a) => {
+    const active = a.dataset.nav === section;
+    a.classList.toggle('is-active', active);
+    if (active) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
   });
 });

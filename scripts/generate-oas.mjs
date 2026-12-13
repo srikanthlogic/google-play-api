@@ -15,11 +15,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import router from '../lib/index.js';
+import adminRouter from '../lib/admin.js';
 import {
   AppSchema,
   ReviewSchema,
   DataSafetySchema,
   PermissionSchema,
+  PermissionShortListSchema,
   SuggestItemSchema,
   AvailabilitySchema,
   DeveloperAppsSchema,
@@ -28,7 +30,24 @@ import {
   IteratorPageSchema,
   HealthReportSchema,
   HistoryListSchema,
-  ChangesReportSchema
+  ChangesReportSchema,
+  MeCreditsSchema,
+  MeUsageSchema,
+  MeKeysSchema,
+  MeCreatedKeySchema,
+  CreateKeyRequestSchema,
+  InvoiceSchema,
+  MeInvoicesSchema,
+  AdminOrgListSchema,
+  AdminOrgDetailSchema,
+  AdminAdjustRequestSchema,
+  AdminAdjustResultSchema,
+  AdminKeyStatusRequestSchema,
+  AdminKeyStatusResultSchema,
+  AdminHealthSchema,
+  AdminOverviewSchema,
+  AdminBulkAdjustRequestSchema,
+  AdminBulkAdjustResultSchema
 } from '../lib/schemas.js';
 import { z } from 'zod';
 
@@ -70,6 +89,7 @@ const RESPONSES = {
   Reviews: ReviewsSchema,
   DataSafety: DataSafetySchema,
   PermissionList: PermissionListSchema,
+  PermissionShortList: PermissionShortListSchema,
   SuggestList: SuggestListSchema,
   Availability: AvailabilitySchema,
   DeveloperApps: DeveloperAppsSchema,
@@ -79,6 +99,24 @@ const RESPONSES = {
   HealthReport: HealthReportSchema,
   HistoryList: HistoryListSchema,
   ChangesReport: ChangesReportSchema,
+  MeCredits: MeCreditsSchema,
+  MeUsage: MeUsageSchema,
+  MeKeys: MeKeysSchema,
+  MeCreatedKey: MeCreatedKeySchema,
+  CreateKeyRequest: CreateKeyRequestSchema,
+  Invoice: InvoiceSchema,
+  MeInvoices: MeInvoicesSchema,
+  AdminOrgList: AdminOrgListSchema,
+  AdminOrgDetail: AdminOrgDetailSchema,
+  AdminAdjustRequest: AdminAdjustRequestSchema,
+  AdminAdjustResult: AdminAdjustResultSchema,
+  AdminKeyStatusRequest: AdminKeyStatusRequestSchema,
+  AdminKeyStatusResult: AdminKeyStatusResultSchema,
+  AdminHealth: AdminHealthSchema,
+  AdminOverview: AdminOverviewSchema,
+  AdminBulkAdjustRequest: AdminBulkAdjustRequestSchema,
+  AdminBulkAdjustResult: AdminBulkAdjustResultSchema,
+  TopupRequest: z.object({ credits: z.number().int().positive() }),
   Problem: ProblemSchema,
   LegacyError: z.object({ error: z.string(), message: z.string(), url: z.string().optional() }),
   DevHelp: z.object({ message: z.string(), example: z.string() })
@@ -93,11 +131,19 @@ function inventory () {
     const methods = Object.keys(layer.route.methods).filter(m => layer.route.methods[m]);
     routes.push({ path: layer.route.path, methods });
   }
+  // E5: the admin router is mounted at /v2/admin in server.js; the spec keeps
+  // the /admin prefix so every path resolves against the /v2 server entry.
+  for (const layer of adminRouter.stack) {
+    if (!layer.route) continue;
+    const methods = Object.keys(layer.route.methods).filter(m => layer.route.methods[m]);
+    routes.push({ path: `/admin${layer.route.path}`, methods });
+  }
   return routes;
 }
 
 // express-path → OAS metadata for every endpoint the router serves.
-// `ok` names a component in RESPONSES; `raw` documents a non-JSON response.
+// `ok` names a component in RESPONSES (an array emits a oneOf for
+// conditional response shapes); `raw` documents a non-JSON response.
 const META = {
   '/apps/': {
     get: {
@@ -117,13 +163,13 @@ const META = {
     get: { summary: 'Data safety section', tags: ['apps'], ok: 'DataSafety', pathParams: ['appId'], queryParams: ['country', 'lang'] }
   },
   '/apps/:appId/permissions': {
-    get: { summary: 'Requested permissions', tags: ['apps'], ok: 'PermissionList', pathParams: ['appId'], queryParams: ['country', 'lang'] }
+    get: { summary: 'Requested permissions', tags: ['apps'], ok: ['PermissionList', 'PermissionShortList'], pathParams: ['appId'], queryParams: ['country', 'lang', 'short'] }
   },
   '/apps/:appId/availability': {
     get: { summary: 'Country availability map', tags: ['apps'], ok: 'Availability', pathParams: ['appId'] }
   },
   '/apps/:appId/reviews': {
-    get: { summary: 'Reviews (token-paginated upstream)', tags: ['reviews'], ok: 'Reviews', pathParams: ['appId'], queryParams: ['sort', 'num', 'paginate', 'nextPaginationToken', 'country', 'lang'] }
+    get: { summary: 'Reviews (token-paginated upstream)', tags: ['reviews'], ok: 'Reviews', pathParams: ['appId'], queryParams: ['sort', 'num', 'score', 'device', 'nextPaginationToken', 'country', 'lang'] }
   },
   '/apps/:appId/reviews/export': {
     get: {
@@ -135,7 +181,7 @@ const META = {
         'text/csv': { description: 'CSV review stream with header row (format=csv, default)' }
       },
       pathParams: ['appId'],
-      queryParams: ['format', 'country', 'lang']
+      queryParams: ['format', 'sort', 'score', 'device', 'country', 'lang']
     }
   },
   '/apps/search': {
@@ -173,6 +219,122 @@ const META = {
   },
   '/apps/:appId/changes': {
     get: { summary: 'Field-level changes between snapshots since a date', tags: ['history'], ok: 'ChangesReport', pathParams: ['appId'], queryParams: ['since'] }
+  },
+  '/me/credits': {
+    get: { summary: 'Credits, plan allowance and active-key count for the authenticated org', tags: ['me'], ok: 'MeCredits' }
+  },
+  '/me/usage': {
+    get: { summary: 'Usage rollups for the authenticated org (by endpoint, day or key)', tags: ['me'], ok: 'MeUsage', queryParams: ['from', 'to', 'groupBy'] }
+  },
+  '/me/keys': {
+    get: { summary: 'Keys belonging to the authenticated org (prefix + last four only)', tags: ['me'], ok: 'MeKeys' },
+    post: {
+      summary: 'Create an API key for the authenticated org; the full secret is returned once',
+      tags: ['me'],
+      ok: 'MeCreatedKey',
+      body: 'CreateKeyRequest'
+    }
+  },
+  '/me/topup': {
+    post: {
+      summary: 'Buy credits with XLM — returns the invoice to pay (address, memo, amount)',
+      tags: ['billing'],
+      ok: 'Invoice',
+      body: 'TopupRequest'
+    }
+  },
+  '/me/invoices': {
+    get: { summary: 'Recent XLM invoices for the authenticated org', tags: ['billing'], ok: 'MeInvoices' }
+  },
+  '/admin/orgs': {
+    get: {
+      summary: 'Search organizations by id/name (operator token required)',
+      tags: ['admin'],
+      ok: 'AdminOrgList',
+      queryParams: ['q', 'limit'],
+      security: true
+    }
+  },
+  '/admin/orgs/:id': {
+    get: {
+      summary: 'Organization detail: balance, keys, ledger and audit (latest 20 each)',
+      tags: ['admin'],
+      ok: 'AdminOrgDetail',
+      pathParams: ['id'],
+      security: true
+    }
+  },
+  '/admin/orgs/:id/credits': {
+    post: {
+      summary: 'Adjust an organization credit balance with a reason (audited)',
+      tags: ['admin'],
+      ok: 'AdminAdjustResult',
+      body: 'AdminAdjustRequest',
+      pathParams: ['id'],
+      security: true
+    }
+  },
+  '/admin/overview': {
+    get: {
+      summary: 'Cross-org governance overview: signups, active orgs, granted vs burned credits, top orgs/endpoints, low balances',
+      tags: ['admin'],
+      ok: 'AdminOverview',
+      security: true
+    }
+  },
+  '/admin/orgs/bulk-credits': {
+    post: {
+      summary: 'Grant credits to every org as an idempotent campaign (audited per org)',
+      tags: ['admin'],
+      ok: 'AdminBulkAdjustResult',
+      body: 'AdminBulkAdjustRequest',
+      security: true
+    }
+  },
+  '/admin/usage.csv': {
+    get: {
+      summary: 'Usage rollups as CSV (same query as GET /admin/usage)',
+      tags: ['admin'],
+      raw: true,
+      queryParams: ['org', 'from', 'to', 'groupBy'],
+      security: true
+    }
+  },
+  '/admin/keys/:id/status': {
+    post: {
+      summary: 'Suspend or reinstate an API key with a reason (audited)',
+      tags: ['admin'],
+      ok: 'AdminKeyStatusResult',
+      body: 'AdminKeyStatusRequest',
+      pathParams: ['id'],
+      security: true
+    }
+  },
+  '/admin/health': {
+    get: {
+      summary: 'Live upstream probe plus database reachability',
+      tags: ['admin'],
+      ok: 'AdminHealth',
+      security: true
+    }
+  },
+  '/admin/usage': {
+    get: {
+      summary: 'Usage rollups for one org, or across all orgs when org is omitted',
+      tags: ['admin'],
+      ok: 'MeUsage',
+      queryParams: [
+        'org',
+        'from',
+        'to',
+        {
+          name: 'groupBy',
+          description: 'Usage bucket dimension (admin default: day)',
+          schema: { type: 'string', enum: ['endpoint', 'day', 'key'], default: 'day' }
+        }
+      ],
+      security: true
+    }
   }
 };
 
@@ -183,8 +345,7 @@ const COMMON_QUERY_DOCS = {
   num: { description: 'Result page size (max 200)', schema: { type: 'integer', minimum: 1, maximum: 200 } },
   start: { description: 'Pagination start offset (v1 emulation)', schema: { type: 'integer', minimum: 0 } },
   fields: { description: 'Comma-separated projection of app fields', schema: { type: 'string' }, example: 'appId,title,score,version' },
-  sort: { description: 'Review sort order', schema: { type: 'integer', enum: [1, 2, 3] }, example: 2 },
-  paginate: { description: 'Enable token pagination', schema: { type: 'boolean' } },
+  sort: { description: 'Review sort order', schema: { type: 'string', enum: ['helpful', 'rated', 'newest'] }, example: 'newest' },
   nextPaginationToken: { description: 'Token from a previous reviews response', schema: { type: 'string' } },
   pageSize: { description: 'Iterator page size (1–100)', schema: { type: 'integer', minimum: 1, maximum: 100 } },
   cursor: { description: 'Opaque nextToken from a previous iterator response', schema: { type: 'string', pattern: '^[A-Za-z0-9_-]+$' } },
@@ -193,7 +354,15 @@ const COMMON_QUERY_DOCS = {
   category: { description: 'Category key — see GET /categories/', schema: { type: 'string' }, example: 'GAME_ACTION' },
   collection: { description: 'Collection key — see GET /collections/', schema: { type: 'string' }, example: 'TOP_FREE' },
   format: { description: 'Export wire format', schema: { type: 'string', enum: ['ndjson', 'csv'], default: 'csv' } },
-  probe: { description: 'Run a live upstream probe (~1s)', schema: { type: 'boolean', default: false } }
+  probe: { description: 'Run a live upstream probe (~1s)', schema: { type: 'boolean', default: false } },
+  from: { description: 'Inclusive start day (YYYY-MM-DD, UTC); defaults to 29 days before `to`', schema: { type: 'string', format: 'date' }, example: '2026-11-02' },
+  to: { description: 'Inclusive end day (YYYY-MM-DD, UTC); defaults to today', schema: { type: 'string', format: 'date' }, example: '2026-12-02' },
+  groupBy: { description: 'Usage bucket dimension', schema: { type: 'string', enum: ['endpoint', 'day', 'key'], default: 'endpoint' } },
+  limit: { description: 'Maximum results returned (admin)', schema: { type: 'integer', minimum: 1, maximum: 50, default: 20 } },
+  org: { description: 'Organization id to scope the admin usage report', schema: { type: 'string', minLength: 1 } },
+  score: { description: 'Server-side star-score filter for reviews (scraper 1.4)', schema: { type: 'integer', minimum: 1, maximum: 5 } },
+  device: { description: 'Server-side storefront device filter for reviews (scraper 1.4)', schema: { type: 'string', enum: ['mobile', 'tablet', 'watch', 'chromebook', 'tv'] } },
+  short: { description: 'true returns unique permission-name strings instead of permission entries', schema: { type: 'boolean', default: false } }
 };
 
 const PATH_PARAM = (name) => ({
@@ -218,20 +387,46 @@ function buildOperation (method, meta) {
   if (meta.queryParams) {
     op.parameters = [
       ...(op.parameters || []),
-      ...meta.queryParams.map(q => ({
-        name: q,
-        in: 'query',
-        ...(COMMON_QUERY_DOCS[q] || { schema: { type: 'string' } })
-      }))
+      ...meta.queryParams.map((q) => {
+        if (typeof q !== 'string') return { in: 'query', ...q };
+        return {
+          name: q,
+          in: 'query',
+          ...(COMMON_QUERY_DOCS[q] || { schema: { type: 'string' } })
+        };
+      })
     ];
+  }
+
+  if (meta.body) {
+    op.requestBody = {
+      required: true,
+      content: { 'application/json': { schema: ref(meta.body) } }
+    };
+  }
+
+  // E5: the admin surface authenticates with the operator bearer token, never
+  // a customer API key.
+  if (meta.security) {
+    op.security = [{ AdminBearer: [] }];
+  }
+
+  // E5: /v2/admin is mounted only under /v2 (server.js), so the global /api
+  // server entry must not advertise these operations. An operation-level
+  // servers list overrides the global one for exactly these six operations.
+  if (meta.tags.includes('admin')) {
+    op.servers = [{ url: '/v2', description: 'Admin surface (v2 only)' }];
   }
 
   if (meta.raw) {
     op.responses['200'] = { description: meta.summary.replace(/^\w/, c => c.toLowerCase()), content: meta.raw };
   } else if (meta.ok) {
+    // `ok` may be an array for conditional response shapes (e.g. permissions
+    // ?short=true returns strings instead of entries) — emit a oneOf.
+    const schema = Array.isArray(meta.ok) ? { oneOf: meta.ok.map(ref) } : ref(meta.ok);
     op.responses['200'] = {
       description: 'Successful response',
-      content: { 'application/json': { schema: ref(meta.ok) } }
+      content: { 'application/json': { schema } }
     };
   }
 
@@ -252,6 +447,16 @@ function buildOperation (method, meta) {
         'application/problem+json': { schema: ref('Problem') },
         'application/json': { schema: ref('LegacyError') }
       }
+    };
+  }
+  if (meta.security) {
+    op.responses['401'] = {
+      description: 'Operator token missing or invalid',
+      content: { 'application/problem+json': { schema: ref('Problem') } }
+    };
+    op.responses['503'] = {
+      description: 'Admin surface disabled (GPLAY_ADMIN_TOKEN unset)',
+      content: { 'application/problem+json': { schema: ref('Problem') } }
     };
   }
   return op;
@@ -295,7 +500,7 @@ function main () {
     info: {
       title: 'Google Play API',
       version: '2.0.0',
-      description: 'REST API over Google Play Store data. Every path below is served under `/v2/` (canonical, RFC 9457 errors) and under `/api/` (v1 legacy shape, deprecated — Sunset header announces retirement). Generated from zod schemas in `lib/schemas.js`.',
+      description: 'REST API over Google Play Store data. Every path below is served under `/v2/` (canonical, RFC 9457 errors) and under `/api/` (v1 legacy shape, deprecated — Sunset header announces retirement), except the `/admin/*` operations, which exist only under `/v2/`. Generated from zod schemas in `lib/schemas.js`.',
       license: { name: 'MIT' }
     },
     servers: [
@@ -303,7 +508,16 @@ function main () {
       { url: '/api', description: 'v1 legacy (deprecated)' }
     ],
     paths,
-    components: { schemas: components },
+    components: {
+      schemas: components,
+      securitySchemes: {
+        AdminBearer: {
+          type: 'http',
+          scheme: 'bearer',
+          description: 'Operator token from GPLAY_ADMIN_TOKEN (never a customer API key).'
+        }
+      }
+    },
     'x-generated-by': 'scripts/generate-oas.mjs (zod schemas)'
   };
 

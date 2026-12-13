@@ -1,0 +1,34 @@
+meta {
+  name: App Permissions - Group Fields
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{HOST}}/v2/apps/{{APP_ID}}/permissions?country={{COUNTRY_CODE}}&lang={{LANGUAGE_CODE}}
+  body: none
+  auth: none
+}
+
+params:query {
+  country: {{COUNTRY_CODE}}
+  lang: {{LANGUAGE_CODE}}
+}
+
+tests {
+  const responseData = res.getBody();
+
+  test("Status code is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("Response has required fields - permission, group and type", function() {
+    expect(responseData.results).to.exist.and.to.be.an('array');
+    expect(responseData.results.length).to.be.above(0, "Results array should not be empty");
+    responseData.results.forEach(function(result) {
+      expect(result.permission).to.be.a('string').and.to.have.lengthOf.at.least(1);
+      expect(result.group).to.be.a('string').and.to.have.lengthOf.at.least(1);
+      expect(result.type).to.be.a('string').and.to.have.lengthOf.at.least(1);
+    });
+  });
+}

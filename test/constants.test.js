@@ -11,6 +11,8 @@ import {
   SORT_HELPFUL,
   SORT_NEWEST,
   SORT_RATED,
+  REVIEW_SCORES,
+  REVIEW_DEVICES,
   DEFAULT_COUNTRY,
   DEFAULT_LANG,
   COUNTRY_CODE_RE,
@@ -26,6 +28,11 @@ test('pagination bounds are sane', () => {
 test('reviews bounds and sort values', () => {
   assert.ok(MAX_REVIEWS_COUNT >= DEFAULT_REVIEWS_COUNT);
   assert.deepEqual([SORT_HELPFUL, SORT_NEWEST, SORT_RATED], [1, 2, 3]);
+});
+
+test('reviews filter values mirror the scraper enums (1.4 #139)', () => {
+  assert.deepEqual([...REVIEW_SCORES], [1, 2, 3, 4, 5]);
+  assert.deepEqual([...REVIEW_DEVICES], ['mobile', 'tablet', 'watch', 'chromebook', 'tv']);
 });
 
 test('country/lang defaults resolve from env or fallback', () => {

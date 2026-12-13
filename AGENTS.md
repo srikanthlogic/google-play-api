@@ -4,7 +4,7 @@
 
 REST API wrapper around the Google Play Store scraper. Express.js application using ES modules. Fork of `facundoolano/google-play-api`, maintained independently because upstream's core dependency (`facundoolano/google-play-scraper`) is abandoned.
 
-**Core dependency:** `@mradex77/google-play-scraper` — actively maintained fork that fixes the scraper breakages flooding upstream with issues. All `gplay.*` calls go through this package.
+**Core dependency:** `@mradex77/google-play-scraper` (^1.6.0 — latest *published* release; the upstream repo HEAD may be ahead, but never pin a git HEAD, pin npm releases) — actively maintained fork that fixes the scraper breakages flooding upstream with issues. All `gplay.*` calls go through this package. Re-evaluated against `google-play-scraper` 10.1.4 and kept (#230): the original lacks `apps`, `availability`, the iterators, and camelCase `dataSafety` this API calls.
 
 ## Branch Promotion Scheme
 
@@ -108,7 +108,7 @@ On the `/v2` base path (`req.baseUrl === '/v2'`), responses are validated agains
 ├── scripts/               # generate-oas.mjs, smoke.js, ci-summary.js
 ├── bruno/                 # Bruno API collections (GPlayAPIUnitTests, GooglePlayAPI)
 ├── docs/                  # Static documentation microsite served at /docs/
-├── v2-plan/               # v2 planning docs (DEFICIENCIES.md, ...)
+├── v2-plan/               # v2 planning docs (SAAS-LADDER.md is the active plan, DEFICIENCIES.md the upstream ledger)
 ├── PostmanCollections/    # Legacy Postman collection (superseded by scripts/generate-oas.mjs)
 ├── openapi/               # Generated OpenAPI 3.1 spec (gitignored, regenerated in CI)
 ├── fly.toml               # Fly.io config (dev instance: gplayapidev)
@@ -124,7 +124,7 @@ On the `/v2` base path (`req.baseUrl === '/v2'`), responses are validated agains
 
 | Package | Role |
 |---------|------|
-| `@mradex77/google-play-scraper` | Core scraping library (replaces abandoned `google-play-scraper`) |
+| `@mradex77/google-play-scraper` (^1.6.0) | Core scraping library (replaces abandoned `google-play-scraper`); 2 runtime deps (`lru-cache`, `zod`), requires Node ≥22.12 |
 | `express` | Web framework |
 | `zod` | Response schemas (runtime validation on /v2) + OpenAPI 3.1 generation |
 | `graphql` + `graphql-http` + `@graphql-tools/schema` | GraphQL endpoint at `/v2/graphql` (schema, spec-compliant HTTP handler, SDL assembly) |
@@ -167,6 +167,18 @@ Copy `.env.sample` to `.env`:
 | `UPSTREAM_TIMEOUT_MS` | 15000 | Per-call timeout budget for scraper calls |
 | `UPSTREAM_TIMEOUT_RETRY_AFTER` | 5 | Seconds advertised in `Retry-After` on 504 |
 | `GRAPHQL_MAX_DEPTH` | 10 | Max nested field selection depth for `/v2/graphql` queries (over-deep → HTTP 400) |
+
+## v2 SaaS Substrate (M3)
+
+- **Money is XLM, not cards (for now).** Credits are bought on Stellar: one receiving account (`XLM_ADDRESS`), one text memo per invoice (`invoices`, migration 003), amounts in stroops (`BigInt`) end to end — never `Number`/`parseFloat` on an XLM amount. `POST /v2/me/topup` is free (a broke customer must reach the refill screen), `GET /v2/me/invoices` lists them, and `npm run watch:xlm` reconciles from Horizon with idempotency keyed on `xlm:<tx>`. Without `XLM_ADDRESS` the endpoint answers `503 TOPUPS_NOT_CONFIGURED`, not 500. Stripe (`D6`) is triggered by subscriptions or a customer who cannot hold XLM, not by a date. Docs: `docs/billing.html`; rung record: `v2-plan/SAAS-LADDER.md` R3.
+- **Database is Neon PostgreSQL**, the only engine. `DATABASE_URL` is the single knob; `scripts/db-migrate.mjs` (also `npm run db:migrate`) applies `lib/store/migrations/*.sql` idempotently and migrations also run on boot. Never reintroduce a second dialect (SQLite/pg-mem) — the suites must exercise the engine production runs.
+
+- **`GPLAY_STORE=off`** disables storage: `/v2` auth and credit metering stand down, `/v2/readyz` reports `storage: off`. That is the correct state for any deploy without `DATABASE_URL`, and it must never crash boot.
+- **`GPLAY_AUTH_MODE`**: `optional` (default; keys honoured, anonymous callers metered per IP hash and capped by `GPLAY_ANON_DAILY_CREDITS`), `required` (401 without a key), `off`.
+- **Keys** are `gpa_<prefix>_<secret>`; only the scrypt hash is stored. Operator CLI: `node scripts/apikey.mjs create|list|revoke|grant`. Self-serve signup does not exist yet (R2 in `v2-plan/SAAS-LADDER.md`).
+- **Ledger is append-only**; balance is `SUM(delta)`, debits run under a row lock, `request_id` is unique so a retried request is charged once.
+- **Tests need a real database**: `TEST_DATABASE_URL` (CI provisions `postgres:17`; locally `postgres://gplay:gplay@127.0.0.1:5432/gplay_test`). Suites skip loudly without it rather than passing against different semantics.
+- **Deploy requires the secret**: `flyctl secrets set DATABASE_URL=... GPLAY_IP_SALT=... -a gplayapiv2` before metering works in that environment.
 
 ## Deployment (Fly.io)
 
@@ -219,6 +231,7 @@ After every `v2dev` deploy, verify against `https://gplayapiv2.fly.dev`:
 - `MAX_LIST_RESULTS = 200` reflects the scraper's hard cap.
 - `gplay.dataSafety()` and `gplay.permissions()` are endpoints available in the MrAdex77 fork.
 - All upstream `facundoolano/google-play-scraper` imports replaced with `@mradex77/google-play-scraper`.
+- **Scraper refreshed 1.1.0 → 1.6.0 (#230/#231, spec expansion #232):** the 1.2–1.6 delta is exposed in the contract — App `summaryHTML`/`recentChangesHTML` (plain-text twins; also in `APP_FIELDS` and GraphQL `App`), `offersIAP` always boolean, Review `scoreText`/`url` (score range 0–5), Permission `permission`/`group` entries, DataSafety `securityPractices[].descriptionHTML`, reviews server-side `score`/`device` filters (REST + export + GraphQL), and permissions `?short=true` name lists. Deliberately **not** exposed: reviews `pageSize` (internal fetch sizing; our `num` + cursor cover it), `createClient`/degradation events/CLI (internal), and unreleased repo-HEAD features. New upstream fields are declared **optional + passthrough** in `lib/schemas.js` — the scraper zod-validates its own output, so required fields here would only add 502 surface. When the scraper's App schema changes, `lib/fields.js` `APP_FIELDS` must change in the same PR (`test/fields.test.js` enforces the sync against the installed scraper's `appSchema`). The OAS generator documents conditional response shapes via `ok: [...]` → `oneOf` (permissions `short` mode). The reviews export honors `sort`/`score`/`device` (sort was previously validated but ignored).
 
 ## v2 Notes (v2dev)
 

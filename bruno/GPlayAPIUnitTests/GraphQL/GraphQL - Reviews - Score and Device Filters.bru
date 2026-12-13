@@ -1,0 +1,56 @@
+meta {
+  name: GraphQL - Reviews - Score and Device Filters
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{HOST}}/v2/graphql
+  body: graphql
+  auth: none
+}
+
+headers {
+  accept: application/json
+}
+
+body:graphql {
+  query Reviews($id: ID!) {
+    reviews(appId: $id, num: 5, score: 5, device: MOBILE, country: "US", lang: "en") {
+      data {
+        id
+        score
+        scoreText
+        url
+      }
+    }
+  }
+}
+
+body:graphql:vars {
+  {
+    "id": "{{APP_ID}}"
+  }
+}
+
+tests {
+  const responseData = res.getBody();
+
+  test("Status code is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("No GraphQL errors", function() {
+    expect(responseData.errors).to.be.undefined;
+  });
+
+  // Presence is data-dependent; assert the filter's effect on what returns.
+  test("score filter is applied server-side (every returned review scores 5)", function() {
+    expect(responseData.data.reviews.data).to.be.an("array");
+    responseData.data.reviews.data.forEach(function(review) {
+      expect(review.score).to.equal(5);
+      expect(review.scoreText).to.be.a('string').and.to.have.lengthOf.at.least(1);
+      expect(review.url).to.be.a('string').and.to.have.lengthOf.at.least(1);
+    });
+  });
+}

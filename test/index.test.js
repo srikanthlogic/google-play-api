@@ -33,7 +33,11 @@ const makeApp = (appId = 'com.example.app') => ({
   title: 'Example App',
   url: `https://play.google.com/store/apps/details?id=${appId}`,
   developer: 'Example Dev',
-  score: 4.5
+  developerId: 'Example Dev',
+  score: 4.5,
+  summaryHTML: '<p>Example summary</p>',
+  recentChangesHTML: '<p>Bug fixes</p>',
+  offersIAP: true
 });
 
 const makeReview = () => ({
@@ -43,6 +47,7 @@ const makeReview = () => ({
   date: '2026-01-02T03:04:05Z',
   url: 'https://play.google.com/store/review/r1',
   score: 5,
+  scoreText: '5',
   title: null,
   text: 'Great app',
   replyDate: '2026-01-03T00:00:00Z',
@@ -57,6 +62,7 @@ const makeReview = () => ({
 
 // Mutable fake scraper — individual tests override single methods.
 const fake = {
+  sort: { NEWEST: 2, RATING: 3, HELPFULNESS: 1 },
   category: { GAME: 'Game', FINANCE: 'Finance' },
   collection: { TOP_SELLING: 'Top selling', TOP_GROSSING: 'Top grossing' },
   search: async () => [makeApp()],
@@ -71,11 +77,12 @@ const fake = {
     privacyPolicyUrl: 'https://example.com/privacy'
   }),
   permissions: async () => [
-    { type: 0, permissions: ['Read device history'] },
-    { type: 1, permissions: ['Other'] },
+    { permission: 'android.permission.READ_CONTACTS', group: 'Contacts', type: 0, permissions: ['Read device history'] },
+    { permission: 'android.permission.CAMERA', group: 'Camera', type: 1, permissions: ['Other'] },
     { type: 7, permissions: ['Unknown group'] }
   ],
   reviews: async () => ({ data: [makeReview()], nextPaginationToken: null }),
+  reviewsIterator: async function * () { yield makeReview(); },
   developer: async () => [makeApp()],
   availability: async (opts) => ({
     appId: opts.appId,
@@ -323,6 +330,57 @@ test('permissions maps numeric type indexes to category names', async () => {
   assert.equal(body.results[2].type, '7'); // unknown index falls back to string
 });
 
+test('permissions passes through permission and group (scraper 1.4)', async () => {
+  const { status, body } = await get('/api/apps/com.example.app/permissions');
+  assert.equal(status, 200);
+  assert.equal(body.results[0].permission, 'android.permission.READ_CONTACTS');
+  assert.equal(body.results[0].group, 'Contacts');
+  assert.equal(body.results[1].group, 'Camera');
+});
+
+test('permissions ?short=true passes a boolean and returns name strings', async () => {
+  let captured;
+  fake.permissions = async (opts) => {
+    captured = opts;
+    return ['android.permission.CAMERA', 'android.permission.RECORD_AUDIO'];
+  };
+  const { status, body } = await get('/v2/apps/com.example.app/permissions?short=true');
+  assert.equal(status, 200);
+  assert.equal(captured.short, true);
+  assert.deepEqual(body.results, ['android.permission.CAMERA', 'android.permission.RECORD_AUDIO']);
+  fake.permissions = async () => [
+    { permission: 'android.permission.READ_CONTACTS', group: 'Contacts', type: 0, permissions: ['Read device history'] },
+    { permission: 'android.permission.CAMERA', group: 'Camera', type: 1, permissions: ['Other'] },
+    { type: 7, permissions: ['Unknown group'] }
+  ];
+});
+
+test('permissions ?short=false keeps entry shape and omits the flag', async () => {
+  let captured;
+  fake.permissions = async (opts) => {
+    captured = opts;
+    return [{ permission: 'android.permission.CAMERA', group: 'Camera', type: 0 }];
+  };
+  const { status, body } = await get('/api/apps/com.example.app/permissions?short=false');
+  assert.equal(status, 200);
+  assert.equal(captured.short, undefined);
+  assert.equal(body.results[0].group, 'Camera');
+  fake.permissions = async () => [
+    { permission: 'android.permission.READ_CONTACTS', group: 'Contacts', type: 0, permissions: ['Read device history'] },
+    { permission: 'android.permission.CAMERA', group: 'Camera', type: 1, permissions: ['Other'] },
+    { type: 7, permissions: ['Unknown group'] }
+  ];
+});
+
+test('permissions rejects invalid short and unknown params on /v2 (400 problem+json)', async () => {
+  assert.equal((await get('/api/apps/com.example.app/permissions?short=yes')).status, 400);
+  const v2 = await get('/v2/apps/com.example.app/permissions?bogus=1');
+  assert.equal(v2.status, 400);
+  assert.match(v2.headers.get('content-type'), /application\/problem\+json/);
+  // /api keeps its lenient historical posture for unknown params
+  assert.equal((await get('/api/apps/com.example.app/permissions?bogus=1')).status, 200);
+});
+
 // ─── /apps/:appId/reviews ────────────────────────────────────────────────────
 
 test('reviews default: strips user data and replies, truncates date', async () => {
@@ -386,6 +444,61 @@ test('reviews rejects invalid sort and out-of-range num', async () => {
   assert.equal((await get('/api/apps/com.example.app/reviews?sort=bogus')).status, 400);
   assert.equal((await get('/api/apps/com.example.app/reviews?num=0')).status, 400);
   assert.equal((await get('/api/apps/com.example.app/reviews?userdata=yes')).status, 400);
+});
+
+test('reviews forwards score/device filters as typed scraper opts (1.4 #139)', async () => {
+  let captured;
+  fake.reviews = async (opts) => { captured = opts; return { data: [makeReview()], nextPaginationToken: null }; };
+  const { status } = await get('/api/apps/com.example.app/reviews?score=5&device=mobile');
+  assert.equal(status, 200);
+  assert.equal(captured.score, 5);
+  assert.equal(typeof captured.score, 'number');
+  assert.equal(captured.device, 'mobile');
+  // scoreText (scraper 1.6) rides through the passthrough contract
+  const second = await get('/api/apps/com.example.app2/reviews');
+  assert.equal(second.body.results.data[0].scoreText, '5');
+  fake.reviews = async () => ({ data: [makeReview()], nextPaginationToken: null });
+});
+
+test('reviews omits score/device opts when not requested', async () => {
+  let captured;
+  fake.reviews = async (opts) => { captured = opts; return { data: [makeReview()], nextPaginationToken: null }; };
+  await get('/api/apps/com.example.app3/reviews');
+  assert.equal(captured.score, undefined);
+  assert.equal(captured.device, undefined);
+  fake.reviews = async () => ({ data: [makeReview()], nextPaginationToken: null });
+});
+
+test('reviews rejects out-of-range score and unknown device', async () => {
+  assert.equal((await get('/api/apps/com.example.app/reviews?score=0')).status, 400);
+  assert.equal((await get('/api/apps/com.example.app/reviews?score=6')).status, 400);
+  assert.equal((await get('/api/apps/com.example.app/reviews?score=five')).status, 400);
+  assert.equal((await get('/api/apps/com.example.app/reviews?device=fridge')).status, 400);
+  const v2 = await get('/v2/apps/com.example.app/reviews?score=9');
+  assert.equal(v2.status, 400);
+  assert.match(v2.headers.get('content-type'), /application\/problem\+json/);
+});
+
+test('reviews export forwards score/device filters and sort to the iterator', async () => {
+  let captured;
+  fake.reviewsIterator = async function * (opts) {
+    captured = opts;
+    yield makeReview();
+  };
+  const { status, text } = await get('/api/apps/com.example.app/reviews/export?score=1&device=tv&sort=rated');
+  assert.equal(status, 200);
+  assert.equal(captured.score, 1);
+  assert.equal(captured.device, 'tv');
+  assert.equal(captured.sort, SORT_RATED);
+  assert.match(text, /"scoreText":"5"/);
+  // Default sort is newest when ?sort= is absent (helpful mapping covered
+  // by the same ternary; rated asserted above).
+  await get('/api/apps/com.example.app/reviews/export?format=csv');
+  assert.equal(captured.sort, SORT_NEWEST);
+  assert.equal((await get('/api/apps/com.example.app/reviews/export?score=9')).status, 400);
+  assert.equal((await get('/api/apps/com.example.app/reviews/export?device=fridge')).status, 400);
+  assert.equal((await get('/api/apps/com.example.app/reviews/export?sort=bogus')).status, 400);
+  fake.reviewsIterator = async function * () { yield makeReview(); };
 });
 
 // ─── /developers/ ────────────────────────────────────────────────────────────
@@ -703,6 +816,15 @@ test('empty fields value is rejected', async () => {
   assert.equal(status, 400);
 });
 
+test('fields projection accepts scraper 1.6 HTML twin fields', async () => {
+  const { status, body } = await get('/api/apps/com.example.app?fields=summaryHTML,recentChangesHTML,offersIAP,developerId');
+  assert.equal(status, 200);
+  assert.deepEqual(Object.keys(body), ['summaryHTML', 'recentChangesHTML', 'offersIAP', 'developerId']);
+  assert.equal(body.summaryHTML, '<p>Example summary</p>');
+  assert.equal(body.recentChangesHTML, '<p>Bug fixes</p>');
+  assert.equal(body.offersIAP, true);
+});
+
 // ─── C2: request coalescing through the router ───────────────────────────────
 
 test('C2: concurrent identical app requests trigger one scraper call', async () => {
@@ -809,4 +931,138 @@ test('C5: GET /v2/health?probe=banana is rejected with problem+json', async () =
   assert.equal(status, 400);
   assert.match(headers.get('content-type') || '', /application\/problem\+json/);
   assert.equal(body.status, 400);
+});
+
+// ─── F3: strong body-hash ETags + conditional requests ───────────────────────
+// A strong SHA-256 ETag of the exact serialized body must be present on every
+// successful GET/HEAD response. Express then handles If-None-Match → 304.
+
+const STRONG_ETAG_RE = /^"[0-9a-f]{64}"$/;
+
+const assertStrongEtag = (res) => {
+  const etag = res.headers.get('etag');
+  assert.match(etag || '', STRONG_ETAG_RE);
+  return etag;
+};
+
+// undici's fetch injects `cache-control: no-cache` (and `pragma: no-cache`)
+// whenever a conditional header (If-None-Match / If-Modified-Since) is present,
+// which would defeat the conditional handling under test. Pin a non-no-cache
+// directive unless a test deliberately overrides it (the no-cache case).
+const condHeaders = (headers = {}) => ({ 'Cache-Control': 'max-age=0', ...headers });
+
+test('F3: matching If-None-Match returns 304 with zero body and preserves cache metadata', async () => {
+  let calls = 0;
+  fake.app = async () => { calls += 1; return makeApp('com.example.etag'); };
+  const first = await get('/v2/apps/com.example.etag?country=IN');
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get('x-cache'), 'MISS');
+  assert.equal(first.body.appId, 'com.example.etag');
+  const etag = assertStrongEtag(first);
+
+  const second = await fetch(base + '/v2/apps/com.example.etag?country=IN', {
+    headers: condHeaders({ 'If-None-Match': etag })
+  });
+  const secondText = await second.text();
+  assert.equal(second.status, 304);
+  assert.equal(secondText, '');
+  assert.equal(second.headers.get('etag'), etag);
+  assert.equal(second.headers.get('content-type'), null);
+  assert.equal(second.headers.get('content-length'), null);
+  assert.equal(second.headers.get('x-cache'), 'HIT');
+  assert.equal(calls, 1);
+  fake.app = async () => makeApp();
+});
+
+test('F3: validators obey weak/list/wildcard and no-cache rules', async () => {
+  const url = '/v2/apps/com.example.etag2';
+  const first = await get(url);
+  const etag = assertStrongEtag(first);
+
+  // Weak validator mixed into a list still matches (fresh → 304).
+  const weak = await fetch(base + url, { headers: condHeaders({ 'If-None-Match': `W/"unrelated", W/${etag}` }) });
+  assert.equal(weak.status, 304);
+  assert.equal(await weak.text(), '');
+
+  // Wildcard matches any existing representation.
+  const wildcard = await fetch(base + url, { headers: condHeaders({ 'If-None-Match': '*' }) });
+  assert.equal(wildcard.status, 304);
+  assert.equal(await wildcard.text(), '');
+
+  // A non-matching validator returns the full 200 body.
+  const nonmatch = await fetch(base + url, { headers: condHeaders({ 'If-None-Match': '"deadbeef"' }) });
+  assert.equal(nonmatch.status, 200);
+  assert.equal(JSON.parse(await nonmatch.text()).title, 'Example App');
+
+  // Strong comparison is byte-exact: an uppercase digest does not match.
+  const uppercased = await fetch(base + url, { headers: condHeaders({ 'If-None-Match': etag.toUpperCase() }) });
+  assert.equal(uppercased.status, 200);
+  await uppercased.text();
+
+  // Request-side no-cache forces an end-to-end reload.
+  const nocache = await fetch(base + url, { headers: { 'If-None-Match': etag, 'Cache-Control': 'no-cache' } });
+  assert.equal(nocache.status, 200);
+  await nocache.text();
+});
+
+test('F3: changed representation gets a new ETag and stale validator returns 200', async () => {
+  const url = '/v2/apps/com.example.etag3';
+  const first = await get(url);
+  const etag = assertStrongEtag(first);
+
+  // Identical bytes → identical validator.
+  const same = await get(url);
+  assert.equal(same.headers.get('etag'), etag);
+
+  // Change the representation, busting the cache key so the new title is fetched.
+  resetCache();
+  const original = fake.app;
+  fake.app = async () => ({ ...makeApp('com.example.etag3'), title: 'Changed Title' });
+  const changed = await get(url);
+  assert.equal(changed.status, 200);
+  assert.equal(changed.body.title, 'Changed Title');
+  const newEtag = assertStrongEtag(changed);
+  assert.notEqual(newEtag, etag);
+
+  // The old validator is stale: sending it returns 200 with the new body.
+  const stale = await fetch(base + url, { headers: condHeaders({ 'If-None-Match': etag }) });
+  assert.equal(stale.status, 200);
+  assert.equal(JSON.parse(await stale.text()).title, 'Changed Title');
+  fake.app = original;
+});
+
+test('F3: HEAD, POST, empty and error responses keep HTTP semantics', async () => {
+  const original = fake.app;
+  try {
+    fake.app = async () => makeApp('com.example.etag4');
+
+    // HEAD carries the strong tag with a zero body, matching GET's validator.
+    const head = await fetch(base + '/v2/apps/com.example.etag4', { method: 'HEAD' });
+    const headEtag = assertStrongEtag(head);
+    assert.equal(await head.text(), '');
+    const getRes = await get('/v2/apps/com.example.etag4');
+    assert.equal(getRes.headers.get('etag'), headEtag);
+
+    // Matching HEAD → 304 with zero body.
+    const head304 = await fetch(base + '/v2/apps/com.example.etag4', { method: 'HEAD', headers: condHeaders({ 'If-None-Match': headEtag }) });
+    assert.equal(head304.status, 304);
+    assert.equal(await head304.text(), '');
+
+    // POST never performs conditional handling, even with a matching validator.
+    const postRes = await fetch(base + '/v2/apps/batch', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'If-None-Match': '*' },
+      body: JSON.stringify({ appIds: ['com.example.etag4'] })
+    });
+    assert.equal(postRes.status, 200);
+    assert.equal(JSON.parse(await postRes.text()).results.length, 1);
+
+    // Errors are never converted to 304 and keep their body.
+    fake.app = async () => { throw new Error('App not found (404)'); };
+    const notFound = await fetch(base + '/v2/apps/com.example.missing.etag', { headers: { 'If-None-Match': '*' } });
+    assert.equal(notFound.status, 404);
+    assert.equal(JSON.parse(await notFound.text()).title, 'Not Found');
+  } finally {
+    fake.app = original;
+  }
 });

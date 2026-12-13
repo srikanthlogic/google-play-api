@@ -9,6 +9,7 @@ import {
   validateReviews,
   validateDataSafety,
   validatePermissions,
+  validatePermissionsShort,
   validateSuggest,
   validateStringArray,
   validateDeveloperApps
@@ -97,6 +98,72 @@ test('validateSuggest accepts term/url items', () => {
 test('validateStringArray accepts plain string arrays', () => {
   assert.deepEqual(validateStringArray(['GAME', 'SOCIAL'], '/v2/categories'), ['GAME', 'SOCIAL']);
   assert.throws(() => validateStringArray([1, 2], '/v2/categories'), UpstreamSchemaDriftError);
+});
+
+test('validateApp accepts scraper 1.6 delta fields (HTML twins, offersIAP, developerId)', () => {
+  const data = {
+    ...validApp,
+    summaryHTML: '<p>hi</p>',
+    recentChangesHTML: '<p>changes</p>',
+    offersIAP: false,
+    developerId: 'dev-1'
+  };
+  const out = validateApp(data, '/v2/apps');
+  assert.equal(out.summaryHTML, '<p>hi</p>');
+  assert.equal(out.recentChangesHTML, '<p>changes</p>');
+  assert.equal(out.offersIAP, false);
+  assert.equal(out.developerId, 'dev-1');
+});
+
+test('validateApp rejects a non-boolean offersIAP', () => {
+  assert.throws(
+    () => validateApp({ ...validApp, offersIAP: 'yes' }, '/v2/apps'),
+    UpstreamSchemaDriftError
+  );
+});
+
+test('validateReviews accepts scoreText and score 0 (scraper 1.6 widening)', () => {
+  const review = {
+    id: 'r1',
+    date: '2026-01-01',
+    url: 'https://play.google.com/store/review/r1',
+    score: 0,
+    scoreText: '0',
+    title: null,
+    text: 'meh',
+    thumbsUp: 0
+  };
+  const out = validateReviews({ results: { data: [review] } }, '/v2/reviews');
+  assert.equal(out.results.data[0].scoreText, '0');
+  assert.equal(out.results.data[0].score, 0);
+});
+
+test('validatePermissions accepts permission + group fields (scraper 1.4)', () => {
+  const out = validatePermissions({
+    results: [{ permission: 'android.permission.CAMERA', group: 'Camera', type: 'Device & app history' }]
+  }, '/v2/permissions');
+  assert.equal(out.results[0].permission, 'android.permission.CAMERA');
+  assert.equal(out.results[0].group, 'Camera');
+});
+
+test('validatePermissionsShort accepts name strings and rejects entry objects', () => {
+  const out = validatePermissionsShort({ results: ['android.permission.CAMERA'] }, '/v2/permissions');
+  assert.deepEqual(out.results, ['android.permission.CAMERA']);
+  assert.throws(
+    () => validatePermissionsShort({ results: [{ permission: 'x' }] }, '/v2/permissions'),
+    UpstreamSchemaDriftError
+  );
+});
+
+test('validateDataSafety types securityPractices incl. descriptionHTML', () => {
+  const out = validateDataSafety({
+    securityPractices: [{ practice: 'Data encrypted in transit', description: 'yes', descriptionHTML: '<b>yes</b>' }]
+  }, '/v2/datasafety');
+  assert.equal(out.securityPractices[0].descriptionHTML, '<b>yes</b>');
+  assert.throws(
+    () => validateDataSafety({ securityPractices: ['a-string-is-drift'] }, '/v2/datasafety'),
+    UpstreamSchemaDriftError
+  );
 });
 
 test('validateDeveloperApps requires devId and apps array', () => {
