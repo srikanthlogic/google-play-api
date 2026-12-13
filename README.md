@@ -230,6 +230,7 @@ For complete API documentation, including all endpoints, parameters, and respons
 - **Interactive Documentation**: [https://gplayapi.cashlessconsumer.in/](https://gplayapi.cashlessconsumer.in/)
 - **Local Documentation**: http://localhost:3000/api-docs (when running locally)
 - **Documentation Microsite**: http://localhost:3000/docs/ (when running locally)
+- **For agents**: http://localhost:3000/llms.txt (production: https://gplayapiv2.fly.dev/llms.txt) — a single-fetch agent manual (auth, credit costs, retry/stop recovery rules, endpoint catalog, task recipes); `/openapi.json` is the machine-readable source of truth. The same guide is mirrored at `/.well-known/llms.txt` and advertised via `Link` headers on `/llms.txt`.
 
 ## Test Coverage
 

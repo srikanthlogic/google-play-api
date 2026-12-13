@@ -97,7 +97,17 @@ const options = {
 };
 
 app.use('/openapi.json', Express.static('openapi/swagger.json'));
-app.use('/llms.txt', Express.static('docs/llms.txt', { setHeaders: (res) => res.setHeader('Content-Type', 'text/plain; charset=utf-8') }));
+// Agent-native discovery: the llms.txt guide advertises the OpenAPI spec
+// and the human developer guide via RFC 8288 Link headers, and is mirrored
+// at the well-known location so crawlers/agents find it without the docs.
+const llmsStatic = Express.static('docs/llms.txt', {
+  setHeaders: (res) => {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Link', '</openapi.json>; rel="service-desc"; type="application/json", </docs/developers.html>; rel="service-doc"; type="text/html"');
+  }
+});
+app.use('/llms.txt', llmsStatic);
+app.use('/.well-known/llms.txt', llmsStatic);
 app.use('/docs', Express.static('docs', { index: 'index.html' }));
 
 app.get('/healthz', function (req, res) {

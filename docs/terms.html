@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Terms of Service — PlayPulse</title>
+  <meta name="description" content="Terms for using PlayPulse: accounts and keys, credits and XLM billing, acceptable use, data accuracy, and availability." />
+  <link rel="stylesheet" href="/docs/css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3530'/%3E%3Cpolyline points='8,36 22,36 28,20 36,48 42,36 56,36' fill='none' stroke='%2335b08f' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="PlayPulse agent guide" />
+  <link rel="service-desc" type="application/json" href="/openapi.json" title="PlayPulse OpenAPI 3.1 specification" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="PlayPulse home"><span class="brand-name">Play<span class="accent">Pulse</span></span><span class="brand-sub">Google Play sentiment API</span></a>
+      <nav aria-label="Primary">
+      <a data-nav="product" href="/">Product</a>
+      <a data-nav="business" href="/docs/business.html">Business</a>
+      <a data-nav="developers" href="/docs/developers.html">Developers</a>
+      <a data-nav="pricing" href="/docs/pricing.html">Pricing</a>
+      <a data-nav="docs" href="/docs/" class="is-active" aria-current="page">Docs</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="/api-docs">API reference</a>
+        <a class="btn btn-primary btn-small" href="/auth/login">Sign up free</a>
+      </div>
+    </div>
+    <div class="subnav"><div class="subnav-inner" role="navigation" aria-label="Section">
+        <a href="/docs/">All documentation</a>
+        <a href="/docs/deployment.html">Deployment</a>
+        <a href="/docs/roadmap.html">Roadmap</a>
+        <a href="/docs/privacy.html">Privacy</a>
+        <a href="/docs/terms.html" class="is-active" aria-current="page">Terms</a>
+      </div></div>
+  </header>
+
+  <main class="narrow">
+    <h1>Terms of Service</h1>
+    <p class="lead">Last updated 13 December 2026. By using this API or buying credits for it, you agree to these terms. If you do not agree, do not use the service.</p>
+
+    <h2>The service</h2>
+    <p>
+      We provide programmatic access to publicly listed Google Play Store data &mdash; app listings,
+      reviews, ratings, permissions, data-safety labels and related metadata &mdash; over REST and GraphQL.
+      This is an independent service built on public data. It is <strong>not affiliated with, endorsed by,
+      or a product of Google</strong>; Google Play is a trademark of Google LLC. The current surface is
+      <code>/v2/</code>. The legacy <code>/api/</code> surface is frozen, carries deprecation headers,
+      and will be removed after its announced sunset window (August 2027 by default).
+    </p>
+
+    <h2>Accounts and API keys</h2>
+    <ul>
+      <li>You are responsible for the confidentiality of your API keys and for all activity under them. Store secrets in a secret manager; the full key is shown once at creation.</li>
+      <li>A lost key cannot be recovered from us (only its hash is stored). Revoke it and create a new one.</li>
+      <li>Dashboard sign-up is limited per IP per day against abuse. Providing false identity information to circumvent limits is not acceptable use.</li>
+      <li>WorkOS sessions authenticate the dashboard only; they never grant API or admin access, and API keys never grant dashboard access.</li>
+    </ul>
+
+    <h2>Credits and billing</h2>
+    <ul>
+      <li>Metered calls draw credits per the table on <a href="/docs/pricing.html">Pricing</a>. A credit is deducted once, after a successful call. Errors (4xx/5xx) are never charged.</li>
+      <li>Free-plan weekly grants and balance caps are as published on Pricing at the time of granting. Credit pricing may be revised; revised rates will be published on the Pricing page before they take effect and will not retroactively change credits already granted.</li>
+      <li>Paid top-ups are settled in Stellar lumens (XLM) to the invoiced address with the invoiced memo. Stellar payments are final once settled on-chain; a payment sent without the correct memo cannot be automatically reconciled.</li>
+      <li>Partial payments are recorded but not credited until the invoice total is reached; overpayments are credited once for the invoice amount, with any excess remaining on the receiving account.</li>
+      <li>Refunds of unused purchased credits may be made in XLM to the sending address, at our discretion, within 30 days of the request. See <a href="/docs/billing.html">Top-ups</a> for the operational details that form part of these terms.</li>
+      <li>An empty balance returns 402 rather than failing silently. Anonymous (keyless) allowances are a courtesy for evaluation and may be changed or removed.</li>
+    </ul>
+
+    <h2>Acceptable use</h2>
+    <p>You agree not to:</p>
+    <ul>
+      <li>attempt to bypass authentication, rate limits, credit metering or the per-IP caps, or to share keys in a way that defeats plan ceilings;</li>
+      <li>use the service to overload the upstream storefronts, or to probe the operator/admin surface without authorisation;</li>
+      <li>resell or redistribute raw API responses as a competing data service without permission (using the data inside your own product, analytics or research is the intended use);</li>
+      <li>use review/user data obtained through this API in violation of applicable privacy law, app-store policy, or reviewers&rsquo; rights &mdash; including requesting optional user-identifying fields without a lawful basis (see the <a href="/docs/privacy.html">Privacy Policy</a>);</li>
+      <li>use the service for unlawful purposes, or to misrepresent this independent service as an official Google offering.</li>
+    </ul>
+
+    <h2>Data accuracy and availability</h2>
+    <p>
+      Responses reflect public Google Play data at fetch time, mediated by caching, timeouts and
+      upstream availability, and are schema-validated before delivery &mdash; but they are provided
+      <strong>&ldquo;as is&rdquo;, without warranty</strong> of accuracy, completeness or fitness for a particular purpose.
+      Geo-restricted listings legitimately return 404. Sentiment interpretation of review text is
+      entirely your responsibility; we deliver text and scores, not conclusions.
+    </p>
+    <p>
+      We try to keep the service available &mdash; upstream timeouts return 504 with <code>Retry-After</code>
+      &mdash; but we do not guarantee uptime, and the upstream store can break or block scraping at any time.
+      Features may change with notice on the <a href="/docs/roadmap.html">roadmap</a> and docs.
+    </p>
+
+    <h2>Suspension and termination</h2>
+    <p>
+      We may suspend or revoke keys, and refuse or reverse service, for abuse, non-payment of an
+      invoiced amount that was nonetheless credited, or behaviour that risks the service for other users.
+      You may stop using the service and revoke your keys at any time. Provisions on billing,
+      liability and data accuracy survive termination.
+    </p>
+
+    <h2>Liability</h2>
+    <p>
+      To the maximum extent permitted by law, we are not liable for indirect, incidental or
+      consequential loss arising from use of, or inability to use, this service or the underlying
+      public data, including rating decisions made on that data. Nothing in these terms limits
+      liability that cannot lawfully be limited.
+    </p>
+
+    <h2>Changes and contact</h2>
+    <p>
+      Material changes to these terms will be posted here with a new &ldquo;last updated&rdquo; date;
+      continued use after a change takes effect is acceptance of it. Questions about these terms
+      can be raised through the project&rsquo;s
+      <a href="https://github.com/srikanthlogic/google-play-api">GitHub repository</a>.
+      The companion <a href="/docs/privacy.html">Privacy Policy</a> governs account and usage data.
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-cols">
+        <div>
+          <h3>Product</h3>
+          <ul>
+            <li><a href="/">What it does</a></li>
+            <li><a href="/docs/business.html">For business</a></li>
+            <li><a href="/docs/pricing.html">Pricing</a></li>
+            <li><a href="/auth/login">Sign up free</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Developers</h3>
+          <ul>
+            <li><a href="/docs/developers.html">Developer guide</a></li>
+            <li><a href="/docs/endpoints.html">Endpoints</a></li>
+            <li><a href="/docs/graphql.html">GraphQL</a></li>
+            <li><a href="/api-docs">API reference</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Documentation</h3>
+          <ul>
+            <li><a href="/docs/">All documentation</a></li>
+            <li><a href="/docs/deployment.html">Deployment</a></li>
+            <li><a href="/docs/roadmap.html">Roadmap</a></li>
+            <li><a href="/dashboard">Dashboard</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Legal</h3>
+          <ul>
+            <li><a href="/docs/terms.html">Terms of Service</a></li>
+            <li><a href="/docs/privacy.html">Privacy Policy</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-base">
+        <p>PlayPulse &mdash; Google Play reviews, ratings and listings as an API. Hear every review.</p>
+        <p>Independent project; not affiliated with Google. <a href="https://github.com/srikanthlogic/google-play-api">github.com/srikanthlogic/google-play-api</a></p>
+      </div>
+    </div>
+  </footer>
+  <script src="/docs/js/main.js"></script>
+</body>
+</html>
