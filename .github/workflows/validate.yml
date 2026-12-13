@@ -81,6 +81,10 @@ jobs:
         env:
           DATABASE_URL: postgres://gplay:gplay@127.0.0.1:5432/gplay_test
           GPLAY_AUTH_MODE: off
+          # Step-level (not job-level) so the spawned server inherits it
+          # through test.js -> c8 -> sh regardless of caller env merging.
+          GPLAY_IP_SALT: ci-only-random-salt-value-0123456789
+          GPLAY_REFILL_SCHEDULER: 'off'
         run: ${{ inputs.run-coverage && 'npm run test:coverage' || 'npm test' }}
 
       - name: Publish test results (JUnit)
