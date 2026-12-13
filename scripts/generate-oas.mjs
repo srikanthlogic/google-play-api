@@ -21,6 +21,7 @@ import {
   ReviewSchema,
   DataSafetySchema,
   PermissionSchema,
+  PermissionShortListSchema,
   SuggestItemSchema,
   AvailabilitySchema,
   DeveloperAppsSchema,
@@ -83,6 +84,7 @@ const RESPONSES = {
   Reviews: ReviewsSchema,
   DataSafety: DataSafetySchema,
   PermissionList: PermissionListSchema,
+  PermissionShortList: PermissionShortListSchema,
   SuggestList: SuggestListSchema,
   Availability: AvailabilitySchema,
   DeveloperApps: DeveloperAppsSchema,
@@ -130,7 +132,8 @@ function inventory () {
 }
 
 // express-path → OAS metadata for every endpoint the router serves.
-// `ok` names a component in RESPONSES; `raw` documents a non-JSON response.
+// `ok` names a component in RESPONSES (an array emits a oneOf for
+// conditional response shapes); `raw` documents a non-JSON response.
 const META = {
   '/apps/': {
     get: {
@@ -150,7 +153,7 @@ const META = {
     get: { summary: 'Data safety section', tags: ['apps'], ok: 'DataSafety', pathParams: ['appId'], queryParams: ['country', 'lang'] }
   },
   '/apps/:appId/permissions': {
-    get: { summary: 'Requested permissions', tags: ['apps'], ok: 'PermissionList', pathParams: ['appId'], queryParams: ['country', 'lang', 'short'] }
+    get: { summary: 'Requested permissions', tags: ['apps'], ok: ['PermissionList', 'PermissionShortList'], pathParams: ['appId'], queryParams: ['country', 'lang', 'short'] }
   },
   '/apps/:appId/availability': {
     get: { summary: 'Country availability map', tags: ['apps'], ok: 'Availability', pathParams: ['appId'] }
@@ -168,7 +171,7 @@ const META = {
         'text/csv': { description: 'CSV review stream with header row (format=csv, default)' }
       },
       pathParams: ['appId'],
-      queryParams: ['format', 'score', 'device', 'country', 'lang']
+      queryParams: ['format', 'sort', 'score', 'device', 'country', 'lang']
     }
   },
   '/apps/search': {
@@ -300,7 +303,7 @@ const COMMON_QUERY_DOCS = {
   num: { description: 'Result page size (max 200)', schema: { type: 'integer', minimum: 1, maximum: 200 } },
   start: { description: 'Pagination start offset (v1 emulation)', schema: { type: 'integer', minimum: 0 } },
   fields: { description: 'Comma-separated projection of app fields', schema: { type: 'string' }, example: 'appId,title,score,version' },
-  sort: { description: 'Review sort order', schema: { type: 'integer', enum: [1, 2, 3] }, example: 2 },
+  sort: { description: 'Review sort order', schema: { type: 'string', enum: ['helpful', 'rated', 'newest'] }, example: 'newest' },
   nextPaginationToken: { description: 'Token from a previous reviews response', schema: { type: 'string' } },
   pageSize: { description: 'Iterator page size (1–100)', schema: { type: 'integer', minimum: 1, maximum: 100 } },
   cursor: { description: 'Opaque nextToken from a previous iterator response', schema: { type: 'string', pattern: '^[A-Za-z0-9_-]+$' } },
@@ -376,9 +379,12 @@ function buildOperation (method, meta) {
   if (meta.raw) {
     op.responses['200'] = { description: meta.summary.replace(/^\w/, c => c.toLowerCase()), content: meta.raw };
   } else if (meta.ok) {
+    // `ok` may be an array for conditional response shapes (e.g. permissions
+    // ?short=true returns strings instead of entries) — emit a oneOf.
+    const schema = Array.isArray(meta.ok) ? { oneOf: meta.ok.map(ref) } : ref(meta.ok);
     op.responses['200'] = {
       description: 'Successful response',
-      content: { 'application/json': { schema: ref(meta.ok) } }
+      content: { 'application/json': { schema } }
     };
   }
 

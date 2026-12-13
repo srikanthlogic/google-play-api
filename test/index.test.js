@@ -479,19 +479,25 @@ test('reviews rejects out-of-range score and unknown device', async () => {
   assert.match(v2.headers.get('content-type'), /application\/problem\+json/);
 });
 
-test('reviews export forwards score/device filters to the iterator', async () => {
+test('reviews export forwards score/device filters and sort to the iterator', async () => {
   let captured;
   fake.reviewsIterator = async function * (opts) {
     captured = opts;
     yield makeReview();
   };
-  const { status, text } = await get('/api/apps/com.example.app/reviews/export?score=1&device=tv');
+  const { status, text } = await get('/api/apps/com.example.app/reviews/export?score=1&device=tv&sort=rated');
   assert.equal(status, 200);
   assert.equal(captured.score, 1);
   assert.equal(captured.device, 'tv');
+  assert.equal(captured.sort, SORT_RATED);
   assert.match(text, /"scoreText":"5"/);
+  // Default sort is newest when ?sort= is absent (helpful mapping covered
+  // by the same ternary; rated asserted above).
+  await get('/api/apps/com.example.app/reviews/export?format=csv');
+  assert.equal(captured.sort, SORT_NEWEST);
   assert.equal((await get('/api/apps/com.example.app/reviews/export?score=9')).status, 400);
   assert.equal((await get('/api/apps/com.example.app/reviews/export?device=fridge')).status, 400);
+  assert.equal((await get('/api/apps/com.example.app/reviews/export?sort=bogus')).status, 400);
   fake.reviewsIterator = async function * () { yield makeReview(); };
 });
 

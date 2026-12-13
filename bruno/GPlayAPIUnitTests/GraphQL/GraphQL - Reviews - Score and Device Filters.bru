@@ -44,8 +44,9 @@ tests {
     expect(responseData.errors).to.be.undefined;
   });
 
-  test("score filter is applied server-side (every review scores 5)", function() {
-    expect(responseData.data.reviews.data).to.be.an("array").and.to.have.lengthOf.at.least(1);
+  // Presence is data-dependent; assert the filter's effect on what returns.
+  test("score filter is applied server-side (every returned review scores 5)", function() {
+    expect(responseData.data.reviews.data).to.be.an("array");
     responseData.data.reviews.data.forEach(function(review) {
       expect(review.score).to.equal(5);
       expect(review.scoreText).to.be.a('string').and.to.have.lengthOf.at.least(1);

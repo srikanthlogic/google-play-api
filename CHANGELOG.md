@@ -46,7 +46,10 @@
   `req.query`; unknown params on `/v2` permissions now 400 like every other
   route). GraphQL `App`/`Review`/`Permission` types gained the matching
   fields. Reviews CSV export now emits `scoreText`, `url`, and the real
-  `version` field (was the always-empty `appVersion`). Additive only.
+  `version` field (was the always-empty `appVersion`). The export endpoint
+  now honors its validated `sort` param (previously ignored), and the
+  OpenAPI permissions 200 response is a `oneOf` covering both the entry list
+  and the `short=true` string list. Additive only.
 - **Scraper refresh:** `@mradex77/google-play-scraper` 1.1.0 → 1.6.0 (latest
   published). Re-evaluated against the original `google-play-scraper` 10.1.4:
   the fork is kept — it provides `apps`, `availability`, `searchIterator` /

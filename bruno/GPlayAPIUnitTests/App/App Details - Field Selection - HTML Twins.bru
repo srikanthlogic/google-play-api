@@ -30,9 +30,7 @@ tests {
       expect(responseData[key]).to.be.a('string');
     });
   });
-
-  test("At least one HTML twin is present for this app", function() {
-    const keys = Object.keys(responseData);
-    expect(keys.length).to.be.at.least(1);
-  });
+  // Presence of either twin is upstream data (both are optional in the
+  // scraper schema) — the contract under test is selectability (200, no
+  // 400) and string values when present, asserted above.
 }
