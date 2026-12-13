@@ -1,5 +1,5 @@
-# Google Play API
-![GitHub tag (latest SemVer pre-release)](https://img.shields.io/github/v/tag/srikanthlogic/google-play-api?include_prereleases&label=version) [![Bruno Run](https://github.com/srikanthlogic/google-play-api/actions/workflows/bruno.yml/badge.svg)](https://github.com/srikanthlogic/google-play-api/actions/workflows/bruno.yml) [![API Documentation](https://img.shields.io/badge/api-documentation-brightgreen)](https://gplayapi.cashlessconsumer.in/) [![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg)](https://opensource.org/licenses/ISC)
+# PlayPulse — Google Play sentiment API
+![GitHub tag (latest SemVer pre-release)](https://img.shields.io/github/v/tag/srikanthlogic/PlayPulse?include_prereleases&label=version) [![Bruno Run](https://github.com/srikanthlogic/PlayPulse/actions/workflows/bruno.yml/badge.svg)](https://github.com/srikanthlogic/PlayPulse/actions/workflows/bruno.yml) [![API Documentation](https://img.shields.io/badge/api-documentation-brightgreen)](https://gplayapi.cashlessconsumer.in/) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0.html)
 
 Google Play API is a REST API wrapper originally built on top of [google-play-scraper](https://github.com/facundoolano/google-play-scraper) by [Facundoolano](https://github.com/facundoolano) to fetch metadata from [Google Play](https://en.wikipedia.org/wiki/Google_Play). This repository extends it and adds additional endpoints.
 
@@ -8,7 +8,7 @@ The API is served under two base paths:
 - **`/v2/`** — the current API. Strict query-param validation, RFC 9457 `application/problem+json` errors, and responses validated against zod schemas before they are returned. **New integrations should use `/v2/`.**
 - **`/api/`** — the legacy v1 surface, same endpoints with the historical response shapes. It is deprecated: responses carry `Deprecation` and `Sunset` headers (default sunset: August 2027, configurable via `V1_SUNSET`).
 
-**Repository**: https://github.com/srikanthlogic/google-play-api
+**Repository**: https://github.com/srikanthlogic/PlayPulse
 
 **Development**: For detailed information about contributing to this project, please see our [Development Guide](DEVELOP.md).
 
@@ -33,8 +33,8 @@ The API is served under two base paths:
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/srikanthlogic/google-play-api.git
-   cd google-play-api
+   git clone https://github.com/srikanthlogic/PlayPulse.git
+   cd PlayPulse
    ```
 
 2. Install dependencies:
@@ -276,4 +276,4 @@ For detailed information about contributing to this project, including developme
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the GNU Affero General Public License v3.0 only (AGPL-3.0-only) - see the [LICENSE](LICENSE) file for details and [NOTICE](NOTICE) for preserved upstream/third-party notices. Releases up to and including v1.6.1 were published under the MIT license and remain available as such (tag `v1.6.1`, frozen branch `google-play-api-mit`).

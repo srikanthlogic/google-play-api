@@ -39,7 +39,7 @@ The project relies on the following main dependencies:
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/srikanthlogic/google-play-api.git
+   git clone https://github.com/srikanthlogic/PlayPulse.git
    cd google-play-api
    ```
 
@@ -231,9 +231,9 @@ For production deployments:
 
 * [ ] Expose more endpoints helping towards archiving
 * [ ] Support Global options
-* [X] Deta Support. [#34](https://github.com/srikanthlogic/google-play-api/issues/34)
-* [X] Support Lists [#36](https://github.com/srikanthlogic/google-play-api/issues/36)
-* [X] Support privacy friendly reviews extraction [#40](https://github.com/srikanthlogic/google-play-api/issues/40)
+* [X] Deta Support. [#34](https://github.com/srikanthlogic/PlayPulse/issues/34)
+* [X] Support Lists [#36](https://github.com/srikanthlogic/PlayPulse/issues/36)
+* [X] Support privacy friendly reviews extraction [#40](https://github.com/srikanthlogic/PlayPulse/issues/40)
 
 ## Disclaimer
 
