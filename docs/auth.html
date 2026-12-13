@@ -75,18 +75,29 @@ X-API-Key: gpa_&lt;prefix&gt;_&lt;secret&gt;</code></pre>
     <p>Error bodies use the same RFC 9457 <code>application/problem+json</code>
       shape as the rest of v2. See <a href="/docs/errors.html">Errors</a>.</p>
 
+    <h2>Signing up</h2>
+    <p>Self-signup runs through <strong>WorkOS AuthKit</strong>: open
+      <code>/auth/login</code>, verify your email, and you land on
+      <code>/dashboard</code> with a free account — 5,000 credits granted for
+      the current week (5,000 every ISO week after that, balance cap 20,000).
+      Create your first key from the dashboard; the full secret is shown
+      exactly once. WorkOS owns the login session only — API keys remain the
+      machine credential everywhere else.</p>
+
     <h2>Reading your own usage</h2>
-    <p>A valid key can read the org it belongs to without an operator:</p>
+    <p>A valid key — or a dashboard session, on these paths only — can read the
+      org it belongs to without an operator:</p>
     <ul>
-      <li><code>GET /v2/me/credits</code> — balance, plan allowance, spend this calendar month (UTC), active key count.</li>
+      <li><code>GET /v2/me/credits</code> — balance, weekly allowance and cap, spend this ISO week (UTC), active key count.</li>
       <li><code>GET /v2/me/usage?from=&amp;to=&amp;groupBy=endpoint|day|key</code> — usage rollups, default last 30 days by endpoint.</li>
       <li><code>GET /v2/me/keys</code> — key metadata (prefix + last four only; never the hash or secret).</li>
+      <li><code>POST /v2/me/keys</code> — create a key (body: optional <code>name</code>); the full secret is returned once. Subject to the plan key ceiling.</li>
     </ul>
-    <p>These reads are always scoped to <code>req.auth.orgId</code>; the client cannot ask for another org.</p>
+    <p>These reads are always scoped to the caller's org server-side; the client cannot ask for another org.</p>
 
     <h2>Managing keys today</h2>
-    <p>Until the self-serve dashboard ships, keys are created and managed with
-      the operator script:</p>
+    <p>Dashboard users manage keys at <code>/dashboard</code>. Operators can
+      still use the script:</p>
     <table>
       <tr><th>Command</th><th>Purpose</th></tr>
       <tr><td><code>node scripts/apikey.mjs create --org acme --name ci --plan free</code></td><td>Create an org if needed, mint a key, and print the secret once.</td></tr>
@@ -94,8 +105,9 @@ X-API-Key: gpa_&lt;prefix&gt;_&lt;secret&gt;</code></pre>
       <tr><td><code>node scripts/apikey.mjs revoke</code></td><td>Revoke a key immediately.</td></tr>
       <tr><td><code>node scripts/apikey.mjs grant --org acme --credits 5000</code></td><td>Add credits to an org's ledger.</td></tr>
     </table>
-    <p>The self-serve dashboard is not built yet. There is no signup flow or
-      checkout surface.</p>
+    <p>There is no checkout surface yet: paid top-ups are parked (see
+      <a href="/docs/billing.html">Billing</a>); free weekly grants and
+      operator adjustments are how balances grow today.</p>
 
     <h2>Exempt paths</h2>
     <p>These health endpoints never require a key:</p>

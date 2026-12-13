@@ -658,7 +658,10 @@ test('generated OpenAPI restricts every admin operation to the v2 server', (t) =
     '/admin/orgs',
     '/admin/orgs/:id',
     '/admin/orgs/:id/credits',
-    '/admin/usage'
+    '/admin/orgs/bulk-credits',
+    '/admin/overview',
+    '/admin/usage',
+    '/admin/usage.csv'
   ]);
 
   for (const adminPath of adminPaths) {
@@ -709,4 +712,98 @@ test('/admin serves a token-entry console without embedding the token', async (t
   assert.match(page.text, /Admin token/);
   assert.match(page.text, /sessionStorage/);
   assert.equal(page.text.includes(ADMIN_TOKEN), false);
+});
+
+// --- SaaS governance: overview, bulk grant, CSV, balance clamp -------------
+
+test('overview aggregates signups, flows, top orgs and low balances', async (t) => {
+  const ctx = await setup(t);
+  if (!ctx) return;
+  const { store, base } = ctx;
+
+  await addOrg(store, { id: 'org_big' });
+  await addOrg(store, { id: 'org_small' });
+  await addLedger(store, { orgId: 'org_big', kind: 'grant', delta: 5000 });
+  await addLedger(store, { orgId: 'org_big', kind: 'debit', delta: -120 });
+  await addLedger(store, { orgId: 'org_small', kind: 'grant', delta: 50 });
+  await addUsage(store, { orgId: 'org_big', endpoint: 'apps.details', calls: 120, credits: 120 });
+  await addUsage(store, { orgId: 'org_small', endpoint: 'search', calls: 50, credits: 50 });
+  await store.exec(
+    'INSERT INTO anon_daily (ip_hash, day, credits) VALUES (?, ?, ?)',
+    ['anonhash', day(), 7]
+  );
+
+  const res = await request(base, '/v2/admin/overview', { adminToken: ADMIN_TOKEN });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.orgsTotal, 2);
+  assert.equal(res.body.orgsNew7d, 2);
+  assert.equal(res.body.activeOrgs7d, 2);
+  assert.equal(res.body.creditsGranted7d, 5050);
+  assert.equal(res.body.creditsBurned7d, 120);
+  assert.equal(res.body.anonCredits7d, 7);
+  assert.equal(res.body.topOrgs7d[0].orgId, 'org_big');
+  assert.equal(res.body.topOrgs7d[0].credits, 120);
+  assert.equal(res.body.lowBalanceOrgs.length, 1);
+  assert.equal(res.body.lowBalanceOrgs[0].orgId, 'org_small');
+  assert.equal(res.body.lowBalanceOrgs[0].balance, 50);
+});
+
+test('bulk campaign grant is idempotent per campaign and audited', async (t) => {
+  const ctx = await setup(t);
+  if (!ctx) return;
+  const { store, base } = ctx;
+  await addOrg(store, { id: 'org_a' });
+  await addOrg(store, { id: 'org_b' });
+
+  const body = { delta: 250, reason: 'spring beta bonus', campaign: 'spring-2027' };
+  const first = await request(base, '/v2/admin/orgs/bulk-credits', { method: 'POST', adminToken: ADMIN_TOKEN, body });
+  assert.equal(first.status, 200);
+  assert.deepEqual(first.body, { campaign: 'spring-2027', grantedOrgs: 2, skippedOrgs: 0, totalCredits: 500 });
+
+  const second = await request(base, '/v2/admin/orgs/bulk-credits', { method: 'POST', adminToken: ADMIN_TOKEN, body });
+  assert.equal(second.status, 200);
+  assert.deepEqual(second.body, { campaign: 'spring-2027', grantedOrgs: 0, skippedOrgs: 2, totalCredits: 0 });
+
+  const balance = await store.one('SELECT COALESCE(SUM(delta),0) AS b FROM ledger WHERE org_id = \'org_a\'');
+  assert.equal(Number(balance.b), 250);
+  const audits = await store.all('SELECT COUNT(*) AS n FROM audit_events WHERE action = \'credits.bulk_adjust\'');
+  assert.equal(Number(audits[0].n), 2);
+});
+
+test('usage.csv returns the same report as text/csv', async (t) => {
+  const ctx = await setup(t);
+  if (!ctx) return;
+  const { store, base } = ctx;
+  await addOrg(store, { id: 'org_csv' });
+  await addUsage(store, { orgId: 'org_csv', endpoint: 'apps.details', calls: 3, credits: 3 });
+
+  const res = await request(base, '/v2/admin/usage.csv?groupBy=endpoint', { adminToken: ADMIN_TOKEN });
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type'), /text\/csv/);
+  assert.equal(res.text.split('\n')[0], 'bucket,calls,credits');
+  assert.match(res.text, /apps\.details,3,3/);
+});
+
+test('credit adjustment is clamped at zero balance', async (t) => {
+  const ctx = await setup(t);
+  if (!ctx) return;
+  const { store, base } = ctx;
+  await addOrg(store, { id: 'org_clamp' });
+  await grantCredits({ orgId: 'org_clamp', credits: 10, requestId: 'seed-clamp' });
+
+  const res = await request(base, '/v2/admin/orgs/org_clamp/credits', {
+    method: 'POST',
+    adminToken: ADMIN_TOKEN,
+    body: { delta: -50, reason: 'clawback too far' }
+  });
+  assert.equal(res.status, 422);
+  assert.equal(res.body.code, 'insufficient_balance');
+
+  const ok = await request(base, '/v2/admin/orgs/org_clamp/credits', {
+    method: 'POST',
+    adminToken: ADMIN_TOKEN,
+    body: { delta: -10, reason: 'exact clawback' }
+  });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.balance, 0);
 });

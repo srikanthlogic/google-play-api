@@ -26,7 +26,7 @@
   <main>
     <h1>Pricing &amp; credits</h1>
     <p class="lead">Every <code>/v2/</code> call draws from a per-key credit
-      wallet. Each plan pairs a monthly credit allowance with a
+      wallet. Each plan pairs a weekly credit allowance with a
       requests-per-minute ceiling.</p>
 
     <div class="notice">
@@ -57,8 +57,8 @@
 
     <h2>Plans</h2>
     <table>
-      <tr><th>Plan</th><th>Requests / minute</th><th>Credits / month</th><th>API keys</th></tr>
-      <tr><td>Free</td><td>10</td><td>1,000</td><td>2</td></tr>
+      <tr><th>Plan</th><th>Requests / minute</th><th>Credits / week</th><th>API keys</th></tr>
+      <tr><td>Free</td><td>10</td><td>5,000</td><td>2</td></tr>
       <tr><td>Pro</td><td>60</td><td>50,000</td><td>10</td></tr>
       <tr><td>Scale</td><td>300</td><td>500,000</td><td>50</td></tr>
     </table>
@@ -97,7 +97,7 @@ Content-Type: application/problem+json
     <h2>Anonymous access</h2>
     <p>With <code>GPLAY_AUTH_MODE=optional</code> (the default), callers
       without a key get <strong>100 credits/day per IP</strong>, keyed by a
-      hash of the client IP. Create a key for a larger monthly allowance.</p>
+      hash of the client IP. Create a key for a larger weekly allowance.</p>
 
     <h2>Not shipped yet</h2>
     <p>Stripe top-ups and the usage dashboard are planned, not shipped. There

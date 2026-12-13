@@ -3,6 +3,31 @@
 ## [Unreleased] — v2 SaaS foundation
 
 ### Added
+- **Free self-signup via WorkOS AuthKit** (not configured ⇒ `503
+  WORKOS_NOT_CONFIGURED`, API surface unaffected): `/auth/login` +
+  `/auth/callback` sealed-session flow, `/dashboard` (balance, usage, key
+  create/list), just-in-time org provisioning at first login with the first
+  weekly grant, per-IP provisioning caps, and a signature-verified
+  `/webhooks/workos` lifecycle endpoint (user deletion / last-member removal
+  suspends the org's keys). Dashboard sessions authenticate `/v2/me/*` only —
+  never `/v2/admin`, and API keys never open the dashboard.
+- **Weekly credits**: free plan now grants 5,000 credits every ISO week
+  (accumulating, balance cap 20,000, truncated grants recorded in the ledger
+  note). `scripts/weekly-refill.mjs` + in-process scheduler
+  (`GPLAY_REFILL_SCHEDULER=off` disables); `GET /v2/me/credits` reports
+  `weeklyCredits`/`balanceCap`/`spentThisWeek` (replaces the monthly fields).
+- **Admin governance**: `GET /v2/admin/overview` (signups, active orgs/keys,
+  granted-vs-burned 7d/30d, anon spend, top orgs/endpoints, low balances),
+  idempotent campaign grants via `POST /v2/admin/orgs/bulk-credits`, and
+  `GET /v2/admin/usage.csv`. Credit adjustments are clamped at zero balance.
+- **`POST /v2/me/keys`** — create an API key for your org (secret shown once,
+  plan ceiling enforced, audited).
+- **`/llms.txt`** agent guide (auth, credit costs, error recovery, quickstart).
+- **Security hardening**: HSTS + Permissions-Policy, hash-based CSP on
+  `/admin` and `/dashboard`, 256kb body limits, pino header redaction,
+  fail-closed `GPLAY_IP_SALT` at boot when storage is enabled, 304 responses
+  cost 0 credits, and GraphQL charging per expensive root field
+  (`max(2, count)`, cap 20/query) instead of a flat per-query price.
 - **Self-service reads** under `/v2/me/` (API key required, scoped to
   `req.auth.orgId`): `GET /v2/me/credits` (balance, plan allowance, month
   spend, active key count), `GET /v2/me/usage` (rollups by endpoint/day/key,

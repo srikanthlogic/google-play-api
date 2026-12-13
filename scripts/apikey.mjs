@@ -21,38 +21,8 @@ import { PLANS, getPlan } from '../lib/plans.js';
 import { grantCredits, getBalance } from '../lib/ledger.js';
 import { parseCidr } from '../lib/net/cidr.js';
 import logger from '../lib/logger.js';
-
-const BASE32 = 'abcdefghijklmnopqrstuvwxyz234567';
-const KEY_PREFIX = 'gpa_';
-const PREFIX_LENGTH = 10;
-const SECRET_LENGTH = 32;
-const SCRYPT_KEYLEN = 32;
-const SALT_BYTES = 16;
-
-function base32(length) {
-  let out = '';
-  for (let i = 0; i < length; i++) {
-    out += BASE32[crypto.randomInt(0, BASE32.length)];
-  }
-  return out;
-}
-
-function hashSecret(secret) {
-  const salt = crypto.randomBytes(SALT_BYTES);
-  const hash = crypto.scryptSync(secret, salt, SCRYPT_KEYLEN);
-  return `scrypt$${salt.toString('hex')}$${hash.toString('hex')}`;
-}
-
-function newKey() {
-  const prefix = base32(PREFIX_LENGTH);
-  const secret = base32(SECRET_LENGTH);
-  return {
-    key: `${KEY_PREFIX}${prefix}_${secret}`,
-    prefix,
-    last4: secret.slice(-4),
-    hash: hashSecret(secret)
-  };
-}
+import { newKey } from '../lib/apiKeyGen.js';
+import { isoWeekLabel, requestIdForWeek } from '../lib/refill.js';
 
 /** `--allow-cidr` is repeatable; every other flag keeps last-one-wins. */
 function setFlag(flags, name, value) {
@@ -225,9 +195,19 @@ async function create(store, flags) {
   });
 
   // Grant on first key only, so re-keying an org never mints free credits.
-  const grant = credits === undefined ? (isNewOrg ? getPlan(org.plan).monthlyCredits : 0) : credits;
-  if (grant > 0) {
-    await grantCredits({ orgId: org.id, credits: grant, note: isNewOrg ? 'initial grant' : 'key grant' });
+  // The default new-org grant IS the first weekly allowance: it carries the
+  // refill's request_id, so the weekly scheduler cannot grant it twice. An
+  // explicit --credits value is an operator top-up and stays unkeyed.
+  if (credits === undefined && isNewOrg) {
+    const week = isoWeekLabel();
+    await grantCredits({
+      orgId: org.id,
+      credits: getPlan(org.plan).weeklyCredits,
+      note: `first weekly allowance for ${week} (signup)`,
+      requestId: requestIdForWeek(org.id, week)
+    });
+  } else if (credits !== undefined && credits > 0) {
+    await grantCredits({ orgId: org.id, credits, note: isNewOrg ? 'initial grant' : 'key grant' });
   }
 
   process.stdout.write(`key=${generated.key}\n`);

@@ -34,6 +34,8 @@ import {
   MeCreditsSchema,
   MeUsageSchema,
   MeKeysSchema,
+  MeCreatedKeySchema,
+  CreateKeyRequestSchema,
   InvoiceSchema,
   MeInvoicesSchema,
   AdminOrgListSchema,
@@ -42,7 +44,10 @@ import {
   AdminAdjustResultSchema,
   AdminKeyStatusRequestSchema,
   AdminKeyStatusResultSchema,
-  AdminHealthSchema
+  AdminHealthSchema,
+  AdminOverviewSchema,
+  AdminBulkAdjustRequestSchema,
+  AdminBulkAdjustResultSchema
 } from '../lib/schemas.js';
 import { z } from 'zod';
 
@@ -97,6 +102,8 @@ const RESPONSES = {
   MeCredits: MeCreditsSchema,
   MeUsage: MeUsageSchema,
   MeKeys: MeKeysSchema,
+  MeCreatedKey: MeCreatedKeySchema,
+  CreateKeyRequest: CreateKeyRequestSchema,
   Invoice: InvoiceSchema,
   MeInvoices: MeInvoicesSchema,
   AdminOrgList: AdminOrgListSchema,
@@ -106,6 +113,9 @@ const RESPONSES = {
   AdminKeyStatusRequest: AdminKeyStatusRequestSchema,
   AdminKeyStatusResult: AdminKeyStatusResultSchema,
   AdminHealth: AdminHealthSchema,
+  AdminOverview: AdminOverviewSchema,
+  AdminBulkAdjustRequest: AdminBulkAdjustRequestSchema,
+  AdminBulkAdjustResult: AdminBulkAdjustResultSchema,
   TopupRequest: z.object({ credits: z.number().int().positive() }),
   Problem: ProblemSchema,
   LegacyError: z.object({ error: z.string(), message: z.string(), url: z.string().optional() }),
@@ -217,7 +227,13 @@ const META = {
     get: { summary: 'Usage rollups for the authenticated org (by endpoint, day or key)', tags: ['me'], ok: 'MeUsage', queryParams: ['from', 'to', 'groupBy'] }
   },
   '/me/keys': {
-    get: { summary: 'Keys belonging to the authenticated org (prefix + last four only)', tags: ['me'], ok: 'MeKeys' }
+    get: { summary: 'Keys belonging to the authenticated org (prefix + last four only)', tags: ['me'], ok: 'MeKeys' },
+    post: {
+      summary: 'Create an API key for the authenticated org; the full secret is returned once',
+      tags: ['me'],
+      ok: 'MeCreatedKey',
+      body: 'CreateKeyRequest'
+    }
   },
   '/me/topup': {
     post: {
@@ -255,6 +271,32 @@ const META = {
       ok: 'AdminAdjustResult',
       body: 'AdminAdjustRequest',
       pathParams: ['id'],
+      security: true
+    }
+  },
+  '/admin/overview': {
+    get: {
+      summary: 'Cross-org governance overview: signups, active orgs, granted vs burned credits, top orgs/endpoints, low balances',
+      tags: ['admin'],
+      ok: 'AdminOverview',
+      security: true
+    }
+  },
+  '/admin/orgs/bulk-credits': {
+    post: {
+      summary: 'Grant credits to every org as an idempotent campaign (audited per org)',
+      tags: ['admin'],
+      ok: 'AdminBulkAdjustResult',
+      body: 'AdminBulkAdjustRequest',
+      security: true
+    }
+  },
+  '/admin/usage.csv': {
+    get: {
+      summary: 'Usage rollups as CSV (same query as GET /admin/usage)',
+      tags: ['admin'],
+      raw: true,
+      queryParams: ['org', 'from', 'to', 'groupBy'],
       security: true
     }
   },

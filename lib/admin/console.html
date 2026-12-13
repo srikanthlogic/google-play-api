@@ -76,6 +76,23 @@
   </div>
 </section>
 
+<section id="overviewSection" hidden>
+  <h2>Overview (7d)</h2>
+  <button id="refreshOverview" type="button">Refresh</button>
+  <pre id="overviewSummary"></pre>
+  <h3>Top organizations by credits burned</h3>
+  <table>
+    <thead><tr><th>Org</th><th>Name</th><th>Calls</th><th>Credits</th></tr></thead>
+    <tbody id="overviewTopOrgs"></tbody>
+  </table>
+  <h3>Low balances (&lt; 100)</h3>
+  <table>
+    <thead><tr><th>Org</th><th>Name</th><th>Balance</th></tr></thead>
+    <tbody id="overviewLowBalance"></tbody>
+  </table>
+  <p><button id="exportUsage" type="button">Export usage CSV (30d)</button></p>
+</section>
+
 <section id="healthSection" hidden>
   <h2>Upstream health</h2>
   <button id="refreshHealth" type="button">Refresh</button>
@@ -96,6 +113,7 @@
   var connected = document.getElementById('connected');
   var searchSection = document.getElementById('searchSection');
   var healthSection = document.getElementById('healthSection');
+  var overviewSection = document.getElementById('overviewSection');
   var output = document.getElementById('output');
 
   function setOutput(value) {
@@ -140,6 +158,7 @@
     connected.textContent = token ? 'Connected' : '';
     searchSection.hidden = !token;
     healthSection.hidden = !token;
+    overviewSection.hidden = !token;
   }
 
   async function searchOrgs(event) {
@@ -244,6 +263,40 @@
     if (state.selectedOrg) await openOrg(state.selectedOrg);
   }
 
+  async function refreshOverview() {
+    var data = await call('/v2/admin/overview');
+    document.getElementById('overviewSummary').textContent =
+      'Orgs: ' + data.orgsTotal + ' (new 7d: ' + data.orgsNew7d + ', 30d: ' + data.orgsNew30d + ')' +
+      '\nActive orgs 7d: ' + data.activeOrgs7d + ' · Active keys: ' + data.activeKeys +
+      ' · Provisions today: ' + data.provisionsToday +
+      '\nCredits granted 7d: ' + data.creditsGranted7d + ' · burned 7d: ' + data.creditsBurned7d +
+      '\nCredits granted 30d: ' + data.creditsGranted30d + ' · burned 30d: ' + data.creditsBurned30d +
+      '\nAnonymous credits 7d: ' + data.anonCredits7d;
+    var topBody = document.getElementById('overviewTopOrgs');
+    topBody.replaceChildren.apply(topBody, data.topOrgs7d.map(function (row) {
+      var tr = document.createElement('tr');
+      [row.orgId, row.name, row.calls, row.credits].forEach(function (v) { tr.appendChild(td(v)); });
+      return tr;
+    }));
+    var lowBody = document.getElementById('overviewLowBalance');
+    lowBody.replaceChildren.apply(lowBody, data.lowBalanceOrgs.map(function (row) {
+      var tr = document.createElement('tr');
+      [row.orgId, row.name, row.balance].forEach(function (v) { tr.appendChild(td(v)); });
+      return tr;
+    }));
+  }
+
+  async function exportUsageCsv() {
+    var res = await fetch('/v2/admin/usage.csv', { headers: { authorization: 'Bearer ' + state.token } });
+    if (!res.ok) { setError('Export failed (' + res.status + ')'); return; }
+    var blob = await res.blob();
+    var link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'usage.csv';
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
   async function refreshHealth() {
     var data = await call('/v2/admin/health');
     document.getElementById('health').textContent = JSON.stringify(data, null, 2);
@@ -262,6 +315,7 @@
     show(token);
     searchOrgs().catch(function () {});
     refreshHealth().catch(function () {});
+    refreshOverview().catch(function () {});
   });
 
   document.getElementById('search').addEventListener('submit', function (event) {
@@ -273,11 +327,18 @@
   document.getElementById('refreshHealth').addEventListener('click', function () {
     refreshHealth().catch(function () {});
   });
+  document.getElementById('refreshOverview').addEventListener('click', function () {
+    refreshOverview().catch(function () {});
+  });
+  document.getElementById('exportUsage').addEventListener('click', function () {
+    exportUsageCsv().catch(function () {});
+  });
 
   if (state.token) {
     show(state.token);
     searchOrgs().catch(function () {});
     refreshHealth().catch(function () {});
+    refreshOverview().catch(function () {});
   }
 })();
 </script>

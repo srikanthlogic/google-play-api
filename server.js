@@ -10,10 +10,12 @@ import morgan from 'morgan';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 
-import { authenticate } from './lib/middleware/auth.js';
+import { authenticate, ipSaltIssue } from './lib/middleware/auth.js';
 import { chargeCredits } from './lib/middleware/credits.js';
 import { corsOptions } from './lib/cors.js';
 import { getStore } from './lib/store/index.js';
+import { startRefillScheduler } from './lib/refillScheduler.js';
+import { createAuthRouter, createWebhookRouter, dashboardSession } from './lib/workosRoutes.js';
 import logger from './lib/logger.js';
 import { getErrorStatusCode, problemDetails } from './lib/errors.js';
 
@@ -60,6 +62,8 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('X-XSS-Protection', '1; mode=block');
   res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   next();
 });
 
@@ -69,8 +73,17 @@ app.use((req, res, next) => {
 app.get('/admin', adminPageHandler);
 app.use('/v2/admin', adminRouter);
 
-app.use(Express.json({ limit: '10mb' }));
-app.use(Express.urlencoded({ extended: true, limit: '10mb' }));
+// WorkOS webhooks need the raw body for signature verification, so this
+// router mounts before the global JSON parser (it parses raw itself).
+app.use('/webhooks/workos', createWebhookRouter());
+// Human login routes + dashboard page (WorkOS sessions, never API keys).
+app.use(createAuthRouter());
+
+// 256kb is generous for every legitimate body here (batch caps at 20 ids,
+// GraphQL documents are small) and stops unauthenticated clients from making
+// the server parse megabyte payloads before auth runs.
+app.use(Express.json({ limit: '256kb' }));
+app.use(Express.urlencoded({ extended: true, limit: '256kb' }));
 
 if (process.env.LOGGING || false) {
   logger.info('Logging is enabled');
@@ -84,6 +97,7 @@ const options = {
 };
 
 app.use('/openapi.json', Express.static('openapi/swagger.json'));
+app.use('/llms.txt', Express.static('docs/llms.txt', { setHeaders: (res) => res.setHeader('Content-Type', 'text/plain; charset=utf-8') }));
 app.use('/docs', Express.static('docs', { index: 'index.html' }));
 
 app.get('/healthz', function (req, res) {
@@ -139,6 +153,9 @@ const v2Limiter = rateLimit({
 // Auth and metering are mounted globally and skip anything outside /v2 (a
 // mounted '/v2/' would rewrite req.path to the stripped path, so the metered
 // check inside the middleware would never see the '/v2' prefix).
+// Dashboard sessions resolve to org identities on /v2/me/* only, before
+// API-key auth (which preserves a session identity when no key is sent).
+app.use('/v2/me', dashboardSession());
 app.use(authenticate());
 if (!rateLimitDisabled) {
   app.use('/v2/', v2Limiter);
@@ -190,10 +207,25 @@ app.use((err, req, res, _next) => {
 });
 
 async function boot() {
+  let scheduler = null;
   const store = getStore();
   if (store) {
+    // Fail closed: storage-on deploys hash client IPs under GPLAY_IP_SALT for
+    // anonymous metering; a weak/absent salt is a misconfiguration, not a
+    // degraded mode. Storage-off local scraping remains unaffected.
+    const saltIssue = ipSaltIssue();
+    if (saltIssue) {
+      logger.fatal(`Refusing to boot with storage enabled: ${saltIssue}`);
+      process.exit(1);
+    }
     await store.migrate();
     logger.info(`Store ready (${process.env.GPLAY_STORE || (process.env.DATABASE_URL ? 'postgres' : 'off')})`);
+    // Weekly credits land automatically; the refill is idempotent, so this
+    // is safe across restarts and multiple machines. GPLAY_REFILL_SCHEDULER=off
+    // hands the job to an external scheduler (scripts/weekly-refill.mjs).
+    if (process.env.GPLAY_REFILL_SCHEDULER !== 'off') {
+      scheduler = startRefillScheduler();
+    }
   } else {
     logger.warn('Storage disabled (GPLAY_STORE=off): /v2 auth and credit metering are off');
   }
@@ -203,9 +235,10 @@ async function boot() {
   });
 
   const gracefulShutdown = (signal) => {
+    scheduler?.stop();
     logger.info(`${signal} received, shutting down gracefully`);
     server.close(async () => {
-      await store.close().catch(() => {});
+      await (store?.close())?.catch(() => {});
       logger.info('Server closed');
       process.exit(0);
     });

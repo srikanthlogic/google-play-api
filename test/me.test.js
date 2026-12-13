@@ -157,8 +157,9 @@ test('GET /v2/me/credits reports the authenticated org balance, plan and month s
     orgId: 'org_a',
     plan: 'pro',
     balance: 250,
-    monthlyCredits: 50000,
-    spentThisMonth: 10,
+    weeklyCredits: 50000,
+    balanceCap: 200000,
+    spentThisWeek: 10,
     keyCount: 2
   });
   assert.equal(MeCreditsSchema.safeParse(body).success, true);
@@ -320,8 +321,9 @@ test('one org key never sees another org credits, usage or keys', async (t) => {
     orgId: 'org_b',
     plan: 'pro',
     balance: 40,
-    monthlyCredits: 50000,
-    spentThisMonth: 2,
+    weeklyCredits: 50000,
+    balanceCap: 200000,
+    spentThisWeek: 2,
     keyCount: 1
   });
 

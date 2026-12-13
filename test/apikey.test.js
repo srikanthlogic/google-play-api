@@ -21,7 +21,8 @@ function cli(url, args) {
 test('the plan catalogue matches the published pricing page', () => {
   assert.deepEqual(Object.keys(PLANS).sort(), ['free', 'pro', 'scale']);
   assert.equal(PLANS.free.rpm, 10);
-  assert.equal(PLANS.free.monthlyCredits, 1000);
+  assert.equal(PLANS.free.weeklyCredits, 5000);
+  assert.equal(PLANS.free.balanceCap, 20000);
   assert.equal(PLANS.free.maxKeys, 2);
   assert.equal(PLANS.pro.rpm, 60);
   assert.equal(PLANS.scale.rpm, 300);

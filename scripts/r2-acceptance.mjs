@@ -65,7 +65,9 @@ async function main () {
   const meKeys = cli(['list', '--org', org]);
 
   const server = spawn('node', ['server.js'], {
-    env: { ...process.env, PORT: String(PORT), GPLAY_AUTH_MODE: 'required', GPLAY_IP_SALT: `acc-${org}` },
+    // Scheduler off: this gate asserts auth promises with an explicit
+    // --credits 100 grant; a boot-time weekly refill would change the balance.
+    env: { ...process.env, PORT: String(PORT), GPLAY_AUTH_MODE: 'required', GPLAY_REFILL_SCHEDULER: 'off', GPLAY_IP_SALT: `acc-${org}-0123456789abcdef` },
     stdio: ['ignore', 'pipe', 'pipe']
   });
   const log = [];

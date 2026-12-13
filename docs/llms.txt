@@ -1,0 +1,75 @@
+# Google Play API
+
+> REST + GraphQL wrapper over public Google Play metadata (apps, reviews,
+> search, permissions, data safety). Canonical base path is `/v2/`; `/api/`
+> is the deprecated v1 mount of the same router (Sunset Aug 2027).
+
+Base URLs:
+- Production: https://gplayapiv2.fly.dev/v2
+- OpenAPI 3.1: https://gplayapiv2.fly.dev/openapi.json
+- Docs: https://gplayapiv2.fly.dev/docs/
+- GraphQL: POST https://gplayapiv2.fly.dev/v2/graphql
+- Sign up / dashboard: https://gplayapiv2.fly.dev/auth/login and /dashboard
+  (human login via WorkOS; agents use API keys, not sessions)
+
+## Authentication
+
+Send a key as `Authorization: Bearer gpa_<prefix>_<secret>` or `X-API-Key:`.
+Free accounts: sign up in the dashboard, create a key under API keys — the
+full secret is shown once. Anonymous callers (no key) get 100 credits/day
+per IP. `GET /v2/me/*` works with a key (or a dashboard session cookie for
+humans) and is always free.
+
+## Credits (what a call costs)
+
+Most reads cost 1 credit: app details, search, lists, suggest, similar,
+permissions, data safety, reviews page, availability, developer apps.
+Batch app details: 1 per requested app. GraphQL: max(2, expensive root
+fields) — each aliased `app(...)` counts separately, cap 20 per query.
+Streaming reviews export: 5. Free: `/v2/me/*`, history/changes, categories,
+collections, health. Conditional requests that return `304` cost 0.
+Every response carries `X-Credits-Charged`. Errors (4xx/5xx) are never charged.
+
+Free plan: 5,000 credits granted every ISO week (accumulating, balance cap
+20,000), 10 requests/minute, 2 active keys. Balance never expires.
+
+## Errors and recovery
+
+All errors are RFC 9457 `application/problem+json`:
+`{type, title, status, detail, code?, retryAfter?}`.
+
+- `401 UNAUTHORIZED` — missing/invalid key.
+- `402 INSUFFICIENT_CREDITS` — balance too low for this call; check
+  `GET /v2/me/credits`. Do not retry until funded (next weekly grant or
+  operator top-up). `ANONYMOUS_QUOTA_EXHAUSTED` is the same for anon callers.
+- `403 KEY_REVOKED` — rotate: a human re-creates a key in the dashboard.
+- `429 RATE_LIMITED` — honour `Retry-After`.
+- `504` — upstream timeout; honour `Retry-After` and retry with backoff.
+- Safe retries: send an `Idempotency-Key` header on POSTs; a retried request
+  is charged once.
+- ETags: send `If-None-Match` with the returned strong ETag; a `304`
+  response is free and empty.
+
+## Key endpoints
+
+- `GET /v2/apps/{appId}` — app details (`?country=US&lang=en&fields=…`)
+- `GET /v2/apps?category=…&num=…` — lists; `GET /v2/apps/search?q=…` — cursor search
+- `GET /v2/apps/{appId}/reviews` — reviews (`sort`, `score`, `device` filters)
+- `GET /v2/apps/{appId}/reviews/export` — NDJSON/CSV stream (5 credits)
+- `GET /v2/apps/{appId}/permissions` (`?short=true` for name lists)
+- `GET /v2/apps/{appId}/datasafety`, `/availability?countries=US,DE`
+- `POST /v2/apps/batch` — `{appIds:[…]}` (max 20, per-app settled results)
+- `GET /v2/me/credits`, `GET /v2/me/usage`, `GET|POST /v2/me/keys`
+- `GET /v2/health` — upstream integrity report
+
+Unknown query parameters return `400` on `/v2/`. Sparse projection:
+`?fields=title,score,url` (400 on unknown field).
+
+## Agent quickstart
+
+```bash
+curl -H "Authorization: Bearer $GPLAY_API_KEY" \
+  "https://gplayapiv2.fly.dev/v2/apps/com.whatsapp?country=US&lang=en"
+curl -H "Authorization: Bearer $GPLAY_API_KEY" \
+  "https://gplayapiv2.fly.dev/v2/me/credits"
+```

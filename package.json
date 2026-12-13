@@ -17,7 +17,7 @@
     "pretest": "npm run test:unit",
     "test:unit:coverage": "c8 --reporter=text --reporter=lcov --reporter=json-summary node --test --experimental-test-module-mocks test/*.test.js",
     "accept:r2": "node scripts/r2-acceptance.mjs",
-    "refill": "node scripts/monthly-refill.mjs",
+    "refill": "node scripts/weekly-refill.mjs",
     "topup": "node scripts/xlm-invoice.mjs",
     "watch:xlm": "node scripts/xlm-watch.mjs"
   },
@@ -30,6 +30,7 @@
   "dependencies": {
     "@graphql-tools/schema": "^10.1.0",
     "@mradex77/google-play-scraper": "^1.6.0",
+    "@workos-inc/node": "^12.5.0",
     "cors": "^2.8.5",
     "express": "^4.22.1",
     "express-rate-limit": "^7.4.1",

@@ -62,7 +62,12 @@
       <tr><td><code>GPLAY_AUTH_MODE</code></td><td><code>optional</code></td><td><code>optional</code>, <code>required</code> or <code>off</code> on <code>/v2/</code>.</td></tr>
       <tr><td><code>GPLAY_ANON_DAILY_CREDITS</code></td><td><code>100</code></td><td>Daily credit allowance per hashed client IP for keyless callers.</td></tr>
       <tr><td><code>GPLAY_IP_SALT</code></td><td>—</td><td>HMAC key for the anonymous IP bucket. Set a random value in production.</td></tr>
-      <tr><td><code>GPLAY_ADMIN_TOKEN</code></td><td>— (unset)</td><td>Operator bearer token for the six <code>/v2/admin</code> routes and the <code>/admin</code> console. Unset disables the admin API with <code>503</code>; see <a href="#operator-console">Operator console</a>.</td></tr>
+      <tr><td><code>GPLAY_ADMIN_TOKEN</code></td><td>— (unset)</td><td>Operator bearer token for the <code>/v2/admin</code> routes and the <code>/admin</code> console. Unset disables the admin API with <code>503</code>; see <a href="#operator-console">Operator console</a>.</td></tr>
+      <tr><td><code>WORKOS_API_KEY</code> / <code>WORKOS_CLIENT_ID</code></td><td>— (unset)</td><td>WorkOS AuthKit credentials for dashboard login. Unset disables <code>/auth/*</code> with <code>503</code>.</td></tr>
+      <tr><td><code>WORKOS_COOKIE_PASSWORD</code></td><td>—</td><td>Random secret (≥32 chars) sealing the WorkOS session cookie.</td></tr>
+      <tr><td><code>WORKOS_WEBHOOK_SECRET</code></td><td>—</td><td>WorkOS webhook signing secret for <code>POST /webhooks/workos</code>.</td></tr>
+      <tr><td><code>SIGNUP_IP_DAILY_CAP</code></td><td><code>5</code></td><td>Max orgs provisioned per client IP per UTC day.</td></tr>
+      <tr><td><code>GPLAY_REFILL_SCHEDULER</code></td><td>(on)</td><td>Set <code>off</code> to run <code>scripts/weekly-refill.mjs</code> externally instead of in-process.</td></tr>
     </table>
 
     <h2 id="operator-console">Operator console</h2>
@@ -79,7 +84,26 @@
       <li><code>POST /v2/admin/keys/:id/status</code> — suspend or reinstate an API key with a reason (audited).</li>
       <li><code>GET /v2/admin/health</code> — live upstream probe plus database reachability.</li>
       <li><code>GET /v2/admin/usage</code> — usage rollups for one org or all orgs.</li>
+      <li><code>GET /v2/admin/overview</code> — cross-org governance: signups, active orgs/keys, granted vs burned credits (7d/30d), anonymous spend, top orgs/endpoints and low balances.</li>
+      <li><code>POST /v2/admin/orgs/bulk-credits</code> — grant credits to every org as an idempotent campaign (<code>delta</code>, <code>reason</code>, <code>campaign</code>; retrying a campaign grants nothing twice; audited per org).</li>
+      <li><code>GET /v2/admin/usage.csv</code> — the usage rollup as CSV.</li>
     </ul>
+    <p>
+      Credit adjustments are clamped at zero: an adjustment that would drive
+      a balance below zero is rejected with <code>422 insufficient_balance</code>.
+    </p>
+    <h3>Identity (WorkOS) secrets</h3>
+    <p>
+      Human login (dashboard) is provided by WorkOS AuthKit. Set
+      <code>WORKOS_API_KEY</code>, <code>WORKOS_CLIENT_ID</code>,
+      <code>WORKOS_COOKIE_PASSWORD</code> (random, ≥32 chars, seals the session
+      cookie) and — after registering the webhook endpoint
+      <code>POST /webhooks/workos</code> in the WorkOS dashboard —
+      <code>WORKOS_WEBHOOK_SECRET</code>. Without them <code>/auth/*</code>
+      answers <code>503 WORKOS_NOT_CONFIGURED</code> and the API-key surface is
+      unaffected. WorkOS sessions authenticate only <code>/v2/me/*</code>; they
+      never grant admin access and API keys never grant dashboard access.
+    </p>
     <p>
       Open <code>/admin</code> in a browser, paste the token into the
       <strong>Admin token</strong> field and press <strong>Connect</strong>.
