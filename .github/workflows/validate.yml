@@ -35,6 +35,12 @@ jobs:
           --health-retries 20
     env:
       TEST_DATABASE_URL: postgres://gplay:gplay@127.0.0.1:5432/gplay_test
+      # CI-only dummy salt: storage-on boot is fail-closed without a real
+      # GPLAY_IP_SALT, and the spawned test server inherits this env.
+      GPLAY_IP_SALT: ci-only-random-salt-value-0123456789
+      # Deterministic balances in acceptance-style checks; the scheduler has
+      # its own unit coverage (lib/refillScheduler.js).
+      GPLAY_REFILL_SCHEDULER: 'off'
     steps:
       - name: Check out source
         uses: actions/checkout@v4
