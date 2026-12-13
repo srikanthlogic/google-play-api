@@ -22,34 +22,27 @@ import { createSchema, skipWithoutDb } from './helpers/db.js';
 // WorkOS milestone §2: signature verification, JIT provisioning with farm
 // caps, lifecycle webhooks, session/key audience separation, key creation.
 
-function sign({ id = 'msg_1', timestamp = 1700000000, body, secret }) {
-  const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64');
-  return crypto.createHmac('sha256', key).update(`${id}.${timestamp}.${body}`).digest('base64');
+function sign({ timestampMs = 1700000000000, body, secret }) {
+  return crypto.createHmac('sha256', secret).update(`${timestampMs}.${body}`).digest('hex');
 }
 
-const SECRET = `whsec_${Buffer.from('test-webhook-secret-key-0123456789').toString('base64')}`;
+const SECRET = 'whsec_test-webhook-secret-0123456789';
 
 test('webhook signatures verify for a correctly signed payload', () => {
   const body = JSON.stringify({ id: 'evt_1', event: 'user.created', data: { id: 'user_1' } });
-  const headers = {
-    'webhook-id': 'msg_1',
-    'webhook-timestamp': '1700000000',
-    'webhook-signature': `v1,${sign({ body, secret: SECRET })}`
-  };
-  assert.equal(verifyWebhookSignature({ rawBody: body, headers, secret: SECRET, nowSeconds: 1700000100 }), true);
+  const ts = 1700000000000;
+  const headers = { 'workos-signature': `t=${ts},v1=${sign({ timestampMs: ts, body, secret: SECRET })}` };
+  assert.equal(verifyWebhookSignature({ rawBody: body, headers, secret: SECRET, nowMs: ts + 1000 }), true);
 });
 
 test('tampered bodies, stale timestamps and missing headers are rejected', () => {
   const body = JSON.stringify({ event: 'user.deleted', data: { id: 'user_1' } });
-  const headers = {
-    'webhook-id': 'msg_1',
-    'webhook-timestamp': '1700000000',
-    'webhook-signature': `v1,${sign({ body, secret: SECRET })}`
-  };
-  assert.equal(verifyWebhookSignature({ rawBody: `${body}x`, headers, secret: SECRET, nowSeconds: 1700000100 }), false);
-  assert.equal(verifyWebhookSignature({ rawBody: body, headers, secret: SECRET, nowSeconds: 1700001000 }), false);
-  assert.equal(verifyWebhookSignature({ rawBody: body, headers: {}, secret: SECRET, nowSeconds: 1700000100 }), false);
-  assert.equal(verifyWebhookSignature({ rawBody: body, headers, secret: '', nowSeconds: 1700000100 }), false);
+  const ts = 1700000000000;
+  const headers = { 'workos-signature': `t=${ts},v1=${sign({ timestampMs: ts, body, secret: SECRET })}` };
+  assert.equal(verifyWebhookSignature({ rawBody: `${body}x`, headers, secret: SECRET, nowMs: ts + 1000 }), false);
+  assert.equal(verifyWebhookSignature({ rawBody: body, headers, secret: SECRET, nowMs: ts + 400000 }), false);
+  assert.equal(verifyWebhookSignature({ rawBody: body, headers: {}, secret: SECRET, nowMs: ts + 1000 }), false);
+  assert.equal(verifyWebhookSignature({ rawBody: body, headers, secret: '', nowMs: ts + 1000 }), false);
 });
 
 async function freshStore(t) {
@@ -203,16 +196,14 @@ test('webhook endpoint verifies signatures and suspends on user.deleted', async 
   t.after(() => server.close());
 
   const body = JSON.stringify({ id: 'evt_9', event: 'user.deleted', data: { id: 'user_hook' } });
-  const timestamp = String(Math.floor(Date.now() / 1000));
-  const signature = sign({ id: 'msg_9', timestamp, body, secret: SECRET });
+  const timestamp = String(Date.now());
+  const signature = sign({ timestampMs: timestamp, body, secret: SECRET });
   const headers = {
     'content-type': 'application/json',
-    'webhook-id': 'msg_9',
-    'webhook-timestamp': timestamp,
-    'webhook-signature': `v1,${signature}`
+    'workos-signature': `t=${timestamp},v1=${signature}`
   };
 
-  const forged = await fetch(`${base}/webhooks/workos`, { method: 'POST', headers: { ...headers, 'webhook-signature': 'v1,AAAA' }, body });
+  const forged = await fetch(`${base}/webhooks/workos`, { method: 'POST', headers: { ...headers, 'workos-signature': `t=${timestamp},v1=AAAA` }, body });
   assert.equal(forged.status, 401);
 
   const ok = await fetch(`${base}/webhooks/workos`, { method: 'POST', headers, body });

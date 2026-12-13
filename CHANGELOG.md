@@ -58,6 +58,12 @@
 - `test/graphql.test.js`: 29 node:test cases over the endpoint (schema shape,
   pagination, privacy rules, error taxonomy, depth limit, IDE)
 
+### Fixed
+- **WorkOS webhook verification** now implements WorkOS's actual signing
+  scheme (`WorkOS-Signature: t=<epoch-ms>,v1=<hex>`, hex HMAC-SHA256 over
+  `<t>.<rawBody>` keyed with the secret as-is) instead of Svix-style headers;
+  real WorkOS deliveries previously failed signature checks with 401.
+
 ### Changed
 - **Scraper 1.6 spec expansion (#232):** the 1.1→1.6 scraper delta is now part
   of the documented contract. Zod schemas declare the new fields (optional +
