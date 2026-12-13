@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Auth &amp; API keys — Google Play API Docs</title>
+  <meta name="description" content="API keys, /v2 auth modes, credit metering, WorkOS sign-up, the dashboard, and key lifecycle for the Google Play API." />
   <link rel="stylesheet" href="/docs/css/style.css" />
 </head>
 <body>
@@ -12,6 +13,7 @@
     <nav>
       <a href="/docs/">Home</a>
       <a href="/docs/endpoints.html">Endpoints</a>
+      <a href="/docs/graphql.html">GraphQL</a>
       <a href="/docs/errors.html">Errors</a>
       <a href="/docs/throttling.html">Throttling</a>
       <a href="/docs/pricing.html">Pricing</a>
@@ -30,10 +32,11 @@
       no key.</p>
 
     <div class="notice">
-      <strong>M3 status:</strong> API-key auth and the credit ledger have
-      landed behind <code>GPLAY_AUTH_MODE=optional</code>, which is the
-      default. There is no self-serve signup or dashboard yet; keys are
-      managed with the operator script below.
+      <strong>Current status:</strong> API-key auth and the credit ledger run
+      behind <code>GPLAY_AUTH_MODE=optional</code> (the default), self-signup
+      via WorkOS AuthKit and the <a href="/dashboard">dashboard</a> are live
+      where WorkOS is configured, and keys can be managed from the dashboard
+      or with the operator script below.
     </div>
 
     <h2>Sending a key</h2>
@@ -105,9 +108,10 @@ X-API-Key: gpa_&lt;prefix&gt;_&lt;secret&gt;</code></pre>
       <tr><td><code>node scripts/apikey.mjs revoke</code></td><td>Revoke a key immediately.</td></tr>
       <tr><td><code>node scripts/apikey.mjs grant --org acme --credits 5000</code></td><td>Add credits to an org's ledger.</td></tr>
     </table>
-    <p>There is no checkout surface yet: paid top-ups are parked (see
-      <a href="/docs/billing.html">Billing</a>); free weekly grants and
-      operator adjustments are how balances grow today.</p>
+    <p>Paid top-ups run over Stellar/XLM (see
+      <a href="/docs/billing.html">Billing</a>); card checkout via Stripe is
+      not yet available. Free weekly grants and operator adjustments are how
+      balances grow today.</p>
 
     <h2>Exempt paths</h2>
     <p>These health endpoints never require a key:</p>

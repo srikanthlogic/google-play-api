@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Pricing &amp; credits — Google Play API Docs</title>
+  <meta name="description" content="Per-call credit costs, plan allowances (Free, Pro, Scale), anonymous limits, and billing behavior for the v2 API. Credit pricing updates soon." />
   <link rel="stylesheet" href="/docs/css/style.css" />
 </head>
 <body>
@@ -12,6 +13,7 @@
     <nav>
       <a href="/docs/">Home</a>
       <a href="/docs/endpoints.html">Endpoints</a>
+      <a href="/docs/graphql.html">GraphQL</a>
       <a href="/docs/errors.html">Errors</a>
       <a href="/docs/throttling.html">Throttling</a>
       <a href="/docs/pricing.html">Pricing</a>
@@ -30,10 +32,13 @@
       requests-per-minute ceiling.</p>
 
     <div class="notice">
-      <strong>Proposed — not yet enforced in production.</strong> The tables
-      below describe the intended M3 credit model. Deployments currently run
-      with <code>GPLAY_AUTH_MODE=optional</code>; the ledger is wired in but
-      this pricing is not yet a production billing commitment.
+      <strong>Credit pricing updates soon.</strong> The per-call costs and
+      paid-plan allowances below are today's live rates and will be revised
+      shortly — updated pricing will be published here before it takes effect.
+      This is the enforced model: deployments run with
+      <code>GPLAY_AUTH_MODE=optional</code> by default, every successful call
+      is metered against the ledger, and free accounts receive their weekly
+      grant automatically (see <a href="/docs/auth.html">Auth</a>).
     </div>
 
     <h2>Credit costs</h2>
@@ -99,9 +104,11 @@ Content-Type: application/problem+json
       without a key get <strong>100 credits/day per IP</strong>, keyed by a
       hash of the client IP. Create a key for a larger weekly allowance.</p>
 
-    <h2>Not shipped yet</h2>
-    <p>Stripe top-ups and the usage dashboard are planned, not shipped. There
-      is no checkout flow or billing webhook today; credits are granted with
+    <h2>Status</h2>
+    <p>The dashboard (<code>/dashboard</code>) and weekly free grants ship
+      today, and paid top-ups run over Stellar/XLM — see
+      <a href="/docs/billing.html">Top-ups</a>. Card checkout via Stripe is
+      not yet available; operators can also grant credits with
       <code>scripts/apikey.mjs grant</code>.</p>
   </main>
 
