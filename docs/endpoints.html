@@ -9,20 +9,29 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/docs/">gplay<span class="accent">api</span></a>
-    <nav>
-      <a href="/docs/">Home</a>
-      <a href="/docs/endpoints.html">Endpoints</a>
-      <a href="/docs/graphql.html">GraphQL</a>
-      <a href="/docs/errors.html">Errors</a>
-      <a href="/docs/throttling.html">Throttling</a>
-      <a href="/docs/pricing.html">Pricing</a>
-      <a href="/docs/billing.html">Top-ups</a>
-      <a href="/docs/auth.html">Auth</a>
-      <a href="/docs/localization.html">Localization</a>
-      <a href="/docs/deployment.html">Deployment</a>
-      <a href="/docs/roadmap.html">v2 Roadmap</a>
-    </nav>
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="Google Play API home"><span class="brand-name">gplay<span class="accent">api</span></span><span class="brand-sub">user sentiment from Google Play</span></a>
+      <nav aria-label="Primary">
+      <a data-nav="product" href="/">Product</a>
+      <a data-nav="business" href="/docs/business.html">Business</a>
+      <a data-nav="developers" href="/docs/developers.html" class="is-active" aria-current="page">Developers</a>
+      <a data-nav="pricing" href="/docs/pricing.html">Pricing</a>
+      <a data-nav="docs" href="/docs/">Docs</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="/api-docs">API reference</a>
+        <a class="btn btn-primary btn-small" href="/auth/login">Sign up free</a>
+      </div>
+    </div>
+    <div class="subnav"><div class="subnav-inner" role="navigation" aria-label="Section">
+        <a href="/docs/developers.html">Overview</a>
+        <a href="/docs/endpoints.html" class="is-active" aria-current="page">Endpoints</a>
+        <a href="/docs/graphql.html">GraphQL</a>
+        <a href="/docs/auth.html">Auth &amp; keys</a>
+        <a href="/docs/errors.html">Errors</a>
+        <a href="/docs/throttling.html">Limits</a>
+        <a href="/docs/localization.html">Localization</a>
+      </div></div>
   </header>
 
   <main>
@@ -139,8 +148,50 @@ curl "https://gplayapiv2.fly.dev/api/apps?q=upi&num=5"
 curl "https://gplayapiv2.fly.dev/api/lists?category=GAME&collection=TOP_FREE&num=10"</code></pre>
   </main>
 
-  <footer>
-    <p>Google Play API · <a href="https://github.com/srikanthlogic/google-play-api">github.com/srikanthlogic/google-play-api</a></p>
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-cols">
+        <div>
+          <h3>Product</h3>
+          <ul>
+            <li><a href="/">What it does</a></li>
+            <li><a href="/docs/business.html">For business</a></li>
+            <li><a href="/docs/pricing.html">Pricing</a></li>
+            <li><a href="/auth/login">Sign up free</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Developers</h3>
+          <ul>
+            <li><a href="/docs/developers.html">Developer guide</a></li>
+            <li><a href="/docs/endpoints.html">Endpoints</a></li>
+            <li><a href="/docs/graphql.html">GraphQL</a></li>
+            <li><a href="/api-docs">API reference</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Documentation</h3>
+          <ul>
+            <li><a href="/docs/">All documentation</a></li>
+            <li><a href="/docs/deployment.html">Deployment</a></li>
+            <li><a href="/docs/roadmap.html">Roadmap</a></li>
+            <li><a href="/dashboard">Dashboard</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Legal</h3>
+          <ul>
+            <li><a href="/docs/terms.html">Terms of Service</a></li>
+            <li><a href="/docs/privacy.html">Privacy Policy</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-base">
+        <p>Google Play API &mdash; reviews, ratings and listings from public Google Play data, as an API.</p>
+        <p>Independent project; not affiliated with Google. <a href="https://github.com/srikanthlogic/google-play-api">github.com/srikanthlogic/google-play-api</a></p>
+      </div>
+    </div>
   </footer>
   <script src="/docs/js/main.js"></script>
 </body>

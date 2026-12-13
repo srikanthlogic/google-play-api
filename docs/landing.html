@@ -3,107 +3,173 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Google Play API — Free plan &amp; sign up</title>
-  <meta name="description" content="Google Play Store data as a REST + GraphQL API. Start free: 5,000 credits every week, no card required. Sign up and get your API key in under two minutes." />
+  <title>Google Play API — Listen to what your users say</title>
+  <meta name="description" content="Google Play reviews, ratings and app listings as a REST + GraphQL API. Pull the unhappy reviews first, track rating changes, and benchmark competitors. Start free: 5,000 credits a week, no card required." />
   <link rel="stylesheet" href="/docs/css/style.css" />
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/">gplay<span class="accent">api</span></a>
-    <nav>
-      <a href="/docs/">Docs</a>
-      <a href="/docs/pricing.html">Pricing</a>
-      <a href="/api-docs">API docs</a>
-      <a href="/dashboard">Dashboard</a>
-      <a href="/auth/login">Sign up</a>
-    </nav>
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="Google Play API home"><span class="brand-name">gplay<span class="accent">api</span></span><span class="brand-sub">user sentiment from Google Play</span></a>
+      <nav aria-label="Primary">
+      <a data-nav="product" href="/" class="is-active" aria-current="page">Product</a>
+      <a data-nav="business" href="/docs/business.html">Business</a>
+      <a data-nav="developers" href="/docs/developers.html">Developers</a>
+      <a data-nav="pricing" href="/docs/pricing.html">Pricing</a>
+      <a data-nav="docs" href="/docs/">Docs</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="/api-docs">API reference</a>
+        <a class="btn btn-primary btn-small" href="/auth/login">Sign up free</a>
+      </div>
+    </div>
   </header>
 
   <main>
     <section class="hero">
-      <h1>Google Play Store data, <span class="grad">as an API</span></h1>
-      <p>
-        Search apps, fetch details, reviews, permissions, data safety, lists,
-        categories and collections — as clean JSON over REST or GraphQL.
-        Most calls cost a single credit.
-      </p>
-      <div class="badges">
-        <span class="badge ok">Free plan — 5,000 credits/week</span>
-        <span class="badge">No card required</span>
-        <span class="badge">REST + GraphQL</span>
+      <div>
+        <h1>Your users are already telling you what to fix. This hears them in structured form.</h1>
+        <p class="lead">
+          Reviews, star ratings, developer replies and listing changes from Google Play,
+          as clean JSON over REST or GraphQL. Ask for the one-star reviews first,
+          export a month of them, and watch the rating move after you ship the fix.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="/auth/login">Sign up free</a>
+          <a class="btn btn-ghost" href="/docs/developers.html">Read the developer guide</a>
+        </div>
+        <p class="cta-note">5,000 credits every week on the free plan. No card required. Most calls cost 1 credit.</p>
+        <ul class="hero-points">
+          <li>Reviews filtered server-side by score, device, sort and language</li>
+          <li>Streaming NDJSON/CSV export for bulk sentiment work</li>
+          <li>Listing history and field-level changes, so a rating drop has a cause attached</li>
+        </ul>
       </div>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="/auth/login">Sign up free</a>
-        <a class="btn btn-ghost" href="/docs/">Read the docs</a>
-      </div>
+
+      <aside class="signal-panel" aria-label="Illustrative example of review data returned by the API">
+        <p class="panel-title">What comes back</p>
+        <div class="signal-review">
+          <span class="stars" aria-hidden="true">&#9733;<span class="dim">&#9733;&#9733;&#9733;&#9733;</span></span>
+          <span class="vh">1 out of 5 stars.</span>
+          <blockquote>&ldquo;Crashes every time I open the wallet since the last update.&rdquo;</blockquote>
+          <p><code>score: 1</code> &middot; <code>scoreText</code> &middot; developer reply included when there is one</p>
+        </div>
+        <div class="histogram">
+          <h3>Reviews by star score &mdash; the shape you act on</h3>
+          <div role="img" aria-label="Illustrative distribution: 5 stars 52 percent, 4 stars 21, 3 stars 11, 2 stars 6, 1 star 10. The tail is where the bugs are.">
+            <div class="hist-row"><span>5&#9733;</span><span class="hist-bar"><span class="hist-fill pos" style="width:52%"></span></span><span>52%</span></div>
+            <div class="hist-row"><span>4&#9733;</span><span class="hist-bar"><span class="hist-fill pos" style="width:21%"></span></span><span>21%</span></div>
+            <div class="hist-row"><span>3&#9733;</span><span class="hist-bar"><span class="hist-fill mid" style="width:11%"></span></span><span>11%</span></div>
+            <div class="hist-row"><span>2&#9733;</span><span class="hist-bar"><span class="hist-fill neg" style="width:6%"></span></span><span>6%</span></div>
+            <div class="hist-row"><span>1&#9733;</span><span class="hist-bar"><span class="hist-fill neg" style="width:10%"></span></span><span>10%</span></div>
+          </div>
+        </div>
+        <p class="panel-foot">Pull just the tail with <code>?score=1</code>, or stream it all with the <a href="/docs/developers.html#first-pass">reviews export</a>. Example figures, not a real app.</p>
+      </aside>
     </section>
 
-    <h2>Plans</h2>
-    <div class="card-grid">
-      <div class="card featured">
-        <h3>Free</h3>
-        <p class="plan-price">$0</p>
-        <p><strong>5,000 credits every week</strong> (balance cap 20,000)</p>
-        <ul>
-          <li>10 requests / minute</li>
-          <li>2 API keys</li>
-          <li>Dashboard, usage &amp; key management</li>
-          <li>Every endpoint, most calls cost 1 credit</li>
-        </ul>
-        <p><a class="btn btn-primary" href="/auth/login">Sign up free</a></p>
+    <h2>What you can listen for</h2>
+    <div class="row-list">
+      <div class="row-item">
+        <h3>Bugs, said plainly</h3>
+        <p>Filter reviews to a star score, device or language and the vague average rating resolves into specific complaints &mdash; a crash on one device, in one storefront, after one update. <a href="/docs/developers.html#first-pass">See a first sentiment pass</a>.</p>
       </div>
-      <div class="card">
-        <h3>Pro</h3>
-        <p class="plan-price">50,000 credits/week</p>
-        <ul>
-          <li>60 requests / minute</li>
-          <li>10 API keys</li>
-          <li>Balance cap 200,000</li>
-        </ul>
-        <p>See <a href="/docs/billing.html">top-ups</a> and <a href="/docs/pricing.html">pricing</a>.</p>
+      <div class="row-item">
+        <h3>A cause for the drop</h3>
+        <p>When a rating slips, listing history shows what else changed: description, permissions, data-safety labels, availability by country. Field-level changes since a date, without scraping the store yourself. <a href="/docs/endpoints.html">Endpoints</a>.</p>
       </div>
-      <div class="card">
-        <h3>Scale</h3>
-        <p class="plan-price">500,000 credits/week</p>
-        <ul>
-          <li>300 requests / minute</li>
-          <li>50 API keys</li>
-          <li>Balance cap 2,000,000</li>
-        </ul>
-        <p>See <a href="/docs/billing.html">top-ups</a> and <a href="/docs/pricing.html">pricing</a>.</p>
+      <div class="row-item">
+        <h3>The competition&rsquo;s users too</h3>
+        <p>The same calls work for any public app: reviews, similar apps, a developer&rsquo;s whole catalogue. Benchmark your rating against the apps your users compare you with. <a href="/docs/business.html">How teams use this</a>.</p>
       </div>
     </div>
-    <p><strong>Credit pricing updates soon</strong> — paid-plan allowances will be revised; we'll publish the new rates on <a href="/docs/pricing.html">Pricing</a> before they take effect.</p>
-    <p>No key yet? Anonymous callers get <strong>100 credits/day</strong> — enough to try every endpoint.</p>
 
     <h2>How it works</h2>
-    <ol>
-      <li><strong>Sign up</strong> with your email — verified for you, no card, about a minute.</li>
-      <li><strong>Create an API key</strong> in the <a href="/dashboard">dashboard</a> (shown once — store it safely). Your first weekly grant lands immediately.</li>
-      <li><strong>Call the API</strong> with your key:</li>
+    <ol class="steps">
+      <li><strong>Sign up</strong> with your email &mdash; no card, about a minute. Your first weekly grant of 5,000 credits lands immediately.</li>
+      <li><strong>Create an API key</strong> in the <a href="/dashboard">dashboard</a>. It is shown once; store it like any other secret.</li>
+      <li><strong>Ask for the signal.</strong> One review page costs 1 credit; a streamed export costs 5, however much you pull out of it.</li>
     </ol>
-<pre><code>curl "https://gplayapiv2.fly.dev/v2/apps/com.instagram.android?country=US&amp;lang=en" \
+<pre><code>curl "https://gplayapiv2.fly.dev/v2/apps/com.instagram.android/reviews?score=1&amp;num=20" \
   -H "Authorization: Bearer gpa_&lt;prefix&gt;_&lt;secret&gt;"</code></pre>
+    <p>That returns the one-star reviews for one app, in one call &mdash; the queue your support or product team works from. <a href="/docs/developers.html">Developer guide</a>.</p>
 
-    <h2>Explore</h2>
+    <h2>Start where you are</h2>
     <div class="card-grid">
-      <div class="card">
-        <h3><a href="/api-docs">Interactive API docs</a></h3>
-        <p>Swagger UI for every REST route; raw OpenAPI 3.1 spec at <code>/openapi.json</code>.</p>
-      </div>
-      <div class="card">
-        <h3><a href="/docs/endpoints.html">Endpoints</a></h3>
-        <p>Every route, method, and accepted parameter, including cursor pagination and reviews export.</p>
-      </div>
-      <div class="card">
-        <h3><a href="/docs/graphql.html">GraphQL</a></h3>
-        <p>The same read surface as a typed GraphQL API at <code>POST /v2/graphql</code>.</p>
-      </div>
+      <a class="card" href="/docs/developers.html">
+        <h3>I&rsquo;m building it</h3>
+        <p>Quick start, a first reviews pull, REST versus GraphQL, then the full reference. Start with the developer guide.</p>
+      </a>
+      <a class="card" href="/docs/business.html">
+        <h3>I&rsquo;m evaluating it</h3>
+        <p>What teams use the data for, what it costs in plain terms, and its honest limits. No endpoints required.</p>
+      </a>
+      <a class="card" href="/docs/">
+        <h3>I need the details</h3>
+        <p>Every page on this site, grouped: developer reference, business and billing, operations, and legal.</p>
+      </a>
     </div>
+
+    <h2>Plans, briefly</h2>
+    <p>
+      Free gets 5,000 credits a week (balance cap 20,000), 10 requests a minute and 2 API keys &mdash;
+      enough to run a serious review watch on a handful of apps.
+      Pro and Scale raise the allowance, rate and key count.
+      Errors are never charged, so a failed call costs you nothing.
+      Credit pricing is being revised; the new rates will be published on
+      <a href="/docs/pricing.html">Pricing</a> before they take effect.
+    </p>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="/auth/login">Sign up free</a>
+      <a class="btn btn-ghost" href="/docs/pricing.html">See pricing</a>
+    </div>
+    <p class="cta-note">No key yet? Anonymous callers get 100 credits a day &mdash; enough to try every endpoint.</p>
   </main>
 
-  <footer>
-    <p>Google Play API · <a href="https://github.com/srikanthlogic/google-play-api">github.com/srikanthlogic/google-play-api</a></p>
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-cols">
+        <div>
+          <h3>Product</h3>
+          <ul>
+            <li><a href="/">What it does</a></li>
+            <li><a href="/docs/business.html">For business</a></li>
+            <li><a href="/docs/pricing.html">Pricing</a></li>
+            <li><a href="/auth/login">Sign up free</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Developers</h3>
+          <ul>
+            <li><a href="/docs/developers.html">Developer guide</a></li>
+            <li><a href="/docs/endpoints.html">Endpoints</a></li>
+            <li><a href="/docs/graphql.html">GraphQL</a></li>
+            <li><a href="/api-docs">API reference</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Documentation</h3>
+          <ul>
+            <li><a href="/docs/">All documentation</a></li>
+            <li><a href="/docs/deployment.html">Deployment</a></li>
+            <li><a href="/docs/roadmap.html">Roadmap</a></li>
+            <li><a href="/dashboard">Dashboard</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Legal</h3>
+          <ul>
+            <li><a href="/docs/terms.html">Terms of Service</a></li>
+            <li><a href="/docs/privacy.html">Privacy Policy</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-base">
+        <p>Google Play API &mdash; reviews, ratings and listings from public Google Play data, as an API.</p>
+        <p>Independent project; not affiliated with Google. <a href="https://github.com/srikanthlogic/google-play-api">github.com/srikanthlogic/google-play-api</a></p>
+      </div>
+    </div>
   </footer>
   <script src="/docs/js/main.js"></script>
 </body>

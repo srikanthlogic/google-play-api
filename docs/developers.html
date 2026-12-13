@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Developer guide — Google Play API</title>
+  <meta name="description" content="Quick start for the Google Play API: get a key, make a first reviews call, choose REST or GraphQL, and find the reference pages for errors, limits and localization." />
+  <link rel="stylesheet" href="/docs/css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="Google Play API home"><span class="brand-name">gplay<span class="accent">api</span></span><span class="brand-sub">user sentiment from Google Play</span></a>
+      <nav aria-label="Primary">
+      <a data-nav="product" href="/">Product</a>
+      <a data-nav="business" href="/docs/business.html">Business</a>
+      <a data-nav="developers" href="/docs/developers.html" class="is-active" aria-current="page">Developers</a>
+      <a data-nav="pricing" href="/docs/pricing.html">Pricing</a>
+      <a data-nav="docs" href="/docs/">Docs</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="/api-docs">API reference</a>
+        <a class="btn btn-primary btn-small" href="/auth/login">Sign up free</a>
+      </div>
+    </div>
+    <div class="subnav"><div class="subnav-inner" role="navigation" aria-label="Section">
+        <a href="/docs/developers.html" class="is-active" aria-current="page">Overview</a>
+        <a href="/docs/endpoints.html">Endpoints</a>
+        <a href="/docs/graphql.html">GraphQL</a>
+        <a href="/docs/auth.html">Auth &amp; keys</a>
+        <a href="/docs/errors.html">Errors</a>
+        <a href="/docs/throttling.html">Limits</a>
+        <a href="/docs/localization.html">Localization</a>
+      </div></div>
+  </header>
+
+  <main>
+    <h1>Developer guide</h1>
+    <p class="lead">
+      The short path from an empty terminal to structured user sentiment:
+      reviews and ratings from any public Play listing, filtered the way your team needs them.
+      Everything here is on the <code>/v2/</code> surface.
+    </p>
+
+    <h2>Quick start</h2>
+    <ol class="steps">
+      <li><strong>Sign up</strong> at <a href="/auth/login">/auth/login</a> (WorkOS, no card). You land on the dashboard with a free account &mdash; 5,000 credits for the current week, 5,000 every ISO week after that, balance cap 20,000.</li>
+      <li><strong>Create an API key</strong> in the dashboard. The full secret (<code>gpa_&lt;prefix&gt;_&lt;secret&gt;</code>) is shown once &mdash; put it in a secret manager immediately. See <a href="/docs/auth.html">Auth &amp; API keys</a>.</li>
+      <li><strong>Make a call.</strong> Anonymous callers get 100 credits a day during evaluation, but a key raises the ceiling and makes usage visible in the dashboard.</li>
+    </ol>
+<pre><code>curl "https://gplayapiv2.fly.dev/v2/apps/com.instagram.android/reviews?score=1&amp;num=20&amp;sort=newest" \
+  -H "Authorization: Bearer gpa_&lt;prefix&gt;_&lt;secret&gt;"</code></pre>
+    <p>That is the canonical first call: the one-star reviews, newest first. Full key lifecycle, modes and status codes are on <a href="/docs/auth.html">Auth</a>.</p>
+
+    <h2 id="first-pass">Your first sentiment pass</h2>
+    <p>
+      For a one-off look, page through reviews with the cursor. For anything bulk &mdash;
+      a month of reviews for topic analysis, a backfill before a redesign &mdash;
+      stream the export instead. It honours the same <code>sort</code>, <code>score</code> and
+      <code>device</code> filters and costs 5 credits however far you read:
+    </p>
+<pre><code># NDJSON by default; ?format=csv for a spreadsheet-shaped file
+curl "https://gplayapiv2.fly.dev/v2/apps/com.instagram.android/reviews/export?score=1" \
+  -H "Authorization: Bearer gpa_&lt;prefix&gt;_&lt;secret&gt;" -o one-star-reviews.ndjson
+
+# Check what you have spent, any time (free)
+curl "https://gplayapiv2.fly.dev/v2/me/credits" \
+  -H "Authorization: Bearer gpa_&lt;prefix&gt;_&lt;secret&gt;"</code></pre>
+    <p>
+      Reviews are privacy-friendly by default: user data and developer replies only arrive when you
+      explicitly ask (<code>userdata=true&amp;replies=true</code>). The exact rules are in
+      <a href="/docs/endpoints.html">Endpoints</a>.
+    </p>
+
+    <h2>REST or GraphQL</h2>
+    <table>
+      <tr><th></th><th>REST &mdash; <code>/v2/</code></th><th>GraphQL &mdash; <code>POST /v2/graphql</code></th></tr>
+      <tr><td><strong>Best for</strong></td><td>Simple pulls, the reviews export, anything you schedule and forget.</td><td>Several apps or sources in one round trip, and taking only the fields you need.</td></tr>
+      <tr><td><strong>Try it</strong></td><td><a href="/api-docs">Swagger UI at /api-docs</a></td><td>Open <code>/v2/graphql</code> in a browser for GraphiQL</td></tr>
+      <tr><td><strong>Reference</strong></td><td><a href="/docs/endpoints.html">Endpoints</a> &middot; <a href="/openapi.json">OpenAPI 3.1</a></td><td><a href="/docs/graphql.html">GraphQL guide</a></td></tr>
+    </table>
+    <p>Same data, same credit ledger, same error codes in <code>extensions</code>. Most teams start REST and reach for GraphQL when a screen needs three apps at once.</p>
+
+    <h2>Running it well</h2>
+    <div class="card-grid">
+      <div class="card">
+        <h3><a href="/docs/auth.html">Auth &amp; API keys</a></h3>
+        <p>Key format, the <code>optional</code> default mode, rotation, and reading your own usage at <code>/v2/me/*</code>.</p>
+      </div>
+      <div class="card">
+        <h3><a href="/docs/errors.html">Errors</a></h3>
+        <p>RFC 9457 problem documents, the full status and code catalog, and what is safe to retry.</p>
+      </div>
+      <div class="card">
+        <h3><a href="/docs/throttling.html">Limits &amp; timeouts</a></h3>
+        <p>Plan rate ceilings, the 429 and 504 shapes, and the upstream timeout budget.</p>
+      </div>
+      <div class="card">
+        <h3><a href="/docs/localization.html">Localization</a></h3>
+        <p><code>country</code> and <code>lang</code>: which storefront you are listening to, and what a 404 there means.</p>
+      </div>
+      <div class="card">
+        <h3><a href="/docs/pricing.html">Pricing &amp; credits</a></h3>
+        <p>What a call costs, which responses carry <code>X-Credits-Charged</code>, and the 402 contract.</p>
+      </div>
+      <div class="card">
+        <h3><a href="/api-docs">API reference</a></h3>
+        <p>Interactive Swagger UI for every REST route; raw OpenAPI 3.1 at <code>/openapi.json</code>. Agents: <a href="/llms.txt">/llms.txt</a>.</p>
+      </div>
+    </div>
+
+    <div class="notice">
+      <strong>Use <code>/v2/</code>.</strong> The <code>/api/</code> surface is the frozen v1 mount of the same router:
+      legacy error shape, lenient parameters, and <code>Deprecation</code> + <code>Sunset</code> headers
+      (August 2027 by default). Unknown query parameters are a 400 on v2 and ignored on v1 &mdash;
+      see <a href="/docs/errors.html">Errors</a>.
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-cols">
+        <div>
+          <h3>Product</h3>
+          <ul>
+            <li><a href="/">What it does</a></li>
+            <li><a href="/docs/business.html">For business</a></li>
+            <li><a href="/docs/pricing.html">Pricing</a></li>
+            <li><a href="/auth/login">Sign up free</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Developers</h3>
+          <ul>
+            <li><a href="/docs/developers.html">Developer guide</a></li>
+            <li><a href="/docs/endpoints.html">Endpoints</a></li>
+            <li><a href="/docs/graphql.html">GraphQL</a></li>
+            <li><a href="/api-docs">API reference</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Documentation</h3>
+          <ul>
+            <li><a href="/docs/">All documentation</a></li>
+            <li><a href="/docs/deployment.html">Deployment</a></li>
+            <li><a href="/docs/roadmap.html">Roadmap</a></li>
+            <li><a href="/dashboard">Dashboard</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Legal</h3>
+          <ul>
+            <li><a href="/docs/terms.html">Terms of Service</a></li>
+            <li><a href="/docs/privacy.html">Privacy Policy</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-base">
+        <p>Google Play API &mdash; reviews, ratings and listings from public Google Play data, as an API.</p>
+        <p>Independent project; not affiliated with Google. <a href="https://github.com/srikanthlogic/google-play-api">github.com/srikanthlogic/google-play-api</a></p>
+      </div>
+    </div>
+  </footer>
+  <script src="/docs/js/main.js"></script>
+</body>
+</html>

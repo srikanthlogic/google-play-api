@@ -65,6 +65,17 @@ All errors are RFC 9457 `application/problem+json`:
 Unknown query parameters return `400` on `/v2/`. Sparse projection:
 `?fields=title,score,url` (400 on unknown field).
 
+## Site map (for humans)
+
+The landing page (`/`) is the value proposition: Google Play reviews and
+ratings as structured sentiment data. From there:
+- Business: /docs/business.html — use cases, plans in plain terms, limits.
+  Billing detail: /docs/pricing.html, /docs/billing.html.
+- Developers: /docs/developers.html — quick start and a first reviews pull.
+  Reference below: endpoints, GraphQL, auth, errors, throttling, localization.
+- Legal: /docs/terms.html, /docs/privacy.html.
+- Operations: /docs/deployment.html, /docs/roadmap.html. Full index: /docs/.
+
 ## Agent quickstart
 
 ```bash
