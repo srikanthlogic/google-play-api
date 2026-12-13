@@ -9,9 +9,9 @@ has **their own GitHub repo, their own OpenCode session** (pinned to
 
 | Demo customer (org) | Agent | What it does | Repo | Live showcase |
 |---|---|---|---|---|
-| `acme-fintech-support` | `sentiment-watch.mjs` | PhonePe 1–2★ watch: themes, reply coverage, support queue (3 credits/run) | [acme-fintech-support-agent](https://github.com/srikanthlogic/acme-fintech-support-agent) | [Pages](https://srikanthlogic.github.io/acme-fintech-support-agent/) |
-| `brightcart-growth` | `competitor-benchmark.mjs` | Flipkart vs similar apps: streamed exports (10k reviews/app), local score distributions (25 credits/run) | [brightcart-growth-agent](https://github.com/srikanthlogic/brightcart-growth-agent) | [Pages](https://srikanthlogic.github.io/brightcart-growth-agent/) |
-| `medipal-product` | `rating-drop-investigator.mjs` | Practo rating-drop investigation: history/changes vs low-star themes (3 credits/run) | [medipal-product-agent](https://github.com/srikanthlogic/medipal-product-agent) | [Pages](https://srikanthlogic.github.io/medipal-product-agent/) |
+| `acme-fintech-support` | `sentiment-watch.mjs` | PhonePe 1–2★ watch: themes, reply coverage, support queue (3 credits/run) | ~~acme-fintech-support-agent~~ (removed) | [preserved snapshot](../../docs/demo/acme-fintech-support.html) |
+| `brightcart-growth` | `competitor-benchmark.mjs` | Flipkart vs similar apps: streamed exports (10k reviews/app), local score distributions (25 credits/run) | ~~brightcart-growth-agent~~ (removed) | [preserved snapshot](../../docs/demo/brightcart-growth.html) |
+| `medipal-product` | `rating-drop-investigator.mjs` | Practo rating-drop investigation: history/changes vs low-star themes (3 credits/run) | ~~medipal-product-agent~~ (removed) | [preserved snapshot](../../docs/demo/medipal-product.html) |
 | (operator) | `observability-check.mjs` | Probes health, per-org usage, and 401/400/404 shapes; feeds the observability report | — | `../showcase/observability-report.md` |
 
 OpenCode sessions (one per customer repo, Muse Ember 1.1 Free —
