@@ -33,6 +33,12 @@ tests {
       expect(result.type).to.exist.and.to.be.a('string');
     });
   });
+
+  test("Every entry carries a group (scraper 1.4)", function() {
+    responseData.results.forEach(function(result) {
+      expect(result.group).to.be.a('string').and.to.have.lengthOf.at.least(1);
+    });
+  });
   
   test("Validate the 'results' array is present and contains the expected number of elements", function() {
     expect(responseData.results).to.exist.and.to.be.an('array');

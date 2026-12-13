@@ -53,12 +53,12 @@
         <tr><td><code>search(term, pageSize, cursor, fullDetail, …)</code></td><td><code>GET /v2/apps/search</code></td><td>Cursor pagination — pass <code>nextToken</code> back as <code>cursor</code>.</td></tr>
         <tr><td><code>list(collection, category, age, num, start, …)</code></td><td><code>GET /v2/apps/?collection=</code></td><td>Capped at 200 items like the scraper.</td></tr>
         <tr><td><code>similar(appId, …)</code></td><td><code>GET /v2/apps/:appId/similar</code></td><td></td></tr>
-        <tr><td><code>reviews(appId, num, sort, cursor, userdata, replies)</code></td><td><code>GET /v2/apps/:appId/reviews</code></td><td><code>sort</code> is a <code>HELPFUL | NEWEST | RATED</code> enum.</td></tr>
+        <tr><td><code>reviews(appId, num, sort, score, device, cursor, userdata, replies)</code></td><td><code>GET /v2/apps/:appId/reviews</code></td><td><code>sort</code> is a <code>HELPFUL | NEWEST | RATED</code> enum; <code>score</code> is a 1–5 star filter and <code>device</code> a <code>MOBILE | TABLET | WATCH | CHROMEBOOK | TV</code> enum (both server-side, scraper 1.4). Reviews carry <code>scoreText</code> and <code>url</code>.</td></tr>
         <tr><td><code>developer(devId, num, …)</code></td><td><code>GET /v2/developers/:devId</code></td><td></td></tr>
         <tr><td><code>developerApps(devId, pageSize, cursor, …)</code></td><td><code>GET /v2/developers/:devId/apps</code></td><td>Cursor pagination.</td></tr>
         <tr><td><code>suggest(term)</code></td><td><code>GET /v2/suggest</code></td><td></td></tr>
         <tr><td><code>dataSafety(appId, …)</code></td><td><code>GET /v2/apps/:appId/datasafety</code></td><td></td></tr>
-        <tr><td><code>permissions(appId, country)</code></td><td><code>GET /v2/apps/:appId/permissions</code></td><td><code>type</code> mapped to its group name.</td></tr>
+        <tr><td><code>permissions(appId, country)</code></td><td><code>GET /v2/apps/:appId/permissions</code></td><td>Entries expose <code>permission</code>, <code>group</code> and <code>type</code> (mapped to its group name). The REST-only <code>?short=true</code> name-list mode is not exposed over GraphQL.</td></tr>
         <tr><td><code>availability(appId, countries)</code></td><td><code>GET /v2/apps/:appId/availability</code></td><td>Countries returned as a list (max 30).</td></tr>
         <tr><td><code>categories</code> / <code>collections</code></td><td><code>GET /v2/categories/</code> etc.</td><td>Valid keys for <code>list()</code>.</td></tr>
       </tbody>
@@ -76,9 +76,12 @@
       absolute deep links (<code>url</code>, <code>permissions</code>,
       <code>similar</code>, <code>reviews</code>, <code>datasafety</code>,
       <code>developer.url</code>, <code>categories</code>) that the REST
-      surface embeds. GraphQL selection sets are the native equivalent of the
-      REST <code>?fields=</code> projection — only requested fields travel
-      over the wire.
+      surface embeds, including the scraper 1.4+ HTML twins
+      <code>summaryHTML</code> and <code>recentChangesHTML</code> alongside the
+      plain-text <code>summary</code> and <code>recentChanges</code>. GraphQL
+      selection sets are the native equivalent of the REST
+      <code>?fields=</code> projection — only requested fields travel over
+      the wire.
     </p>
 
     <h2>Errors</h2>

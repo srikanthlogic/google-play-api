@@ -48,11 +48,11 @@
       <tr><td>GET</td><td><code>/api/apps/:appId?lang=&amp;country=&amp;fields=</code></td><td>App details.</td></tr>
       <tr><td>GET</td><td><code>/api/apps/:appId/similar?lang=&amp;country=</code></td><td>Similar apps.</td></tr>
       <tr><td>GET</td><td><code>/api/apps/:appId/datasafety</code></td><td>Data safety labels.</td></tr>
-      <tr><td>GET</td><td><code>/api/apps/:appId/permissions</code></td><td>Permissions list.</td></tr>
+      <tr><td>GET</td><td><code>/api/apps/:appId/permissions?short=</code></td><td>Permissions list. Each entry carries <code>permission</code>, <code>group</code> and <code>type</code> (the COMMON/OTHER category name). With <code>?short=true</code>, returns unique permission-name strings instead.</td></tr>
       <tr><td>GET</td><td><code>/api/apps/:appId/availability?countries=IN,US</code></td><td>Country availability (max 30 codes).</td></tr>
       <tr><td>POST</td><td><code>/api/apps/batch</code> (body: <code>{"appIds": [...], "concurrency": 1-20}</code>)</td><td>Batch app details (max 20 apps, per-app settled results).</td></tr>
       <tr><td>GET</td><td><code>/api/suggest?q=</code></td><td>Search autocomplete (promoted from <code>/apps/?suggest=</code>).</td></tr>
-      <tr><td>GET</td><td><code>/api/apps/:appId/reviews?sort=&amp;num=&amp;lang=</code></td><td>App reviews (paginated; use the v2 cursor or <code>/v2/apps/:appId/reviews/export</code> for streaming).</td></tr>
+      <tr><td>GET</td><td><code>/api/apps/:appId/reviews?sort=&amp;num=&amp;score=&amp;device=&amp;lang=</code></td><td>App reviews (paginated; use the v2 cursor or <code>/v2/apps/:appId/reviews/export</code> for streaming). Every review carries <code>scoreText</code> and <code>url</code>. The export endpoint accepts the same <code>score</code>/<code>device</code> filters.</td></tr>
     </table>
 
     <h2>Browse</h2>
@@ -109,12 +109,27 @@
       <tr>
         <td><code>fields</code></td>
         <td><code>GET /api/apps/:appId</code></td>
-        <td>Comma-separated projection, e.g. <code>?fields=title,score,installs</code>. Unknown fields → <code>400</code> with the full whitelist. <strong>Field selection is not data minimization</strong> — the server still fetches the full upstream payload.</td>
+        <td>Comma-separated projection, e.g. <code>?fields=title,score,installs</code>. The whitelist mirrors the scraper app schema exactly, including the 1.4+ HTML twins <code>summaryHTML</code> and <code>recentChangesHTML</code> (the plain <code>summary</code>/<code>recentChanges</code> are markup-free text). Unknown fields → <code>400</code> with the full whitelist. <strong>Field selection is not data minimization</strong> — the server still fetches the full upstream payload.</td>
       </tr>
       <tr>
         <td><code>sort</code></td>
         <td><code>GET /api/apps/:appId/reviews</code></td>
-        <td><code>newest</code> | <code>rating</code> | <code>helpfulness</code>.</td>
+        <td><code>newest</code> | <code>rated</code> | <code>helpful</code>.</td>
+      </tr>
+      <tr>
+        <td><code>score</code></td>
+        <td><code>GET /api/apps/:appId/reviews</code> (+ <code>/export</code>)</td>
+        <td>Server-side star-score filter, integer <code>1</code>–<code>5</code> (scraper 1.4).</td>
+      </tr>
+      <tr>
+        <td><code>device</code></td>
+        <td><code>GET /api/apps/:appId/reviews</code> (+ <code>/export</code>)</td>
+        <td>Server-side storefront device filter: <code>mobile</code> | <code>tablet</code> | <code>watch</code> | <code>chromebook</code> | <code>tv</code>.</td>
+      </tr>
+      <tr>
+        <td><code>short</code></td>
+        <td><code>GET /api/apps/:appId/permissions</code></td>
+        <td><code>true | false</code>. <code>true</code> returns unique permission-name strings instead of entries.</td>
       </tr>
     </table>
 

@@ -1,0 +1,38 @@
+meta {
+  name: App Details - Field Selection - HTML Twins
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{HOST}}/v2/apps/{{APP_ID}}?fields=summaryHTML,recentChangesHTML&country={{COUNTRY_CODE}}&lang={{LANGUAGE_CODE}}
+  body: none
+  auth: none
+}
+
+params:query {
+  fields: summaryHTML,recentChangesHTML
+  country: {{COUNTRY_CODE}}
+  lang: {{LANGUAGE_CODE}}
+}
+
+tests {
+  const responseData = res.getBody();
+
+  test("Status code is 200 (scraper 1.6 HTML twin fields are selectable)", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("Response contains only requested fields when present", function() {
+    const keys = Object.keys(responseData);
+    keys.forEach(function(key) {
+      expect(['summaryHTML', 'recentChangesHTML']).to.include(key);
+      expect(responseData[key]).to.be.a('string');
+    });
+  });
+
+  test("At least one HTML twin is present for this app", function() {
+    const keys = Object.keys(responseData);
+    expect(keys.length).to.be.at.least(1);
+  });
+}
