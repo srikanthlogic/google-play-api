@@ -34,6 +34,15 @@
   pagination, privacy rules, error taxonomy, depth limit, IDE)
 
 ### Changed
+- **Scraper refresh:** `@mradex77/google-play-scraper` 1.1.0 → 1.6.0 (latest
+  published). Re-evaluated against the original `google-play-scraper` 10.1.4:
+  the fork is kept — it provides `apps`, `availability`, `searchIterator` /
+  `developerIterator` and camelCase `dataSafety` that this API calls and the
+  original lacks, ships typed errors and zod-validated parsing, and carries
+  only two runtime deps (`lru-cache`, `zod`) with 0 audit vulnerabilities.
+  1.2–1.6 adds search continuation/exact-match fixes, reviews server-side
+  filters, permission groups, HTML markup twins for summary/description, and
+  `scoreText`/`url` on reviews. No endpoint or schema changes required.
 - `lib/index.js`: the resilience-wrapped `gplay` proxy moved to
   `lib/gplayClient.js` (shared with the GraphQL resolvers); review
   post-processing moved to `lib/reviewUtils.js`; `PERMISSION_TYPE_NAMES`

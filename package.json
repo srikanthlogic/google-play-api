@@ -29,7 +29,7 @@
   },
   "dependencies": {
     "@graphql-tools/schema": "^10.1.0",
-    "@mradex77/google-play-scraper": "^1.1.0",
+    "@mradex77/google-play-scraper": "^1.6.0",
     "cors": "^2.8.5",
     "express": "^4.22.1",
     "express-rate-limit": "^7.4.1",
