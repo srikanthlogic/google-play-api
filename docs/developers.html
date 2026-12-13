@@ -7,6 +7,8 @@
   <meta name="description" content="Quick start for PlayPulse: get a key, make a first reviews call, choose REST or GraphQL, and find the reference pages for errors, limits and localization." />
   <link rel="stylesheet" href="/docs/css/style.css" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3530'/%3E%3Cpolyline points='8,36 22,36 28,20 36,48 42,36 56,36' fill='none' stroke='%2335b08f' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="PlayPulse agent guide" />
+  <link rel="service-desc" type="application/json" href="/openapi.json" title="PlayPulse OpenAPI 3.1 specification" />
 </head>
 <body>
   <header class="topbar">
@@ -41,6 +43,7 @@
       The short path from an empty terminal to structured user sentiment:
       reviews and ratings from any public Play listing, filtered the way your team needs them.
       Everything here is on the <code>/v2/</code> surface.
+      If you are an agent, start with <a href="/llms.txt">/llms.txt</a> instead of this page.
     </p>
 
     <h2>Quick start</h2>
@@ -52,6 +55,40 @@
 <pre><code>curl "https://gplayapiv2.fly.dev/v2/apps/com.instagram.android/reviews?score=1&amp;num=20&amp;sort=newest" \
   -H "Authorization: Bearer gpa_&lt;prefix&gt;_&lt;secret&gt;"</code></pre>
     <p>That is the canonical first call: the one-star reviews, newest first. Full key lifecycle, modes and status codes are on <a href="/docs/auth.html">Auth</a>.</p>
+
+    <h2 id="agents">If you are an agent &mdash; or building with one</h2>
+    <p>
+      This API is documented agent-first: everything an agent needs to call it correctly
+      fits in one fetch. <a href="/llms.txt"><code>/llms.txt</code></a> is the agent manual &mdash;
+      auth, credit costs, a recovery table that says which failures to retry and which to stop on,
+      the endpoint catalog, and sentiment task recipes. The OpenAPI 3.1 spec at
+      <a href="/openapi.json"><code>/openapi.json</code></a> is the machine-readable source of truth
+      for exact parameters (unknown parameters are a 400 on <code>/v2/</code>, so validate against it
+      rather than guessing). Every HTML page on this site also advertises both files in its
+      <code>&lt;head&gt;</code> (<code>rel="alternate"</code> and <code>rel="service-desc"</code>),
+      <code>/llms.txt</code> answers with <code>Link</code> headers pointing at the spec and this guide,
+      and the same guide is mirrored at <code>/.well-known/llms.txt</code>.
+    </p>
+    <p>
+      The failure behaviour agents most often get wrong: <strong>402 means stop, not retry</strong> &mdash;
+      check <code>GET /v2/me/credits</code> and report the balance; a loop just re-reads the same empty wallet.
+      429 and 504 carry <code>Retry-After</code> and are safe to back off on; 400 means fix the parameters;
+      401/403 mean the key itself needs a human. Errors are never charged, POSTs accept an
+      <code>Idempotency-Key</code> so a retry is billed once, and <code>If-None-Match</code> makes polling
+      free (304 costs 0). The full contract is in <a href="/llms.txt">/llms.txt</a> and
+      <a href="/docs/errors.html">Errors</a>.
+    </p>
+    <p>Handing this API to a coding agent? Paste it a bootstrap prompt like this:</p>
+<pre><code>Use the PlayPulse API (Google Play sentiment data) at https://gplayapiv2.fly.dev/v2.
+Read https://gplayapiv2.fly.dev/llms.txt first, and /openapi.json for exact parameters.
+Send the key from $GPLAY_API_KEY as Authorization: Bearer — never print it.
+Before spending credits, check GET /v2/me/credits.
+On 402 stop and report the balance; do not retry. On 429/504 wait for Retry-After
+and retry with backoff. On 400 fix the parameters against the OpenAPI spec
+instead of retrying unchanged. Most calls cost 1 credit and errors are never
+charged; for bulk reviews use the export endpoint (5 credits flat), not
+page-by-page loops. The API returns review text and scores — do the sentiment
+scoring yourself.</code></pre>
 
     <h2 id="first-pass">Your first sentiment pass</h2>
     <p>
