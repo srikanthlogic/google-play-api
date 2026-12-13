@@ -454,6 +454,9 @@ test('reviews forwards score/device filters as typed scraper opts (1.4 #139)', a
   assert.equal(captured.score, 5);
   assert.equal(typeof captured.score, 'number');
   assert.equal(captured.device, 'mobile');
+  // Cursor paging requires single-page fetches (accumulator returns null token)
+  assert.equal(captured.paginate, true);
+  assert.equal(captured.pageSize, captured.num);
   // scoreText (scraper 1.6) rides through the passthrough contract
   const second = await get('/api/apps/com.example.app2/reviews');
   assert.equal(second.body.results.data[0].scoreText, '5');
