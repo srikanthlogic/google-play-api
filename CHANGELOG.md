@@ -43,7 +43,8 @@
   (1–5) and `device` server-side filters on REST, the NDJSON/CSV export, and
   GraphQL (`score`, `device: ReviewDevice`); permissions `?short=true`
   returns unique permission-name strings (route no longer spreads raw
-  `req.query`). GraphQL `App`/`Review`/`Permission` types gained the matching
+  `req.query`; unknown params on `/v2` permissions now 400 like every other
+  route). GraphQL `App`/`Review`/`Permission` types gained the matching
   fields. Reviews CSV export now emits `scoreText`, `url`, and the real
   `version` field (was the always-empty `appVersion`). Additive only.
 - **Scraper refresh:** `@mradex77/google-play-scraper` 1.1.0 → 1.6.0 (latest

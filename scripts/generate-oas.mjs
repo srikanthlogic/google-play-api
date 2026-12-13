@@ -156,7 +156,7 @@ const META = {
     get: { summary: 'Country availability map', tags: ['apps'], ok: 'Availability', pathParams: ['appId'] }
   },
   '/apps/:appId/reviews': {
-    get: { summary: 'Reviews (token-paginated upstream)', tags: ['reviews'], ok: 'Reviews', pathParams: ['appId'], queryParams: ['sort', 'num', 'score', 'device', 'paginate', 'nextPaginationToken', 'country', 'lang'] }
+    get: { summary: 'Reviews (token-paginated upstream)', tags: ['reviews'], ok: 'Reviews', pathParams: ['appId'], queryParams: ['sort', 'num', 'score', 'device', 'nextPaginationToken', 'country', 'lang'] }
   },
   '/apps/:appId/reviews/export': {
     get: {
@@ -301,7 +301,6 @@ const COMMON_QUERY_DOCS = {
   start: { description: 'Pagination start offset (v1 emulation)', schema: { type: 'integer', minimum: 0 } },
   fields: { description: 'Comma-separated projection of app fields', schema: { type: 'string' }, example: 'appId,title,score,version' },
   sort: { description: 'Review sort order', schema: { type: 'integer', enum: [1, 2, 3] }, example: 2 },
-  paginate: { description: 'Enable token pagination', schema: { type: 'boolean' } },
   nextPaginationToken: { description: 'Token from a previous reviews response', schema: { type: 'string' } },
   pageSize: { description: 'Iterator page size (1–100)', schema: { type: 'integer', minimum: 1, maximum: 100 } },
   cursor: { description: 'Opaque nextToken from a previous iterator response', schema: { type: 'string', pattern: '^[A-Za-z0-9_-]+$' } },
