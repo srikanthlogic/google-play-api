@@ -78,6 +78,7 @@ Content-Type: application/problem+json
       <li><code>detail</code> — endpoint-specific explanation.</li>
       <li><code>code</code> — machine-readable code (e.g. <code>VALIDATION_ERROR</code>).</li>
       <li><code>instance</code> — the path of the offending request.</li>
+      <li><code>requestId</code> — correlation id, also returned as the <code>X-Request-Id</code> response header (yours is honoured when sent).</li>
     </ul>
 
     <h2>Auth and quota errors on <code>/v2/</code></h2>
