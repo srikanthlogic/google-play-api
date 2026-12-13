@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Google Play API — Free plan &amp; sign up</title>
+  <meta name="description" content="Google Play Store data as a REST + GraphQL API. Start free: 5,000 credits every week, no card required. Sign up and get your API key in under two minutes." />
+  <link rel="stylesheet" href="/docs/css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">gplay<span class="accent">api</span></a>
+    <nav>
+      <a href="/docs/">Docs</a>
+      <a href="/docs/pricing.html">Pricing</a>
+      <a href="/api-docs">API docs</a>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/auth/login">Sign up</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Google Play Store data, <span class="grad">as an API</span></h1>
+      <p>
+        Search apps, fetch details, reviews, permissions, data safety, lists,
+        categories and collections — as clean JSON over REST or GraphQL.
+        Most calls cost a single credit.
+      </p>
+      <div class="badges">
+        <span class="badge ok">Free plan — 5,000 credits/week</span>
+        <span class="badge">No card required</span>
+        <span class="badge">REST + GraphQL</span>
+      </div>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="/auth/login">Sign up free</a>
+        <a class="btn btn-ghost" href="/docs/">Read the docs</a>
+      </div>
+    </section>
+
+    <h2>Plans</h2>
+    <div class="card-grid">
+      <div class="card featured">
+        <h3>Free</h3>
+        <p class="plan-price">$0</p>
+        <p><strong>5,000 credits every week</strong> (balance cap 20,000)</p>
+        <ul>
+          <li>10 requests / minute</li>
+          <li>2 API keys</li>
+          <li>Dashboard, usage &amp; key management</li>
+          <li>Every endpoint, most calls cost 1 credit</li>
+        </ul>
+        <p><a class="btn btn-primary" href="/auth/login">Sign up free</a></p>
+      </div>
+      <div class="card">
+        <h3>Pro</h3>
+        <p class="plan-price">50,000 credits/week</p>
+        <ul>
+          <li>60 requests / minute</li>
+          <li>10 API keys</li>
+          <li>Balance cap 200,000</li>
+        </ul>
+        <p>See <a href="/docs/billing.html">top-ups</a> and <a href="/docs/pricing.html">pricing</a>.</p>
+      </div>
+      <div class="card">
+        <h3>Scale</h3>
+        <p class="plan-price">500,000 credits/week</p>
+        <ul>
+          <li>300 requests / minute</li>
+          <li>50 API keys</li>
+          <li>Balance cap 2,000,000</li>
+        </ul>
+        <p>See <a href="/docs/billing.html">top-ups</a> and <a href="/docs/pricing.html">pricing</a>.</p>
+      </div>
+    </div>
+    <p>No key yet? Anonymous callers get <strong>100 credits/day</strong> — enough to try every endpoint.</p>
+
+    <h2>How it works</h2>
+    <ol>
+      <li><strong>Sign up</strong> with your email — verified for you, no card, about a minute.</li>
+      <li><strong>Create an API key</strong> in the <a href="/dashboard">dashboard</a> (shown once — store it safely). Your first weekly grant lands immediately.</li>
+      <li><strong>Call the API</strong> with your key:</li>
+    </ol>
+<pre><code>curl "https://gplayapiv2.fly.dev/v2/apps/com.instagram.android?country=US&amp;lang=en" \
+  -H "Authorization: Bearer gpa_&lt;prefix&gt;_&lt;secret&gt;"</code></pre>
+
+    <h2>Explore</h2>
+    <div class="card-grid">
+      <div class="card">
+        <h3><a href="/api-docs">Interactive API docs</a></h3>
+        <p>Swagger UI for every REST route; raw OpenAPI 3.1 spec at <code>/openapi.json</code>.</p>
+      </div>
+      <div class="card">
+        <h3><a href="/docs/endpoints.html">Endpoints</a></h3>
+        <p>Every route, method, and accepted parameter, including cursor pagination and reviews export.</p>
+      </div>
+      <div class="card">
+        <h3><a href="/docs/graphql.html">GraphQL</a></h3>
+        <p>The same read surface as a typed GraphQL API at <code>POST /v2/graphql</code>.</p>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <p>Google Play API · <a href="https://github.com/srikanthlogic/google-play-api">github.com/srikanthlogic/google-play-api</a></p>
+  </footer>
+  <script src="/docs/js/main.js"></script>
+</body>
+</html>

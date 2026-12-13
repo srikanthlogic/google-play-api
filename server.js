@@ -170,8 +170,12 @@ app.all('/v2/graphql', graphqlEndpoint);
 app.use('/api/', router);
 app.use('/v2/', router);
 
+// Landing page at the root: free-plan pitch + sign-up entry point
+// (/auth/login). API docs remain at /api-docs.
+const landingHtml = fs.readFileSync(new URL('./docs/landing.html', import.meta.url), 'utf8');
+
 app.get('/', function (req, res) {
-  res.redirect('/api-docs');
+  res.type('html').send(landingHtml);
 });
 
 app.use((req, res, next) => {

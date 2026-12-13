@@ -122,6 +122,19 @@ td code { white-space: nowrap; }
 .notice { border: 1px solid rgba(251,191,36,.35); background: rgba(251,191,36,.07); border-radius: var(--radius); padding: 14px 16px; margin: 18px 0; }
 .tag { color: var(--ok); font-size: 12px; border: 1px solid rgba(74,222,128,.4); border-radius: 999px; padding: 3px 8px; vertical-align: middle; }
 
+/* ---------- Buttons (landing) ---------- */
+.cta-row { display: flex; gap: 12px; flex-wrap: wrap; margin: 22px 0 6px; }
+.btn {
+  display: inline-block; padding: 10px 20px; border-radius: 8px;
+  font-size: 15px; font-weight: 600; text-decoration: none;
+}
+.btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #0b1120; }
+.btn-primary:hover { filter: brightness(1.1); }
+.btn-ghost { border: 1px solid var(--border); color: var(--fg); background: var(--bg-soft); }
+.btn-ghost:hover { border-color: var(--accent); }
+.card.featured { border-color: var(--accent); }
+.plan-price { font-size: 20px; font-weight: 700; color: var(--fg); }
+
 /* ---------- Footer ---------- */
 footer.site, body > footer { border-top: 1px solid var(--border); margin-top: 60px; padding: 22px max(20px, calc((100% - 960px) / 2)); }
 footer.site p { color: var(--muted); font-size: 13px; }
