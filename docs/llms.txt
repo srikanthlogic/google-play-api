@@ -156,3 +156,5 @@ Human-readable equivalents of everything above: /docs/developers.html
 /docs/errors.html, /docs/throttling.html, /docs/pricing.html,
 /docs/localization.html. Business framing: /docs/business.html.
 Legal: /docs/terms.html, /docs/privacy.html.
+Demo customer agents with live showcases + telemetry: /docs/demo.html
+(source: examples/agents/ in the repo; each demo customer has its own repo).
