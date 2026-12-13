@@ -127,6 +127,16 @@ Content-Type: application/problem+json
   "detail": "The upstream service did not respond within the timeout budget"
 }</code></pre>
 
+    <h2>Performance</h2>
+    <p>Measured against the v2 verification deployment (256MB shared CPU; full tables in the repo's perf probe output):</p>
+    <ul>
+      <li>Cache-warm detail/review calls: ~330&ndash;370ms end-to-end; cold misses mostly 500&ndash;1000ms (one 7.2s upstream outlier observed). Cache TTLs: app 15m, reviews 5m, lists/search/similar 30m (<code>CACHE_TTL_*_MS</code> env).</li>
+      <li>Streaming export: ~640 rows/s at the scraper's default 150-row fetch size; TTFB ~0.5s. <code>EXPORT_PAGE_SIZE</code> (default 500) trades upstream round trips against per-page memory — raise it for bulk jobs, lower it on constrained boxes.</li>
+      <li>Auth: scrypt verification runs async off the event loop, and successful verifications are cached per machine (default 30s, <code>GPLAY_KEY_VERIFY_CACHE_TTL_MS</code>) so keyed traffic doesn't pay KDF + DB lookup per request.</li>
+      <li>Compression (<code>PERF_COMPRESSION=on</code>) is available for A/B; it is off by default because zlib flush-per-chunk can hurt streaming exports on this CPU class.</li>
+      <li>Every response carries <code>X-Request-Id</code>; with <code>LOGGING</code> on, request logs include duration, actual credits charged, and caller org/key ids for joining client telemetry to server logs.</li>
+    </ul>
+
     <h2>Operational notes</h2>
     <ul>
       <li>Limits are per-IP. Behind the Fly.io proxy the app trusts the proxy (<code>trust proxy</code>), so the client IP is used.</li>

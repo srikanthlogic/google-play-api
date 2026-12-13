@@ -102,7 +102,7 @@ Content-Type: application/problem+json
     <h2>Response headers</h2>
     <table>
       <tr><th>Header</th><th>Meaning</th></tr>
-      <tr><td><code>X-Credits-Charged</code></td><td>Credits this call will be billed; <code>0</code> for free endpoints.</td></tr>
+      <tr><td><code>X-Credits-Charged</code></td><td>Credits actually deducted for this response: the endpoint cost on success, <code>0</code> on errors and 304s.</td></tr>
       <tr><td><code>X-RateLimit-Plan</code></td><td>Plan whose per-minute ceiling applies to the key.</td></tr>
       <tr><td><code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code>, <code>RateLimit-Reset</code></td><td>Standard rate-limit headers from the limiter (RFC 9239 draft-7 field names).</td></tr>
     </table>

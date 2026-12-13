@@ -36,8 +36,11 @@ humans and only work on `GET|POST /v2/me/*`. Never print or log the key.
 
 ## Credits and rate limits
 
-Every response carries `X-Credits-Charged`. Errors (4xx/5xx) are never
-charged; a `304` conditional response costs 0.
+Every response carries `X-Credits-Charged` with the amount ACTUALLY
+deducted (0 on errors and 304s). Errors (4xx/5xx) are never charged;
+a `304` conditional response costs 0. Every response also carries
+`X-Request-Id` (honoured if you send one); problem bodies include it
+as `requestId`.
 
 - 1 credit: app details, search, suggest, similar, permissions, data
   safety, one reviews page, availability, lists, developer apps.
@@ -56,7 +59,7 @@ being revised — the live table is at /docs/pricing.html.
 ## Errors and recovery — read this before looping
 
 All errors are RFC 9457 `application/problem+json`:
-`{type, title, status, detail, code?, retryAfter?}`.
+`{type, title, status, detail, code?, retryAfter?, requestId?}`.
 
 | Status | Meaning | Agent behaviour |
 |---|---|---|
@@ -97,7 +100,8 @@ Conditional requests: send `If-None-Match` with the returned strong ETag;
 - `GET /suggest?q=` — autocomplete
 - `GET /apps/{appId}/similar` — similar apps
 - `GET /apps/{appId}/reviews` — paged reviews (filters above)
-- `GET /apps/{appId}/reviews/export` — NDJSON (default) or `?format=csv` stream, 5 credits
+- `GET /apps/{appId}/reviews/export` — NDJSON (default) or `?format=csv` stream, 5 credits;
+  identity fields (`userName`/`userImage`) only with `?userdata=true`
 - `GET /apps/{appId}/permissions` (`?short=true` → name strings only)
 - `GET /apps/{appId}/datasafety` · `GET /apps/{appId}/availability?countries=US,DE` (max 30)
 - `POST /apps/batch` — details for up to 20 apps in one call

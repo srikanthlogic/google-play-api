@@ -61,3 +61,12 @@ pids
 # Temporary files
 tmp
 temp
+# Repo-only material (never in the image; allowlist Dockerfile copies
+# only runtime paths, this is belt-and-suspenders for the build context)
+test/
+bruno/
+examples/
+v2-plan/
+PostmanCollections/
+.data/
+openapi/swagger.json

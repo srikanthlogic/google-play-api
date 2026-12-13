@@ -68,6 +68,11 @@ X-API-Key: gpa_&lt;prefix&gt;_&lt;secret&gt;</code></pre>
       <li>The secret half is stored as a salted scrypt hash. It cannot be
         recovered from the database. If a key is lost, revoke it and create
         a new one.</li>
+      <li>Successful verifications are cached in-process for 30 seconds
+        (<code>GPLAY_KEY_VERIFY_CACHE_TTL_MS</code>, set <code>0</code> to disable):
+        the cache skips only the expensive scrypt KDF — the key row (status,
+        grace, allowlist) is re-read per request, so revocation and
+        suspension take effect immediately.</li>
     </ul>
 
     <h2>Modes</h2>
