@@ -13,10 +13,12 @@ const makeReview = (n) => ({
   userName: `User ${n}`,
   date: '2026-08-01',
   score: n % 5 + 1,
+  scoreText: String(n % 5 + 1),
   title: n % 2 ? `Title "quoted" ${n}` : null,
   text: `Body line\nwith newline, comma ${n}`,
+  url: `https://play.google.com/store/review/rev-${n}`,
   thumbsUp: n,
-  appVersion: '1.0.0',
+  version: '1.0.0',
   replyDate: null,
   replyText: null
 });
@@ -64,7 +66,7 @@ test('csv stream emits header then rows', async () => {
   const out = await drain(buildExportStream(plain, 'csv'));
   const lines = out.trimEnd().split('\n');
   assert.equal(lines.length, 4);
-  assert.equal(lines[0], 'id,userName,date,score,title,text,thumbsUp,appVersion,replyDate,replyText');
+  assert.equal(lines[0], 'id,userName,date,score,scoreText,title,text,url,thumbsUp,version,replyDate,replyText');
   assert.match(lines[1], /^rev-0,/);
 });
 

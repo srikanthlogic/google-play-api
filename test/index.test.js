@@ -33,7 +33,11 @@ const makeApp = (appId = 'com.example.app') => ({
   title: 'Example App',
   url: `https://play.google.com/store/apps/details?id=${appId}`,
   developer: 'Example Dev',
-  score: 4.5
+  developerId: 'Example Dev',
+  score: 4.5,
+  summaryHTML: '<p>Example summary</p>',
+  recentChangesHTML: '<p>Bug fixes</p>',
+  offersIAP: true
 });
 
 const makeReview = () => ({
@@ -43,6 +47,7 @@ const makeReview = () => ({
   date: '2026-01-02T03:04:05Z',
   url: 'https://play.google.com/store/review/r1',
   score: 5,
+  scoreText: '5',
   title: null,
   text: 'Great app',
   replyDate: '2026-01-03T00:00:00Z',
@@ -57,6 +62,7 @@ const makeReview = () => ({
 
 // Mutable fake scraper — individual tests override single methods.
 const fake = {
+  sort: { NEWEST: 2, RATING: 3, HELPFULNESS: 1 },
   category: { GAME: 'Game', FINANCE: 'Finance' },
   collection: { TOP_SELLING: 'Top selling', TOP_GROSSING: 'Top grossing' },
   search: async () => [makeApp()],
@@ -71,11 +77,12 @@ const fake = {
     privacyPolicyUrl: 'https://example.com/privacy'
   }),
   permissions: async () => [
-    { type: 0, permissions: ['Read device history'] },
-    { type: 1, permissions: ['Other'] },
+    { permission: 'android.permission.READ_CONTACTS', group: 'Contacts', type: 0, permissions: ['Read device history'] },
+    { permission: 'android.permission.CAMERA', group: 'Camera', type: 1, permissions: ['Other'] },
     { type: 7, permissions: ['Unknown group'] }
   ],
   reviews: async () => ({ data: [makeReview()], nextPaginationToken: null }),
+  reviewsIterator: async function * () { yield makeReview(); },
   developer: async () => [makeApp()],
   availability: async (opts) => ({
     appId: opts.appId,
@@ -323,6 +330,57 @@ test('permissions maps numeric type indexes to category names', async () => {
   assert.equal(body.results[2].type, '7'); // unknown index falls back to string
 });
 
+test('permissions passes through permission and group (scraper 1.4)', async () => {
+  const { status, body } = await get('/api/apps/com.example.app/permissions');
+  assert.equal(status, 200);
+  assert.equal(body.results[0].permission, 'android.permission.READ_CONTACTS');
+  assert.equal(body.results[0].group, 'Contacts');
+  assert.equal(body.results[1].group, 'Camera');
+});
+
+test('permissions ?short=true passes a boolean and returns name strings', async () => {
+  let captured;
+  fake.permissions = async (opts) => {
+    captured = opts;
+    return ['android.permission.CAMERA', 'android.permission.RECORD_AUDIO'];
+  };
+  const { status, body } = await get('/v2/apps/com.example.app/permissions?short=true');
+  assert.equal(status, 200);
+  assert.equal(captured.short, true);
+  assert.deepEqual(body.results, ['android.permission.CAMERA', 'android.permission.RECORD_AUDIO']);
+  fake.permissions = async () => [
+    { permission: 'android.permission.READ_CONTACTS', group: 'Contacts', type: 0, permissions: ['Read device history'] },
+    { permission: 'android.permission.CAMERA', group: 'Camera', type: 1, permissions: ['Other'] },
+    { type: 7, permissions: ['Unknown group'] }
+  ];
+});
+
+test('permissions ?short=false keeps entry shape and omits the flag', async () => {
+  let captured;
+  fake.permissions = async (opts) => {
+    captured = opts;
+    return [{ permission: 'android.permission.CAMERA', group: 'Camera', type: 0 }];
+  };
+  const { status, body } = await get('/api/apps/com.example.app/permissions?short=false');
+  assert.equal(status, 200);
+  assert.equal(captured.short, undefined);
+  assert.equal(body.results[0].group, 'Camera');
+  fake.permissions = async () => [
+    { permission: 'android.permission.READ_CONTACTS', group: 'Contacts', type: 0, permissions: ['Read device history'] },
+    { permission: 'android.permission.CAMERA', group: 'Camera', type: 1, permissions: ['Other'] },
+    { type: 7, permissions: ['Unknown group'] }
+  ];
+});
+
+test('permissions rejects invalid short and unknown params on /v2 (400 problem+json)', async () => {
+  assert.equal((await get('/api/apps/com.example.app/permissions?short=yes')).status, 400);
+  const v2 = await get('/v2/apps/com.example.app/permissions?bogus=1');
+  assert.equal(v2.status, 400);
+  assert.match(v2.headers.get('content-type'), /application\/problem\+json/);
+  // /api keeps its lenient historical posture for unknown params
+  assert.equal((await get('/api/apps/com.example.app/permissions?bogus=1')).status, 200);
+});
+
 // ─── /apps/:appId/reviews ────────────────────────────────────────────────────
 
 test('reviews default: strips user data and replies, truncates date', async () => {
@@ -386,6 +444,61 @@ test('reviews rejects invalid sort and out-of-range num', async () => {
   assert.equal((await get('/api/apps/com.example.app/reviews?sort=bogus')).status, 400);
   assert.equal((await get('/api/apps/com.example.app/reviews?num=0')).status, 400);
   assert.equal((await get('/api/apps/com.example.app/reviews?userdata=yes')).status, 400);
+});
+
+test('reviews forwards score/device filters as typed scraper opts (1.4 #139)', async () => {
+  let captured;
+  fake.reviews = async (opts) => { captured = opts; return { data: [makeReview()], nextPaginationToken: null }; };
+  const { status } = await get('/api/apps/com.example.app/reviews?score=5&device=mobile');
+  assert.equal(status, 200);
+  assert.equal(captured.score, 5);
+  assert.equal(typeof captured.score, 'number');
+  assert.equal(captured.device, 'mobile');
+  // scoreText (scraper 1.6) rides through the passthrough contract
+  const second = await get('/api/apps/com.example.app2/reviews');
+  assert.equal(second.body.results.data[0].scoreText, '5');
+  fake.reviews = async () => ({ data: [makeReview()], nextPaginationToken: null });
+});
+
+test('reviews omits score/device opts when not requested', async () => {
+  let captured;
+  fake.reviews = async (opts) => { captured = opts; return { data: [makeReview()], nextPaginationToken: null }; };
+  await get('/api/apps/com.example.app3/reviews');
+  assert.equal(captured.score, undefined);
+  assert.equal(captured.device, undefined);
+  fake.reviews = async () => ({ data: [makeReview()], nextPaginationToken: null });
+});
+
+test('reviews rejects out-of-range score and unknown device', async () => {
+  assert.equal((await get('/api/apps/com.example.app/reviews?score=0')).status, 400);
+  assert.equal((await get('/api/apps/com.example.app/reviews?score=6')).status, 400);
+  assert.equal((await get('/api/apps/com.example.app/reviews?score=five')).status, 400);
+  assert.equal((await get('/api/apps/com.example.app/reviews?device=fridge')).status, 400);
+  const v2 = await get('/v2/apps/com.example.app/reviews?score=9');
+  assert.equal(v2.status, 400);
+  assert.match(v2.headers.get('content-type'), /application\/problem\+json/);
+});
+
+test('reviews export forwards score/device filters and sort to the iterator', async () => {
+  let captured;
+  fake.reviewsIterator = async function * (opts) {
+    captured = opts;
+    yield makeReview();
+  };
+  const { status, text } = await get('/api/apps/com.example.app/reviews/export?score=1&device=tv&sort=rated');
+  assert.equal(status, 200);
+  assert.equal(captured.score, 1);
+  assert.equal(captured.device, 'tv');
+  assert.equal(captured.sort, SORT_RATED);
+  assert.match(text, /"scoreText":"5"/);
+  // Default sort is newest when ?sort= is absent (helpful mapping covered
+  // by the same ternary; rated asserted above).
+  await get('/api/apps/com.example.app/reviews/export?format=csv');
+  assert.equal(captured.sort, SORT_NEWEST);
+  assert.equal((await get('/api/apps/com.example.app/reviews/export?score=9')).status, 400);
+  assert.equal((await get('/api/apps/com.example.app/reviews/export?device=fridge')).status, 400);
+  assert.equal((await get('/api/apps/com.example.app/reviews/export?sort=bogus')).status, 400);
+  fake.reviewsIterator = async function * () { yield makeReview(); };
 });
 
 // ─── /developers/ ────────────────────────────────────────────────────────────
@@ -701,6 +814,15 @@ test('whitespace and duplicates in fields are tolerated', async () => {
 test('empty fields value is rejected', async () => {
   const { status } = await get('/api/apps/com.example.app?fields=');
   assert.equal(status, 400);
+});
+
+test('fields projection accepts scraper 1.6 HTML twin fields', async () => {
+  const { status, body } = await get('/api/apps/com.example.app?fields=summaryHTML,recentChangesHTML,offersIAP,developerId');
+  assert.equal(status, 200);
+  assert.deepEqual(Object.keys(body), ['summaryHTML', 'recentChangesHTML', 'offersIAP', 'developerId']);
+  assert.equal(body.summaryHTML, '<p>Example summary</p>');
+  assert.equal(body.recentChangesHTML, '<p>Bug fixes</p>');
+  assert.equal(body.offersIAP, true);
 });
 
 // ─── C2: request coalescing through the router ───────────────────────────────

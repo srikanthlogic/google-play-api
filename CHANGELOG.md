@@ -34,6 +34,22 @@
   pagination, privacy rules, error taxonomy, depth limit, IDE)
 
 ### Changed
+- **Scraper 1.6 spec expansion (#232):** the 1.1→1.6 scraper delta is now part
+  of the documented contract. Zod schemas declare the new fields (optional +
+  passthrough): App `summaryHTML`/`recentChangesHTML`/`offersIAP`/`developerId`,
+  Review `scoreText`, Permission `permission`/`group`, DataSafety
+  `securityPractices[].descriptionHTML`. `?fields=` accepts the HTML twins
+  (previously 400 despite being in payloads). New inputs: reviews `score`
+  (1–5) and `device` server-side filters on REST, the NDJSON/CSV export, and
+  GraphQL (`score`, `device: ReviewDevice`); permissions `?short=true`
+  returns unique permission-name strings (route no longer spreads raw
+  `req.query`; unknown params on `/v2` permissions now 400 like every other
+  route). GraphQL `App`/`Review`/`Permission` types gained the matching
+  fields. Reviews CSV export now emits `scoreText`, `url`, and the real
+  `version` field (was the always-empty `appVersion`). The export endpoint
+  now honors its validated `sort` param (previously ignored), and the
+  OpenAPI permissions 200 response is a `oneOf` covering both the entry list
+  and the `short=true` string list. Additive only.
 - **Scraper refresh:** `@mradex77/google-play-scraper` 1.1.0 → 1.6.0 (latest
   published). Re-evaluated against the original `google-play-scraper` 10.1.4:
   the fork is kept — it provides `apps`, `availability`, `searchIterator` /

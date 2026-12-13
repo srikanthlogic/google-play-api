@@ -4,7 +4,7 @@
 
 REST API wrapper around the Google Play Store scraper. Express.js application using ES modules. Fork of `facundoolano/google-play-api`, maintained independently because upstream's core dependency (`facundoolano/google-play-scraper`) is abandoned.
 
-**Core dependency:** `@mradex77/google-play-scraper` — actively maintained fork that fixes the scraper breakages flooding upstream with issues. All `gplay.*` calls go through this package.
+**Core dependency:** `@mradex77/google-play-scraper` (^1.6.0 — latest *published* release; the upstream repo HEAD may be ahead, but never pin a git HEAD, pin npm releases) — actively maintained fork that fixes the scraper breakages flooding upstream with issues. All `gplay.*` calls go through this package. Re-evaluated against `google-play-scraper` 10.1.4 and kept (#230): the original lacks `apps`, `availability`, the iterators, and camelCase `dataSafety` this API calls.
 
 ## Branch Promotion Scheme
 
@@ -124,7 +124,7 @@ On the `/v2` base path (`req.baseUrl === '/v2'`), responses are validated agains
 
 | Package | Role |
 |---------|------|
-| `@mradex77/google-play-scraper` | Core scraping library (replaces abandoned `google-play-scraper`) |
+| `@mradex77/google-play-scraper` (^1.6.0) | Core scraping library (replaces abandoned `google-play-scraper`); 2 runtime deps (`lru-cache`, `zod`), requires Node ≥22.12 |
 | `express` | Web framework |
 | `zod` | Response schemas (runtime validation on /v2) + OpenAPI 3.1 generation |
 | `graphql` + `graphql-http` + `@graphql-tools/schema` | GraphQL endpoint at `/v2/graphql` (schema, spec-compliant HTTP handler, SDL assembly) |
@@ -231,6 +231,7 @@ After every `v2dev` deploy, verify against `https://gplayapiv2.fly.dev`:
 - `MAX_LIST_RESULTS = 200` reflects the scraper's hard cap.
 - `gplay.dataSafety()` and `gplay.permissions()` are endpoints available in the MrAdex77 fork.
 - All upstream `facundoolano/google-play-scraper` imports replaced with `@mradex77/google-play-scraper`.
+- **Scraper refreshed 1.1.0 → 1.6.0 (#230/#231, spec expansion #232):** the 1.2–1.6 delta is exposed in the contract — App `summaryHTML`/`recentChangesHTML` (plain-text twins; also in `APP_FIELDS` and GraphQL `App`), `offersIAP` always boolean, Review `scoreText`/`url` (score range 0–5), Permission `permission`/`group` entries, DataSafety `securityPractices[].descriptionHTML`, reviews server-side `score`/`device` filters (REST + export + GraphQL), and permissions `?short=true` name lists. Deliberately **not** exposed: reviews `pageSize` (internal fetch sizing; our `num` + cursor cover it), `createClient`/degradation events/CLI (internal), and unreleased repo-HEAD features. New upstream fields are declared **optional + passthrough** in `lib/schemas.js` — the scraper zod-validates its own output, so required fields here would only add 502 surface. When the scraper's App schema changes, `lib/fields.js` `APP_FIELDS` must change in the same PR (`test/fields.test.js` enforces the sync against the installed scraper's `appSchema`). The OAS generator documents conditional response shapes via `ok: [...]` → `oneOf` (permissions `short` mode). The reviews export honors `sort`/`score`/`device` (sort was previously validated but ignored).
 
 ## v2 Notes (v2dev)
 

@@ -17,6 +17,8 @@ headers {
 body:graphql {
   query Permissions($id: ID!) {
     permissions(appId: $id) {
+      permission
+      group
       type
       permissions
     }
@@ -47,6 +49,17 @@ tests {
   test("type is mapped to a string group name", function() {
     responseData.data.permissions.forEach(function(group) {
       expect(group.type).to.be.a("string");
+    });
+  });
+
+  test("permission and group fields are present when upstream provides them", function() {
+    responseData.data.permissions.forEach(function(entry) {
+      if (entry.permission !== null && entry.permission !== undefined) {
+        expect(entry.permission).to.be.a("string");
+      }
+      if (entry.group !== null && entry.group !== undefined) {
+        expect(entry.group).to.be.a("string");
+      }
     });
   });
 }

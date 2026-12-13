@@ -21,6 +21,7 @@ import {
   ReviewSchema,
   DataSafetySchema,
   PermissionSchema,
+  PermissionShortListSchema,
   SuggestItemSchema,
   AvailabilitySchema,
   DeveloperAppsSchema,
@@ -83,6 +84,7 @@ const RESPONSES = {
   Reviews: ReviewsSchema,
   DataSafety: DataSafetySchema,
   PermissionList: PermissionListSchema,
+  PermissionShortList: PermissionShortListSchema,
   SuggestList: SuggestListSchema,
   Availability: AvailabilitySchema,
   DeveloperApps: DeveloperAppsSchema,
@@ -130,7 +132,8 @@ function inventory () {
 }
 
 // express-path → OAS metadata for every endpoint the router serves.
-// `ok` names a component in RESPONSES; `raw` documents a non-JSON response.
+// `ok` names a component in RESPONSES (an array emits a oneOf for
+// conditional response shapes); `raw` documents a non-JSON response.
 const META = {
   '/apps/': {
     get: {
@@ -150,13 +153,13 @@ const META = {
     get: { summary: 'Data safety section', tags: ['apps'], ok: 'DataSafety', pathParams: ['appId'], queryParams: ['country', 'lang'] }
   },
   '/apps/:appId/permissions': {
-    get: { summary: 'Requested permissions', tags: ['apps'], ok: 'PermissionList', pathParams: ['appId'], queryParams: ['country', 'lang'] }
+    get: { summary: 'Requested permissions', tags: ['apps'], ok: ['PermissionList', 'PermissionShortList'], pathParams: ['appId'], queryParams: ['country', 'lang', 'short'] }
   },
   '/apps/:appId/availability': {
     get: { summary: 'Country availability map', tags: ['apps'], ok: 'Availability', pathParams: ['appId'] }
   },
   '/apps/:appId/reviews': {
-    get: { summary: 'Reviews (token-paginated upstream)', tags: ['reviews'], ok: 'Reviews', pathParams: ['appId'], queryParams: ['sort', 'num', 'paginate', 'nextPaginationToken', 'country', 'lang'] }
+    get: { summary: 'Reviews (token-paginated upstream)', tags: ['reviews'], ok: 'Reviews', pathParams: ['appId'], queryParams: ['sort', 'num', 'score', 'device', 'nextPaginationToken', 'country', 'lang'] }
   },
   '/apps/:appId/reviews/export': {
     get: {
@@ -168,7 +171,7 @@ const META = {
         'text/csv': { description: 'CSV review stream with header row (format=csv, default)' }
       },
       pathParams: ['appId'],
-      queryParams: ['format', 'country', 'lang']
+      queryParams: ['format', 'sort', 'score', 'device', 'country', 'lang']
     }
   },
   '/apps/search': {
@@ -300,8 +303,7 @@ const COMMON_QUERY_DOCS = {
   num: { description: 'Result page size (max 200)', schema: { type: 'integer', minimum: 1, maximum: 200 } },
   start: { description: 'Pagination start offset (v1 emulation)', schema: { type: 'integer', minimum: 0 } },
   fields: { description: 'Comma-separated projection of app fields', schema: { type: 'string' }, example: 'appId,title,score,version' },
-  sort: { description: 'Review sort order', schema: { type: 'integer', enum: [1, 2, 3] }, example: 2 },
-  paginate: { description: 'Enable token pagination', schema: { type: 'boolean' } },
+  sort: { description: 'Review sort order', schema: { type: 'string', enum: ['helpful', 'rated', 'newest'] }, example: 'newest' },
   nextPaginationToken: { description: 'Token from a previous reviews response', schema: { type: 'string' } },
   pageSize: { description: 'Iterator page size (1–100)', schema: { type: 'integer', minimum: 1, maximum: 100 } },
   cursor: { description: 'Opaque nextToken from a previous iterator response', schema: { type: 'string', pattern: '^[A-Za-z0-9_-]+$' } },
@@ -315,7 +317,10 @@ const COMMON_QUERY_DOCS = {
   to: { description: 'Inclusive end day (YYYY-MM-DD, UTC); defaults to today', schema: { type: 'string', format: 'date' }, example: '2026-12-02' },
   groupBy: { description: 'Usage bucket dimension', schema: { type: 'string', enum: ['endpoint', 'day', 'key'], default: 'endpoint' } },
   limit: { description: 'Maximum results returned (admin)', schema: { type: 'integer', minimum: 1, maximum: 50, default: 20 } },
-  org: { description: 'Organization id to scope the admin usage report', schema: { type: 'string', minLength: 1 } }
+  org: { description: 'Organization id to scope the admin usage report', schema: { type: 'string', minLength: 1 } },
+  score: { description: 'Server-side star-score filter for reviews (scraper 1.4)', schema: { type: 'integer', minimum: 1, maximum: 5 } },
+  device: { description: 'Server-side storefront device filter for reviews (scraper 1.4)', schema: { type: 'string', enum: ['mobile', 'tablet', 'watch', 'chromebook', 'tv'] } },
+  short: { description: 'true returns unique permission-name strings instead of permission entries', schema: { type: 'boolean', default: false } }
 };
 
 const PATH_PARAM = (name) => ({
@@ -374,9 +379,12 @@ function buildOperation (method, meta) {
   if (meta.raw) {
     op.responses['200'] = { description: meta.summary.replace(/^\w/, c => c.toLowerCase()), content: meta.raw };
   } else if (meta.ok) {
+    // `ok` may be an array for conditional response shapes (e.g. permissions
+    // ?short=true returns strings instead of entries) — emit a oneOf.
+    const schema = Array.isArray(meta.ok) ? { oneOf: meta.ok.map(ref) } : ref(meta.ok);
     op.responses['200'] = {
       description: 'Successful response',
-      content: { 'application/json': { schema: ref(meta.ok) } }
+      content: { 'application/json': { schema } }
     };
   }
 
