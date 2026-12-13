@@ -1,5 +1,5 @@
 # =============================================================================
-# Google Play API Dockerfile
+# PlayPulse Dockerfile
 # =============================================================================
 # This Dockerfile implements best practices for security, performance, and maintainability
 # Based on Node.js 22 Alpine Linux for minimal image size and security
@@ -11,15 +11,15 @@ FROM node:22-alpine AS base
 
 # Set metadata labels following OCI specification
 LABEL maintainer="Srikanth <srikanth@cashlessconsumer.in>" \
-      version="1.6.0" \
-      description="Docker image for running Google Play API" \
-      org.opencontainers.image.title="Google Play API" \
-      org.opencontainers.image.description="Turn Google Play scraper into a RESTful API" \
-      org.opencontainers.image.version="1.6.0" \
+      version="0.0.1" \
+      description="Docker image for running PlayPulse (Google Play sentiment API)" \
+      org.opencontainers.image.title="PlayPulse" \
+      org.opencontainers.image.description="Google Play sentiment API: reviews, ratings and listings as REST + GraphQL" \
+      org.opencontainers.image.version="0.0.1" \
       org.opencontainers.image.vendor="Cashless Consumer" \
-      org.opencontainers.image.licenses="ISC" \
-      org.opencontainers.image.source="https://github.com/srikanthlogic/google-play-api.git" \
-      org.opencontainers.image.documentation="https://github.com/srikanthlogic/google-play-api/blob/main/README.md"
+      org.opencontainers.image.licenses="AGPL-3.0-only" \
+      org.opencontainers.image.source="https://github.com/srikanthlogic/PlayPulse.git" \
+      org.opencontainers.image.documentation="https://github.com/srikanthlogic/PlayPulse/blob/main/README.md"
 
 # Install security updates and required system packages in a single layer
 # Using --no-cache to avoid storing package index

@@ -1,7 +1,8 @@
 {
-  "name": "google-play-api",
-  "version": "1.6.0",
-  "description": "turn google play scraper into a RESTful API",
+  "name": "playpulse",
+  "version": "0.0.1",
+  "private": true,
+  "description": "PlayPulse — Google Play sentiment API: reviews, ratings and listings as REST + GraphQL",
   "main": "server.js",
   "type": "module",
   "scripts": {
@@ -21,11 +22,11 @@
     "topup": "node scripts/xlm-invoice.mjs",
     "watch:xlm": "node scripts/xlm-watch.mjs"
   },
-  "author": "Facundo Olano",
-  "license": "ISC",
+  "author": "PlayPulse contributors",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
-    "url": "https://github.com/srikanthlogic/google-play-api.git"
+    "url": "https://github.com/srikanthlogic/PlayPulse.git"
   },
   "dependencies": {
     "@graphql-tools/schema": "^10.1.0",

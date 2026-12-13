@@ -1,5 +1,27 @@
 # Changelog
 
+## PlayPulse v0.0.1 — first AGPL release (fresh version cycle)
+
+- **Rebrand:** `google-play-api` is now **PlayPulse** (Google Play
+  sentiment API). The GitHub repository is renamed to
+  `srikanthlogic/PlayPulse` (old URLs redirect); deployment artifacts move
+  to `ghcr.io/srikanthlogic/playpulse`. Fly app names and the `/v2/` API
+  surface are unchanged.
+- **License changed MIT → AGPL-3.0-only** (`LICENSE`, `package.json`
+  `AGPL-3.0-only`). Upstream MIT notices are preserved in `NOTICE`. The
+  final MIT release is **v1.6.1** (frozen branch `google-play-api-mit`) and
+  remains available under MIT.
+- **Distribution:** npm publishing dropped (`"private": true`; the
+  npm-publish workflows are removed). Releases ship as Docker/GHCR images
+  deployed to Fly.io.
+- The site redesign, PlayPulse branding and agent-first documentation
+  (`/llms.txt`) shipped in the v1.6.1 line; this release resets the
+  version numbering to a fresh 0.x cycle under the new license.
+
+---
+
+## Pre-PlayPulse history (google-play-api, MIT)
+
 ## [Unreleased] — v2 SaaS foundation
 
 ### Added
