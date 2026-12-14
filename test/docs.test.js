@@ -316,3 +316,105 @@ test('#287 landing, business and llms mirror honest beta pricing copy', () => {
   assert.match(landing, /arranged with the operator/i);
   assert.match(business, /arranged with the operator/i);
 });
+
+// ─── #292: customer docs truth-up (/v2/me surface, weekly spend, CLI, split) ──
+
+test('#292 endpoints docs cover every /v2/me/* route and describe ISO-week spend', () => {
+  const source = readRepoFile('lib/routes/me.js');
+  const routes = [...source.matchAll(/router\.(get|post|delete|put|patch)\(\s*['"]([^'"]+)['"]/g)]
+    .map((m) => ({ method: m[1].toUpperCase(), path: m[2] }))
+    .filter((route) => route.path.startsWith('/me/'));
+  assert.equal(routes.length, 8, 'expected the full /v2/me/* route surface (8 routes)');
+
+  const html = readDoc('endpoints.html');
+  const sectionMatch = html.match(/<h2[^>]*>\s*Self-service[\s\S]*?<\/table>/i);
+  assert.ok(sectionMatch, 'endpoints.html must have a Self-service section table');
+  const section = sectionMatch[0];
+  const rows = [...section.matchAll(/<tr\b[\s\S]*?<\/tr>/gi)].map((m) => m[0]);
+
+  for (const { method, path } of routes) {
+    const colon = `/v2${path}`;
+    const braced = colon.replace(/:([A-Za-z0-9_]+)/g, '{$1}');
+    const row = rows.find((r) => r.includes(`<td>${method}</td>`) &&
+      (r.includes(colon) || r.includes(braced)));
+    assert.ok(row, `endpoints.html must document ${method} ${colon} (or braced params)`);
+  }
+
+  // Spend is the current Monday-start ISO week (UTC), not a calendar month.
+  const sectionText = asText(section);
+  assert.doesNotMatch(html, /calendar month/i, 'endpoints.html must not claim calendar-month spend');
+  assert.match(sectionText, /ISO week/i);
+  assert.match(sectionText, /Monday-start ISO week \(UTC\)/i);
+  assert.match(sectionText, /0 credits|free/i);
+  assert.match(sectionText, /dashboard session/i);
+});
+
+test('#292 auth docs operator CLI table carries required flags and /me key lifecycle', () => {
+  const html = readDoc('auth.html');
+  const text = asText(html);
+  for (const flag of ['list --org', 'revoke --prefix', 'rotate --prefix', 'create --org', 'grant --org', '--credits']) {
+    assert.ok(text.includes(flag), `auth.html CLI table must document "${flag}"`);
+  }
+  for (const route of [
+    'POST /v2/me/keys',
+    'DELETE /v2/me/keys/:prefix',
+    'POST /v2/me/keys/:prefix/rotate',
+    'POST /v2/me/topup',
+    'GET /v2/me/invoices'
+  ]) {
+    assert.ok(html.includes(route), `auth.html must document ${route}`);
+  }
+});
+
+test('#292 billing page is customer-first and operator content moved to deployment', () => {
+  const billingRaw = readDoc('billing.html');
+  const billing = asText(billingRaw);
+  for (const heading of [
+    'Buying credits',
+    'When the credits land',
+    'What is deliberately not handled',
+    'Checking what you bought'
+  ]) {
+    assert.ok(billing.includes(heading), `billing.html must keep customer section "${heading}"`);
+  }
+  assert.match(billing, /POST \/v2\/me\/topup|POST https:\/\/gplayapiv2\.fly\.dev\/v2\/me\/topup|\/v2\/me\/topup/);
+  assert.match(billing, /text memo \(memo type 1\)/i);
+  assert.ok(billingRaw.includes('/docs/deployment.html#xlm-topups'),
+    'billing.html must link operators to deployment.html#xlm-topups');
+
+  // Payment instructions are reachable in the first screenful, before any
+  // discussion of delivery/no-handling/operator pointers.
+  const firstScreenEnd = billingRaw.indexOf('<h2>When the credits land</h2>');
+  assert.ok(firstScreenEnd > 0, 'billing.html must keep the "When the credits land" section');
+  const firstScreenRaw = billingRaw.slice(0, firstScreenEnd);
+  assert.match(firstScreenRaw, /<h2>Buying credits<\/h2>/, 'first screenful must include Buying credits');
+  assert.match(firstScreenRaw, /\/v2\/me\/topup/, 'first screenful must include the top-up request');
+  assert.match(asText(firstScreenRaw), /text memo \(memo type 1\)/i);
+
+  // Operator runbook is gone from the customer page.
+  assert.doesNotMatch(billingRaw, /Operating the rail/i, 'billing.html must not embed the operator runbook');
+  for (const needle of [
+    'Freighter', 'Lobstr', 'we custody', 'recovery phrase',
+    'flyctl secrets set -a gplayapiv2', 'xlm_watch_failure', 'xlm_payment_attention'
+  ]) {
+    assert.ok(!billingRaw.includes(needle), `billing.html must not carry operator content: ${needle}`);
+  }
+
+  const deploymentRaw = readDoc('deployment.html');
+  assert.match(deploymentRaw, /<h2[^>]*id="xlm-topups"[^>]*>[\s\S]*?XLM top-up rail operations/i,
+    'deployment.html must host the XLM rail operations section');
+  const deployment = asText(deploymentRaw);
+  for (const needle of [
+    'Freighter', 'Lobstr', 'we custody', 'recovery phrase',
+    '1 XLM base reserve', 'flyctl secrets set -a gplayapiv2',
+    'XLM_PER_1000_CREDITS', 'XLM_WATCH_INTERVAL_MS=300000',
+    'xlm_watch_failure', 'xlm_payment_attention', 'xlm_watch_complete'
+  ]) {
+    assert.ok(deployment.includes(needle), `deployment.html XLM rail ops must mention ${needle}`);
+  }
+  const railSection = deploymentRaw.match(/<h2[^>]*id="xlm-topups"[^>]*>[\s\S]*?(?=<h2\b|$)/i);
+  assert.ok(railSection, 'deployment.html must contain the XLM rail ops section');
+  assert.ok(railSection[0].includes('/docs/billing.html'),
+    'deployment.html XLM rail ops must link back to the customer billing flow');
+});
+

@@ -79,14 +79,25 @@
       <tr><td>GET</td><td><code>/api/collections?lang=</code></td><td>Collections.</td></tr>
     </table>
 
-    <h2>Self-service (v2, API key required)</h2>
+    <h2>Self-service (v2 only, API key or dashboard session)</h2>
+    <p>
+      Every <code>/v2/me/*</code> route accepts either a valid API key or a
+      signed-in WorkOS dashboard session, is mounted only under
+      <code>/v2/</code>, and is free (<strong>0 credits</strong>). Every query
+      is scoped server-side to the caller's own org; no endpoint accepts or
+      honours an org id from the client.
+    </p>
     <table>
       <tr><th>Method</th><th>Path</th><th>Description</th></tr>
-      <tr><td>GET</td><td><code>/v2/me/credits</code></td><td>Balance, plan allowance, credits spent this calendar month (UTC) and active key count for the authenticated org.</td></tr>
-      <tr><td>GET</td><td><code>/v2/me/usage?from=YYYY-MM-DD&amp;to=YYYY-MM-DD&amp;groupBy=endpoint|day|key</code></td><td>Usage rollups for the authenticated org. Defaults to the last 30 days grouped by endpoint; ranges over 366 days or with <code>from &gt; to</code> return <code>400 about:blank#INVALID_RANGE</code>.</td></tr>
-      <tr><td>GET</td><td><code>/v2/me/keys</code></td><td>Keys belonging to the authenticated org: id, name, prefix, last four characters, plan, status and rotation/grace dates. Never the hash or full secret.</td></tr>
+      <tr><td>GET</td><td><code>/v2/me/credits</code></td><td>Balance, plan, <code>weeklyCredits</code>, <code>balanceCap</code>, <code>spentThisWeek</code> and active key count for the authenticated org. <code>spentThisWeek</code> sums usage for the current Monday-start ISO week (UTC), matching the weekly refill cycle.</td></tr>
+      <tr><td>GET</td><td><code>/v2/me/usage?from=YYYY-MM-DD&amp;to=YYYY-MM-DD&amp;groupBy=endpoint|day|key</code></td><td>Usage rollups for the authenticated org, grouped by <code>endpoint</code> (default), <code>day</code> or <code>key</code>. Defaults to the last 30 days ending today (UTC). Dates are ISO calendar dates (UTC); a range over 366 days or with <code>from &gt; to</code> returns <code>400 about:blank#INVALID_RANGE</code>; malformed dates or <code>groupBy</code> return <code>400 VALIDATION_ERROR</code>.</td></tr>
+      <tr><td>GET</td><td><code>/v2/me/keys</code></td><td>Keys belonging to the authenticated org: <code>id</code>, <code>name</code>, <code>prefix</code>, <code>last4</code>, <code>plan</code>, <code>status</code>, <code>createdAt</code>, <code>rotatedFrom</code> and <code>graceUntil</code>. Never the hash or full secret.</td></tr>
+      <tr><td>POST</td><td><code>/v2/me/keys</code> (body: optional <code>{"name": "1-60 chars"}</code>)</td><td>Create a new key for the authenticated org (<code>201</code>). The name is optional (defaults to <code>dashboard</code> for a session or <code>api</code> for key auth); the full secret is returned exactly once. Reaching the plan's active-key ceiling returns <code>409 about:blank#KEY_CEILING</code>.</td></tr>
+      <tr><td>DELETE</td><td><code>/v2/me/keys/:prefix</code></td><td>Revoke one of the org's own keys (prefix is 10 lowercase base32 characters). Returns the revoked key metadata. Revocation takes effect on the next request (<code>403 KEY_REVOKED</code>) and frees a plan key slot. Unknown or another org's prefix returns <code>404 about:blank#KEY_NOT_FOUND</code>; an already-inactive key returns <code>409 about:blank#KEY_NOT_ACTIVE</code>.</td></tr>
+      <tr><td>POST</td><td><code>/v2/me/keys/:prefix/rotate</code> (body optional: <code>{"graceHours": 0..168}</code>, default <code>24</code>)</td><td>Issue a replacement key (<code>201</code>) named <code>&lt;old name&gt; (rotated)</code> that inherits the old key's IP allowlist; the new full secret is returned exactly once. The old key keeps authenticating during the grace window with <code>Deprecation</code>/<code>Sunset</code> headers, then fails with <code>401 KEY_EXPIRED</code>. Rotating at the plan key ceiling returns <code>409 about:blank#KEY_CEILING</code> without changing the old key; unknown/non-active prefixes return the same <code>404 KEY_NOT_FOUND</code> / <code>409 KEY_NOT_ACTIVE</code> errors as revoke.</td></tr>
+      <tr><td>POST</td><td><code>/v2/me/topup</code> (body: <code>{"credits": &lt;positive integer&gt;}</code>)</td><td>Free to request: mints a pending Stellar XLM invoice for the authenticated org and returns it with <code>payTo.address</code>, <code>payTo.memo</code> and <code>amountXlm</code>. A fresh request for the same credit amount reuses the pending invoice for a few minutes (<code>reused: true</code>), so refreshing never mints a second memo. Invalid credits return <code>400 INVALID_CREDITS</code>; when <code>XLM_ADDRESS</code> is unset the endpoint answers <code>503 about:blank#TOPUPS_NOT_CONFIGURED</code>.</td></tr>
+      <tr><td>GET</td><td><code>/v2/me/invoices</code></td><td>The authenticated org's last 10 XLM invoices (newest first), with status, credits, amount, <code>payTo</code>, expiry and payment timestamps. Org-scoped.</td></tr>
     </table>
-    <p>Every response is scoped to the org behind the presented key; no endpoint accepts an org id from the client.</p>
 
     <h2>System</h2>
     <table>
