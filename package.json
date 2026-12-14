@@ -10,6 +10,7 @@
     "apikey": "node scripts/apikey.mjs",
     "db:migrate": "node scripts/db-migrate.mjs",
     "generateoas": "node scripts/generate-oas.mjs",
+    "generatechangelog": "node scripts/generate-changelog.mjs",
     "start": "node server.js",
     "dev": "nodemon server.js",
     "prepare": "husky || true",
