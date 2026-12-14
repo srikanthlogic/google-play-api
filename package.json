@@ -19,6 +19,7 @@
     "pretest": "npm run test:unit",
     "test:unit:coverage": "c8 --reporter=text --reporter=lcov --reporter=json-summary node --test --experimental-test-module-mocks test/*.test.js",
     "accept:r2": "node scripts/r2-acceptance.mjs",
+    "history:seed": "node scripts/history-seed.mjs",
     "refill": "node scripts/weekly-refill.mjs",
     "topup": "node scripts/xlm-invoice.mjs",
     "watch:xlm": "node scripts/xlm-watch.mjs"

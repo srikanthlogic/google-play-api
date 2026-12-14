@@ -15,6 +15,7 @@ import {
   MeKeysSchema
 } from '../lib/schemas.js';
 import router, { errorHandler } from '../lib/index.js';
+import { getUsageReport } from '../lib/me.js';
 
 const SCRYPT_KEYLEN = 32;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -349,5 +350,17 @@ test('/v2/me endpoints require a valid API key', async (t) => {
     const { status, body } = await get(base, path);
     assert.equal(status, 401, path);
     assert.equal(body.code, 'UNAUTHORIZED', path);
+  }
+});
+
+// #229: a non-string org selector must fail closed, never fall through to
+// aggregate mode (which would return every org's rows to a scoped caller).
+test('#229: getUsageReport rejects array/object/empty org selectors with INVALID_ORG', async () => {
+  for (const bad of [['org_a', 'org_b'], { id: 'org_a' }, 42, true, '']) {
+    await assert.rejects(
+      () => getUsageReport(bad, { from: day(-1), to: day(), groupBy: 'day' }),
+      (err) => err.code === 'INVALID_ORG' && err.status === 400,
+      `expected INVALID_ORG for ${JSON.stringify(bad)}`
+    );
   }
 });

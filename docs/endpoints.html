@@ -65,6 +65,8 @@
       <tr><td>POST</td><td><code>/api/apps/batch</code> (body: <code>{"appIds": [...], "concurrency": 1-20}</code>)</td><td>Batch app details (max 20 apps, per-app settled results).</td></tr>
       <tr><td>GET</td><td><code>/api/suggest?q=</code></td><td>Search autocomplete (promoted from <code>/apps/?suggest=</code>).</td></tr>
       <tr><td>GET</td><td><code>/api/apps/:appId/reviews?sort=&amp;num=&amp;score=&amp;device=&amp;lang=</code></td><td>App reviews (paginated; use the v2 cursor or <code>/v2/apps/:appId/reviews/export</code> for streaming). Every review carries <code>scoreText</code> and <code>url</code>. The export endpoint accepts the same <code>score</code>/<code>device</code> filters and honors <code>sort</code> (previously validated but ignored). Identity fields (<code>userName</code>/<code>userImage</code>) are stripped unless <code>?userdata=true</code> — the same opt-in as paged reviews.</td></tr>
+      <tr><td>GET</td><td><code>/api/apps/:appId/history?country=&amp;lang=&amp;seed=</code></td><td>Snapshot timeline for an app+locale, oldest first. A cold read seeds one baseline (see <a href="#history">App history</a>).</td></tr>
+      <tr><td>GET</td><td><code>/api/apps/:appId/changes?since=&amp;country=&amp;lang=&amp;seed=</code></td><td>Field-level changes between consecutive snapshots after <code>since</code> (ISO 8601).</td></tr>
     </table>
 
     <h2>Browse</h2>
@@ -90,6 +92,7 @@
     <table>
       <tr><th>Method</th><th>Path</th><th>Description</th></tr>
       <tr><td>GET</td><td><code>/healthz</code></td><td>Liveness probe (<code>200 {"status":"ok"}</code>).</td></tr>
+      <tr><td>GET</td><td><code>/status</code> · <code>/status.json</code></td><td>Public status page and its JSON twin, backed by the live upstream probe. <code>200</code> when operational, <code>503</code> when degraded. No key, no credits.</td></tr>
       <tr><td>GET</td><td><code>/api-docs</code></td><td>Swagger UI.</td></tr>
       <tr><td>GET</td><td><code>/openapi.json</code></td><td>OpenAPI 3.1 spec.</td></tr>
       <tr><td>GET</td><td><code>/docs</code></td><td>Documentation microsite (this site).</td></tr>
@@ -144,6 +147,57 @@
         <td><code>true | false</code>. <code>true</code> returns unique permission-name strings instead of entries.</td>
       </tr>
     </table>
+
+    <h2 id="history">App history &amp; changes</h2>
+    <p>
+      PlayPulse records a lightweight listing snapshot (version, score, ratings,
+      price, currency, content rating, updated) for an app+locale every time its
+      detail is served. <code>/history</code> returns the timeline;
+      <code>/changes</code> diffs consecutive snapshots after <code>since</code>.
+      On v2 both return <code>coverage</code> metadata so a caller can tell
+      <em>“no changes since the baseline”</em> from <em>“never observed”</em>:
+    </p>
+    <pre><code>{
+  "appId": "com.example.app",
+  "snapshots": [ { "at": "2026-12-14T07:12:17.450Z", "version": "1.0.0", … } ],
+  "coverage": {
+    "baselineAt": "2026-12-14T07:12:17.450Z",
+    "snapshots": 1,
+    "firstObservation": "2026-12-14T07:12:17.450Z",
+    "lastObservation": "2026-12-14T07:12:17.450Z"
+  }
+}</code></pre>
+    <p>
+      On v1 (<code>/api/</code>) both endpoints keep the legacy
+      <code>{ "results": [...] }</code> shape.
+    </p>
+
+    <h3>Cold start</h3>
+    <p>
+      The first <code>history</code>/<code>changes</code> read for an
+      app+locale with no snapshots seeds one baseline from the current upstream
+      app detail through the same cache → retry → timeout → breaker path used by
+      <code>GET /apps/:appId</code>, then answers from it. Pass
+      <code>?seed=false</code> to opt out; the response then carries
+      <code>coverage.baselineAt: null</code> and an empty timeline.
+    </p>
+
+    <h3>Cost &amp; retention</h3>
+    <p>
+      History and changes are <strong>free</strong> (0 credits). The one-time
+      cold-read seed reuses the app-detail fetch, so it adds no separate charge.
+      Snapshots persist in Postgres for the life of the deployment (or in
+      <code>.data/history/*.jsonl</code> when storage is off); unchanged reads
+      do not append duplicates.
+    </p>
+
+    <h3>Bulk backfill</h3>
+    <p>
+      Seed a watchlist ahead of time with the operator script. It is idempotent
+      — re-running over unchanged apps writes nothing:
+    </p>
+    <pre><code>node scripts/history-seed.mjs --app-ids com.a,com.b --country IN --lang en
+node scripts/history-seed.mjs --file watchlist.txt</code></pre>
 
     <h2>Conditional requests (ETag)</h2>
     <p>
