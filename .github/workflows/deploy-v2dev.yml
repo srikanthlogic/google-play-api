@@ -48,7 +48,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -72,6 +72,11 @@ jobs:
 
       - name: Generate OpenAPI document
         run: npm run generateoas
+
+      # Docs gate (#261): docs/changelog.html is generated from CHANGELOG.md;
+      # fail if a release note landed without regenerating the page.
+      - name: Check changelog page is fresh
+        run: npm run generatechangelog -- --check
 
       - name: Run API tests with coverage
         run: npm run test:coverage
