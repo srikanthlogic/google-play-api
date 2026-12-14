@@ -33,29 +33,19 @@ Tests run against a real PostgreSQL (`TEST_DATABASE_URL`, one schema per test, C
 
 **Still open on this rung:** the Fly dev/prod apps run with `GPLAY_STORE=off` until `DATABASE_URL` and `GPLAY_IP_SALT` are set as app secrets; key rotation with a 24 h grace window; per-key IP allowlist.
 
-## R2 — Accounts and self-serve keys — **half climbed (2026-12-02)**
+## R2 — Accounts and self-serve keys — **climbed via WorkOS AuthKit; live gate pending re-verification**
 
 Shipped: `D3` (create/list/revoke/rotate with a configurable grace window, per-key IP allowlist, plan key ceiling, `audit_events` trail) and `D9` (`/v2/me/credits`, `/v2/me/usage`, `/v2/me/keys`, free to read, org-scoped). `G2` (CORS: `X-API-Key` accepted in preflight, metering/cache headers exposed, no credentials with a wildcard origin, 10-minute preflight cache). Gate script: `npm run accept:r2`, run in CI on every PR — it drives a real server against a real database and asserts rotation, grace expiry, immediate revocation, allowlist refusal, and cross-org isolation.
 
-Open: `D2` signup — **decided 2026-12-02: magic link over Gmail.** One transport
-(Gmail SMTP app password, `GMAIL_SMTP_USER` + `GMAIL_SMTP_APP_PASSWORD`) rather
-than a transactional-email vendor, because the operator already owns the inbox
-and a signup volume of tens per week does not justify a vendor onboarding.
-Shape: `POST /api/signup` (email) → row in `login_tokens` (scrypt hash of a
-32-byte token, 15 min TTL, single use, one live token per email) → mail with
-`https://…/verify?t=…` → `GET /api/verify` consumes the token, creates
-`users` + an org on the free plan, issues the first key (shown once), sets an
-HttpOnly session cookie. Machine auth stays API keys; the cookie only ever
-unlocks the dashboard. Blocked on one thing only: the app password as a Fly
-secret — without it, signup cannot verify and key farms open.
+`D2` signup shipped through **WorkOS AuthKit** (not the earlier Gmail magic-link plan): `/auth/login` redirects to hosted AuthKit, `/auth/callback` exchanges the code for a sealed session cookie, and just-in-time org provisioning on first login creates the free org and first-week credit grant behind a per-IP daily cap (`SIGNUP_IP_DAILY_CAP`, default 5; capped signups get a recoverable `429 SIGNUP_CAP_EXCEEDED` with support/docs links, and a branded HTML page for browser navigations). Deployments need `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, and `WORKOS_COOKIE_PASSWORD`; unconfigured deployments show a branded sign-in fallback page to browsers while API clients keep `503 WORKOS_NOT_CONFIGURED` problem+json. `D7` dashboard (balance, usage, key create/list) ships on top of that session. Machine auth stays API keys; the WorkOS session only unlocks `/v2/me/*` and the dashboard.
 
-Also open on this rung: `D7` dashboard (needs `D2` sessions to be honest), `E2` cache interface, `E3` expired-key sweep and a scheduler for the monthly refill (the refill itself ships as `npm run refill`, idempotent per org per month via a `monthly:<org>:<YYYY-MM>` ledger id), `E5` admin reads.
+Still open on this rung: `E2` cache interface, `E3` expired-key sweep and a scheduler for the monthly refill (the refill itself ships as `npm run refill`, idempotent per org per month via a `monthly:<org>:<YYYY-MM>` ledger id), `E5` admin reads.
 
 Known cost to fix in R4: the auth middleware reads `api_keys` on every request, so revocation is instant but each call pays a database round trip. A ≤2 s positive-only cache keeps both promises; do not add a longer TTL.
 
-Sessions must not become a second auth system: dashboard auth is cookie+session for humans, API keys stay the only machine credential. Signup without email verification invites key farms — verify before a key is issued; abuse controls land in R3 with the money.
+Sessions must not become a second auth system: dashboard auth is cookie+session for humans, API keys stay the only machine credential. Signup without email verification invites key farms — WorkOS verifies email before a key is issued; abuse controls land in R3 with the money.
 
-**Gate (not yet met):** a new user reaches a working key in under 2 minutes with no operator involvement; a revoked key 401s within 5 s at the edge; usage rows reconcile exactly to ledger debits for a 24 h window; dashboard shows the same numbers as `/v2/me/credits`. Today only the middle two hold.
+**Gate (partially met; live signup check pending re-verification):** a new user reaches a working key in under 2 minutes with no operator involvement; a revoked key 401s within 5 s at the edge; usage rows reconcile exactly to ledger debits for a 24 h window; dashboard shows the same numbers as `/v2/me/credits`. The signup/dashboard path is now implemented via WorkOS AuthKit, but the timed live <2-minute check has not been re-run against a WorkOS-configured deployment (#288) and remains pending; the revoked-key and usage-reconciliation checks hold under `npm run accept:r2`.
 
 ## R3 — Money — **climbed on crypto, card rail deferred (2026-12-02)**
 
