@@ -1,6 +1,6 @@
 # Decision Memo: Egress Proxy Strategy (C3)
 
-**Status:** Measured-first (instrumentation shipped, proxies optional)
+**Status:** Measured-first; production enablement documented in `docs/deployment.html` (#266) — set `EGRESS_PROXY_URLS`, verify `egress.proxyEnabled`/`blockRate` on `/v2/health`
 **Issue:** #162
 **Date:** 2026-08-23
 

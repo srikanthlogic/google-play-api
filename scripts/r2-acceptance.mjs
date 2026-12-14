@@ -37,7 +37,7 @@ function fields (out) {
 
 async function call (path, key) {
   const res = await fetch(`${BASE}${path}`, { headers: key ? { authorization: `Bearer ${key}` } : {}, redirect: 'manual' });
-  let body = null;
+  let body;
   try { body = await res.clone().json(); } catch { body = await res.text(); }
   return { status: res.status, headers: res.headers, body };
 }
