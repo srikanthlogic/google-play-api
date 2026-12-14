@@ -198,6 +198,11 @@ test('an exhausted anonymous allowance stops before the upstream call', async (t
   assert.equal(charged.nextCalled, false);
   assert.equal(charged.res.statusCode, 402);
   assert.equal(charged.res.body.code, 'ANONYMOUS_QUOTA_EXHAUSTED');
+  assert.equal(charged.res.body.links.signup, '/auth/login');
+  assert.equal(charged.res.body.links.pricing, '/docs/pricing.html');
+  assert.match(charged.res.body.detail, /\/auth\/login/);
+  assert.match(charged.res.body.detail, /weekly credit allowance/);
+  assert.equal(charged.res.headers['X-Credits-Charged'], '0');
 });
 
 test('an org with no credits is refused before the upstream call', async (t) => {
@@ -212,6 +217,12 @@ test('an org with no credits is refused before the upstream call', async (t) => 
   assert.equal(nextCalled, false);
   assert.equal(res.statusCode, 402);
   assert.equal(res.body.code, 'INSUFFICIENT_CREDITS');
+  assert.equal(res.body.links.topup, '/v2/me/topup');
+  assert.equal(res.body.links.dashboard, '/dashboard');
+  assert.equal(res.body.links.billing, '/docs/billing.html');
+  assert.match(res.body.detail, /Top up at POST \/v2\/me\/topup/);
+  assert.match(res.body.detail, /\/dashboard/);
+  assert.equal(res.headers['X-Credits-Charged'], '0');
 });
 
 test('a successful call debits the ledger and records usage', async (t) => {
