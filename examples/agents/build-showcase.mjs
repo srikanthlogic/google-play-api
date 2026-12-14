@@ -145,7 +145,7 @@ function main() {
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>${esc(title)} — built by a PlayPulse agent</title>
-<meta name="description" content="${esc(title)}: a customer agent built on the PlayPulse Google Play sentiment API, with its live run report." />
+<meta name="description" content="${esc(title)}: a customer agent built on the PlayPulse API, with its live run report." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3530'/%3E%3Cpolyline points='8,36 22,36 28,20 36,48 42,36 56,36' fill='none' stroke='%2335b08f' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
 <style>${CSS}</style>
 </head>
@@ -160,7 +160,7 @@ ${statsHtml}
 ${mdToHtml(md)}
 </main>
 <footer>
-Built with the <a href="https://gplayapiv2.fly.dev/">PlayPulse Google Play sentiment API</a> · agent source in this repository · run telemetry in telemetry.jsonl · PlayPulse is an independent project, not affiliated with Google.
+Built with the <a href="https://gplayapiv2.fly.dev/">PlayPulse API</a> · agent source in this repository · run telemetry in telemetry.jsonl · PlayPulse is an independent project, not affiliated with Google.
 </footer>
 </div>
 </body>

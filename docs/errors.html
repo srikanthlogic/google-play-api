@@ -13,7 +13,7 @@
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="/" aria-label="PlayPulse home"><span class="brand-name">Play<span class="accent">Pulse</span></span><span class="brand-sub">Google Play sentiment API</span></a>
+      <a class="brand" href="/" aria-label="PlayPulse home"><span class="brand-name">Play<span class="accent">Pulse</span></span><span class="brand-sub">Pulse of apps</span></a>
       <nav aria-label="Primary">
       <a data-nav="product" href="/">Product</a>
       <a data-nav="business" href="/docs/business.html">Business</a>
@@ -79,6 +79,7 @@ Content-Type: application/problem+json
       <li><code>code</code> — machine-readable code (e.g. <code>VALIDATION_ERROR</code>).</li>
       <li><code>instance</code> — the path of the offending request.</li>
       <li><code>requestId</code> — correlation id, also returned as the <code>X-Request-Id</code> response header (yours is honoured when sent).</li>
+      <li><code>links</code> — optional recovery paths on 402 responses (signup, top-up, dashboard, billing) and on the signup-cap 429 (<code>support</code>, <code>docs</code>).</li>
     </ul>
 
     <h2>Auth and quota errors on <code>/v2/</code></h2>
@@ -88,19 +89,46 @@ Content-Type: application/problem+json
   "title": "Insufficient credits",
   "status": 402,
   "code": "INSUFFICIENT_CREDITS",
-  "detail": "This request costs 1 credits; the org balance is 0."
+  "detail": "This request costs 1 credits; the org balance is 0. Top up at POST /v2/me/topup or from /dashboard.",
+  "links": {
+    "topup": "/v2/me/topup",
+    "dashboard": "/dashboard",
+    "billing": "/docs/billing.html"
+  }
 }</code></pre>
+    <p>
+      An exhausted anonymous allowance returns the same 402 shape with
+      <code>ANONYMOUS_QUOTA_EXHAUSTED</code>, a signup path in
+      <code>links.signup</code> (<code>/auth/login</code>) and pricing at
+      <code>links.pricing</code> (<code>/docs/pricing.html</code>). Keyed
+      callers get <code>links.topup</code> (<code>POST /v2/me/topup</code>),
+      <code>links.dashboard</code> (<code>/dashboard</code>) and
+      <code>links.billing</code> (<code>/docs/billing.html</code>). The
+      <code>detail</code> repeats the relevant recovery path so a client can act
+      on the body alone. No credits are charged on either 402.
+    </p>
     <table>
       <thead><tr><th>Status</th><th>code</th><th>When</th></tr></thead>
       <tbody>
         <tr><td>401</td><td><code>UNAUTHORIZED</code></td><td>No key on a <code>GPLAY_AUTH_MODE=required</code> deployment, a malformed key, or an unknown key. The response carries <code>WWW-Authenticate: Bearer</code>.</td></tr>
-        <tr><td>402</td><td><code>INSUFFICIENT_CREDITS</code></td><td>The org ledger cannot cover the endpoint's cost. Nothing is charged.</td></tr>
-        <tr><td>402</td><td><code>ANONYMOUS_QUOTA_EXHAUSTED</code></td><td>A keyless caller has spent the per-IP daily allowance (<code>GPLAY_ANON_DAILY_CREDITS</code>, 100 by default).</td></tr>
+        <tr><td>402</td><td><code>INSUFFICIENT_CREDITS</code></td><td>The org ledger cannot cover the endpoint's cost. Nothing is charged. Recovery: <code>links.topup</code> (<code>POST /v2/me/topup</code>), <code>links.dashboard</code> (<code>/dashboard</code>), <code>links.billing</code> (<code>/docs/billing.html</code>).</td></tr>
+        <tr><td>402</td><td><code>ANONYMOUS_QUOTA_EXHAUSTED</code></td><td>A keyless caller has spent the per-IP daily allowance (<code>GPLAY_ANON_DAILY_CREDITS</code>, 100 by default). Nothing is charged. Recovery: create a free account at <code>links.signup</code> (<code>/auth/login</code>) for a weekly credit allowance; see <code>links.pricing</code> (<code>/docs/pricing.html</code>).</td></tr>
         <tr><td>403</td><td><code>KEY_REVOKED</code></td><td>The key exists but was revoked. Create a new one with <code>npm run apikey -- create</code>.</td></tr>
         <tr><td>401</td><td><code>KEY_EXPIRED</code></td><td>The key is past its rotation grace period (<code>grace_until</code>). Use the replacement key issued by <code>rotate</code>.</td></tr>
         <tr><td>429</td><td><code>RATE_LIMITED</code></td><td>The plan's requests-per-minute ceiling was hit. <code>Retry-After</code> is set in seconds.</td></tr>
       </tbody>
     </table>
+    <p>
+      The WorkOS signup surface (<code>/auth/callback</code> and the dashboard
+      session middleware) can also return <code>429 SIGNUP_CAP_EXCEEDED</code>
+      when too many accounts were created from one network in a day — shared or
+      corporate IPs can hit this even for a single signup. The problem body
+      carries <code>links.support</code>
+      (<code>https://github.com/srikanthlogic/PlayPulse/issues</code>) and
+      <code>links.docs</code> (<code>/docs/auth.html</code>); browser
+      navigations that prefer <code>text/html</code> receive the same recovery
+      message as a branded HTML page.
+    </p>
 
     <h2>Unknown query parameters (v2)</h2>
     <p>
@@ -202,7 +230,7 @@ Sunset: Wed, 01 Jan 2026 00:00:00 GMT
         </div>
       </div>
       <div class="footer-base">
-        <p>PlayPulse &mdash; Google Play reviews, ratings and listings as an API. Hear every review.</p>
+        <p>PlayPulse &mdash; Pulse of apps. Google Play reviews, ratings, listings and change history as an API.</p>
         <p>Independent project; not affiliated with Google. <a href="https://github.com/srikanthlogic/PlayPulse">github.com/srikanthlogic/PlayPulse</a></p>
       </div>
     </div>

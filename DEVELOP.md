@@ -1,6 +1,6 @@
-# Google Play API - Development Guide
+# PlayPulse — Development Guide
 
-This document contains comprehensive information for developers who want to contribute to or deploy the Google Play API project.
+This document contains comprehensive information for developers who want to contribute to or deploy the PlayPulse project.
 
 ## Table of Contents
 
@@ -94,7 +94,7 @@ Once the server is running, you can access the interactive API documentation at:
 
 ### CORS Policy
 
-The Google Play API server is configured with CORS middleware (`cors` package) to enable cross-origin requests from **any origin** (`Access-Control-Allow-Origin: *`).
+The PlayPulse server is configured with CORS middleware (`cors` package) to enable cross-origin requests from **any origin** (`Access-Control-Allow-Origin: *`).
 
 #### Key Configuration
 - **Methods**: GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS

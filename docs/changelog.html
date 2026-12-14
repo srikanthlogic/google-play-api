@@ -13,7 +13,7 @@
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="/" aria-label="PlayPulse home"><span class="brand-name">Play<span class="accent">Pulse</span></span><span class="brand-sub">Google Play sentiment API</span></a>
+      <a class="brand" href="/" aria-label="PlayPulse home"><span class="brand-name">Play<span class="accent">Pulse</span></span><span class="brand-sub">Pulse of apps</span></a>
       <nav aria-label="Primary">
       <a data-nav="product" href="/">Product</a>
       <a data-nav="business" href="/docs/business.html">Business</a>
@@ -53,6 +53,25 @@
       no new features land there. New integrations should use <code>/v2/</code>.
     </p>
 
+    <h2>PlayPulse v0.0.3 — customer journey (2026-12-14)</h2>
+    <p>0.0.3 makes the path from first look to funded API key coherent and self-serve: one PlayPulse voice ("Pulse of apps"), a branded dashboard, a plans-first pricing page, recoverable signup/quota dead ends, key lifecycle and XLM top-ups in the dashboard, customer docs that match the code, and auth pinned and observable in every deployment. Every entry below is traceable to its milestone issue/PR; live verification against <code>gplayapiv2</code> is recorded on <a href="https://github.com/srikanthlogic/PlayPulse/issues/295">#295</a>.</p>
+    <h3>Added</h3>
+    <ul>
+      <li><strong>Brand tagline "Pulse of apps" (#285)</strong> — replaces the "Google Play sentiment API" subtitle across all docs pages, package/README, Docker labels, <code>llms.txt</code>, demo snapshots and generated changelog chrome; retires the pre-rebrand "Google Play API"/"GPlay API" titles on the operator console, GraphiQL and Swagger.</li>
+      <li><strong>Branded dashboard (#286)</strong> — <code>/dashboard</code> now uses the docs palette, PlayPulse header/subtitle, favicon, navigation and footer; the page is server-side gated so anonymous visitors see one branded sign-in state with no account-form flash.</li>
+      <li><strong>Self-serve key lifecycle (#289)</strong> — <code>DELETE /v2/me/keys/:prefix</code> and <code>POST /v2/me/keys/:prefix/rotate</code> (optional <code>graceHours</code> 0–168, default 24) with org scoping, audit events, plan ceiling enforcement and allowlist inheritance; the dashboard gains per-key Rotate/Revoke actions with a one-time rotated secret reveal.</li>
+      <li><strong>Dashboard XLM top-up and invoices (#290)</strong> — replaces the "not available yet" stub with a working invoice form (amount/address/memo with copy buttons and the exact-memo warning), invoice history, and an explicit <code>503 TOPUPS_NOT_CONFIGURED</code> notice when the rail is absent.</li>
+      <li><strong>402 recovery links (#291)</strong> — both <code>ANONYMOUS_QUOTA_EXHAUSTED</code> and <code>INSUFFICIENT_CREDITS</code> problems now name the signup/top-up path in prose and a structured <code>links</code> object (<code>signup</code>, <code>pricing</code>, <code>topup</code>, <code>dashboard</code>, <code>billing</code>).</li>
+      <li><strong>Auth-state visibility and fail-closed boot checks (#294)</strong> — <code>/v2/health</code> and <code>/status(.json)</code> report <code>auth.mode</code>, effective storage driver, <code>workosConfigured</code>/<code>adminConfigured</code> and whether auth is enforced; storage off and unenforced auth degrade the status view; <code>/v2/readyz</code> keeps HTTP 200 with a loud storage-off warning; boot refuses invalid <code>GPLAY_AUTH_MODE</code>, short WorkOS cookie passwords (&lt;32), short admin tokens (&lt;16) and <code>required</code> auth without storage.</li>
+      <li><strong>Per-app auth configuration runbook (#293)</strong> — all <code>fly*.toml</code> configs pin <code>GPLAY_STORE</code>/<code>GPLAY_AUTH_MODE</code> (production/staging <code>required</code>, v2 verification <code>optional</code>), <code>.env.sample</code> gains the <code>GPLAY_ADMIN_TOKEN</code> placeholder, and <code>docs/deployment.html</code> documents required Fly secrets plus the live verification checklist per app.</li>
+    </ul>
+    <h3>Changed</h3>
+    <ul>
+      <li><strong>Pricing page rebuilt around plans first (#287)</strong> — Free/Pro/Scale table and one signup CTA above the fold; credit costs (including the previously missing GraphQL row), billing/402 contract, headers, anonymous access and status notes tucked into <code>&lt;details&gt;</code>; honest availability copy for operator-arranged Pro/Scale; XLM pricing decision deferred out of 0.0.3 with the placeholder rate clearly labeled beta.</li>
+      <li><strong>Signup funnel without raw 503 cliffs (#288)</strong> — browsers visiting <code>/auth/login</code> or <code>/auth/callback</code> without WorkOS get a branded 503 fallback page (API clients keep <code>503 WORKOS_NOT_CONFIGURED</code> problem+json); the per-network signup-cap 429 now includes recovery links/support guidance and a branded HTML page for browsers; stale signup docs corrected.</li>
+      <li><strong>Customer docs truth-up (#292)</strong> — <code>/docs/endpoints.html</code> lists the full <code>/v2/me/*</code> surface and corrects <code>/v2/me/credits</code> to the current ISO-week spend; operator CLI table includes required <code>--org</code>/<code>--prefix</code> flags; <code>docs/billing.html</code> keeps the customer payment flow while the XLM rail runbook moves to <code>docs/deployment.html#xlm-topups</code>.</li>
+      <li><strong>Dependency and CI hygiene (#247–#257, PR #300)</strong> — merged Dependabot bumps (node 26-alpine image, graphql 17.1, actions cache 6 / login 4 / setup-node 7 / upload-artifact 7 / build-push 7, globals 17.15, npm-check-updates 23.1); cleared remaining advisories with <code>aquasecurity/trivy-action@0.35.0</code> and npm overrides (<code>npm audit</code> clean).</li>
+    </ul>
     <h2>PlayPulse v0.0.2 — operability &amp; trust (2026-12-14)</h2>
     <p>0.0.2 makes what is already live observable and honest, and folds in the late scraper-param exposure (#280). Every entry below is traceable to the milestone issue that shipped it; live verification against <code>gplayapiv2</code> is recorded on <a href="https://github.com/srikanthlogic/PlayPulse/issues/262">#262</a> at deploy time.</p>
     <h3>Added</h3>
@@ -249,7 +268,7 @@
         </div>
       </div>
       <div class="footer-base">
-        <p>PlayPulse &mdash; Google Play reviews, ratings and listings as an API. Hear every review.</p>
+        <p>PlayPulse &mdash; Pulse of apps. Google Play reviews, ratings, listings and change history as an API.</p>
         <p>Independent project; not affiliated with Google. <a href="https://github.com/srikanthlogic/PlayPulse">github.com/srikanthlogic/PlayPulse</a></p>
       </div>
     </div>

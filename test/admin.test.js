@@ -25,10 +25,20 @@ import {
   MeUsageSchema
 } from '../lib/schemas.js';
 import router, { errorHandler } from '../lib/index.js';
-import adminRouter, { adminPageHandler } from '../lib/admin.js';
+import adminRouter, { adminPageHandler, adminTokenIssue, adminConfigured } from '../lib/admin.js';
 import { breakerConfig, recordFailure, resetBreaker } from '../lib/breaker.js';
 
 const ADMIN_TOKEN = 'test-admin-token-0123456789';
+
+test('#294 adminTokenIssue rejects a short configured token only', () => {
+  assert.equal(adminTokenIssue({}), null);
+  assert.equal(adminTokenIssue({ GPLAY_ADMIN_TOKEN: '' }), null);
+  assert.match(adminTokenIssue({ GPLAY_ADMIN_TOKEN: 'too-short' }), /GPLAY_ADMIN_TOKEN/);
+  assert.equal(adminTokenIssue({ GPLAY_ADMIN_TOKEN: 'x'.repeat(16) }), null);
+  assert.equal(adminTokenIssue({ GPLAY_ADMIN_TOKEN: ADMIN_TOKEN }), null);
+  assert.equal(adminConfigured({}), false);
+  assert.equal(adminConfigured({ GPLAY_ADMIN_TOKEN: ADMIN_TOKEN }), true);
+});
 const SCRYPT_KEYLEN = 32;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));

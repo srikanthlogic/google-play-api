@@ -9,7 +9,7 @@
 # them.
 # =============================================================================
 
-FROM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS deps
+FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
@@ -22,12 +22,12 @@ COPY docs ./docs
 COPY LICENSE NOTICE ./
 RUN mkdir -p openapi && npm run generateoas
 
-FROM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS runtime
+FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS runtime
 LABEL maintainer="Srikanth <srikanth@cashlessconsumer.in>" \
       version="0.0.1" \
-      description="Docker image for running PlayPulse (Google Play sentiment API)" \
+      description="Docker image for running PlayPulse — Pulse of apps" \
       org.opencontainers.image.title="PlayPulse" \
-      org.opencontainers.image.description="Google Play sentiment API: reviews, ratings and listings as REST + GraphQL" \
+      org.opencontainers.image.description="PlayPulse: Google Play reviews, ratings, listings and change history as REST + GraphQL" \
       org.opencontainers.image.version="0.0.1" \
       org.opencontainers.image.vendor="Cashless Consumer" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \

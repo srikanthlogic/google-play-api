@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Roadmap — PlayPulse</title>
-  <meta name="description" content="Release milestones, the shipped SaaS rungs R0–R3, and the active 0.0.2 operability milestone." />
+  <meta name="description" content="Release milestones, the shipped SaaS rungs R0–R3, and the active 0.0.3 customer journey milestone." />
   <link rel="stylesheet" href="/docs/css/style.css" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3530'/%3E%3Cpolyline points='8,36 22,36 28,20 36,48 42,36 56,36' fill='none' stroke='%2335b08f' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link rel="alternate" type="text/plain" href="/llms.txt" title="PlayPulse agent guide" />
@@ -13,7 +13,7 @@
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="/" aria-label="PlayPulse home"><span class="brand-name">Play<span class="accent">Pulse</span></span><span class="brand-sub">Google Play sentiment API</span></a>
+      <a class="brand" href="/" aria-label="PlayPulse home"><span class="brand-name">Play<span class="accent">Pulse</span></span><span class="brand-sub">Pulse of apps</span></a>
       <nav aria-label="Primary">
       <a data-nav="product" href="/">Product</a>
       <a data-nav="business" href="/docs/business.html">Business</a>
@@ -89,20 +89,29 @@
       <li><span class="tag">shipped</span> ETag / conditional requests — <time datetime="2026-12-10">2026-12-10</time></li>
     </ul>
 
-    <h2 id="active-0-0-2">Active — 0.0.2 Operability &amp; trust <span class="tag">current</span></h2>
-    <p>Due <time datetime="2026-12-28">2026-12-28</time>. No new product surface — make what is already live observable and honest.</p>
+    <h2 id="shipped-0-0-2">Shipped — 0.0.2 Operability &amp; trust <span class="tag">shipped</span></h2>
+    <p>History cold-start (#258), public status page (#153), operator log retention (#259),
+      admin console follow-ups (#229), secrets inventory + rotation runbook (#155),
+      <code>TECHNICAL_DEBT.md</code> live index (#260), docs truth-up (#261) and
+      release v0.0.2 (#262).</p>
+
+    <h2 id="active-0-0-3">Active — 0.0.3 Customer journey <span class="tag">current</span></h2>
+    <p>Due <time datetime="2026-12-28">2026-12-28</time>. Make the path from first look to a funded API key coherent, self-serve and honest.</p>
     <ul>
-      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/258">#258</a> History cold-start: seed a baseline and report coverage</li>
-      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/153">#153</a> Public status page backed by <code>/v2/health</code> (G4)</li>
-      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/259">#259</a> Operator log retention: sink decision + triage runbook</li>
-      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/229">#229</a> Admin console usage panel, usage-param validation, breaker health probe</li>
-      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/155">#155</a> Secrets inventory + rotation runbook (G3)</li>
-      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/260">#260</a> <code>TECHNICAL_DEBT.md</code> rewrite as a live index</li>
-      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/261">#261</a> Docs truth-up to the shipped SaaS surface</li>
-      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/262">#262</a> Release v0.0.2: bump, changelog, tag, verified deploy</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/285">#285</a> Brand tagline "Pulse of apps" and brand sweep</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/286">#286</a> Dashboard branding: styled shell, favicon, nav, no unauthenticated flash</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/287">#287</a> Pricing page: plans first, credit-cost detail tucked below</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/288">#288</a> Signup funnel: branded WorkOS fallback and recoverable signup cap</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/289">#289</a> Self-serve key lifecycle: revoke and rotate from API + dashboard</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/290">#290</a> Dashboard XLM top-up form and invoice list</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/291">#291</a> 402 recovery: signup/top-up links in the problem body</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/292">#292</a> Customer docs truth-up: <code>/v2/me</code> surface, weekly spend, CLI flags, billing split</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/293">#293</a> Configure auth in prod: pin auth mode + per-app secrets runbook</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/294">#294</a> Auth-state visibility in health/status and fail-closed config checks</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/295">#295</a> Release v0.0.3: bump, changelog, tag, verified deploy</li>
     </ul>
 
-    <h2>Next — parked for after 0.0.2 <span class="tag">later</span></h2>
+    <h2>Next — parked for after 0.0.3 <span class="tag">later</span></h2>
     <ul>
       <li>R4 reliability at scale: log aggregation beyond the 0.0.2 sink, egress pool in production, 30-day breaker/latency proof</li>
       <li>Stripe subscriptions and card invoices (crypto already covers top-ups)</li>
@@ -158,7 +167,7 @@
         </div>
       </div>
       <div class="footer-base">
-        <p>PlayPulse &mdash; Google Play reviews, ratings and listings as an API. Hear every review.</p>
+        <p>PlayPulse &mdash; Pulse of apps. Google Play reviews, ratings, listings and change history as an API.</p>
         <p>Independent project; not affiliated with Google. <a href="https://github.com/srikanthlogic/PlayPulse">github.com/srikanthlogic/PlayPulse</a></p>
       </div>
     </div>

@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 
 import Express from 'express';
 
-import { verifyWebhookSignature } from '../lib/workos.js';
+import { verifyWebhookSignature, workosCookiePasswordIssue, workosConfigIssue } from '../lib/workos.js';
 import {
   provisionOrgForWorkosUser,
   suspendOrgKeysForWorkosUser,
@@ -27,6 +27,15 @@ function sign({ timestampMs = 1700000000000, body, secret }) {
 }
 
 const SECRET = 'whsec_test-webhook-secret-0123456789';
+
+test('#294 workosCookiePasswordIssue rejects a short configured password only', () => {
+  assert.equal(workosCookiePasswordIssue({}), null);
+  assert.equal(workosCookiePasswordIssue({ WORKOS_COOKIE_PASSWORD: '' }), null);
+  assert.match(workosCookiePasswordIssue({ WORKOS_COOKIE_PASSWORD: 'short-secret' }), /WORKOS_COOKIE_PASSWORD/);
+  assert.notEqual(workosCookiePasswordIssue({ WORKOS_COOKIE_PASSWORD: 'x'.repeat(31) }), null);
+  assert.equal(workosCookiePasswordIssue({ WORKOS_COOKIE_PASSWORD: 'x'.repeat(32) }), null);
+  assert.notEqual(workosConfigIssue({ WORKOS_COOKIE_PASSWORD: 'short' }), null);
+});
 
 test('webhook signatures verify for a correctly signed payload', () => {
   const body = JSON.stringify({ id: 'evt_1', event: 'user.created', data: { id: 'user_1' } });
