@@ -116,7 +116,7 @@ export class PlayPulseClient {
         return { status: res.status, headers: res.headers, body: text ? JSON.parse(text) : null };
       }
 
-      let problem = null;
+      let problem;
       try { problem = await res.json(); } catch { problem = null; }
 
       if (res.status === 402) throw new CreditsExhaustedError(problem);
@@ -162,7 +162,7 @@ export class PlayPulseClient {
     });
     const creditsHeader = res.headers.get('x-credits-charged');
     if (!res.ok) {
-      let problem = null;
+      let problem;
       try { problem = await res.json(); } catch { problem = null; }
       this.record({ method: 'GET', path: url.pathname, status: res.status, latencyMs: Date.now() - started, credits: creditsHeader ? Number(creditsHeader) : null, attempt: 1 });
       if (res.status === 402) throw new CreditsExhaustedError(problem);
