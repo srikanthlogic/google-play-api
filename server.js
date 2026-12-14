@@ -12,10 +12,11 @@ import morgan from 'morgan';
 import cors from 'cors';
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 
-import { authenticate, ipSaltIssue } from './lib/middleware/auth.js';
+import { authenticate, authMode, ipSaltIssue } from './lib/middleware/auth.js';
+import { bootConfigIssues, storageOffWarning } from './lib/bootConfig.js';
 import { chargeCredits } from './lib/middleware/credits.js';
 import { corsOptionsForRequest } from './lib/cors.js';
-import { getStore } from './lib/store/index.js';
+import { getStore, storageDriver } from './lib/store/index.js';
 import { startRefillScheduler } from './lib/refillScheduler.js';
 import { createAuthRouter, createWebhookRouter, dashboardSession } from './lib/workosRoutes.js';
 import logger from './lib/logger.js';
@@ -145,13 +146,23 @@ app.get('/v2/readyz', async function (req, res, _next) {
   const store = getStore();
   if (!store) {
     // Readiness means "can serve /v2", not "has a database": scraping works
-    // without storage, auth and metering simply stand down.
-    res.json({ status: 'ready', storage: 'off' });
+    // without storage, auth and metering simply stand down. The 200 stays so
+    // storage-less deploys remain healthy, but the body says so loudly (#294).
+    res.json({
+      status: 'ready',
+      storage: 'off',
+      auth: { mode: authMode(), enforced: false },
+      warning: 'Storage disabled: /v2 authentication and credit metering are off'
+    });
     return;
   }
   try {
     await store.one('SELECT 1 AS ok');
-    res.json({ status: 'ready', storage: 'postgres' });
+    res.json({
+      status: 'ready',
+      storage: 'postgres',
+      auth: { mode: authMode(), enforced: authMode() !== 'off' }
+    });
   } catch (err) {
     res.status(503).json({ status: 'degraded', storage: 'unreachable', detail: err.message });
   }
@@ -254,6 +265,17 @@ app.use((err, req, res, _next) => {
 async function boot() {
   let scheduler = null;
   const store = getStore();
+
+  // #294: fail closed on invalid auth mode (regardless of storage), weak
+  // WorkOS cookie password, short admin token, or required-auth-without-store.
+  const configIssues = bootConfigIssues({ storageEnabled: Boolean(store) });
+  if (configIssues.length) {
+    for (const issue of configIssues) {
+      logger.fatal(`Refusing to boot: ${issue}`);
+    }
+    process.exit(1);
+  }
+
   if (store) {
     // Fail closed: storage-on deploys hash client IPs under GPLAY_IP_SALT for
     // anonymous metering; a weak/absent salt is a misconfiguration, not a
@@ -264,7 +286,7 @@ async function boot() {
       process.exit(1);
     }
     await store.migrate();
-    logger.info(`Store ready (${process.env.GPLAY_STORE || (process.env.DATABASE_URL ? 'postgres' : 'off')})`);
+    logger.info(`Store ready (${storageDriver()})`);
     // Weekly credits land automatically; the refill is idempotent, so this
     // is safe across restarts and multiple machines. GPLAY_REFILL_SCHEDULER=off
     // hands the job to an external scheduler (scripts/weekly-refill.mjs).
@@ -272,7 +294,11 @@ async function boot() {
       scheduler = startRefillScheduler();
     }
   } else {
-    logger.warn('Storage disabled (GPLAY_STORE=off): /v2 auth and credit metering are off');
+    const warning = storageOffWarning();
+    logger.warn(
+      { storage: warning.storage, authMode: warning.authMode },
+      warning.message
+    );
   }
 
   const server = app.listen(port, () => {

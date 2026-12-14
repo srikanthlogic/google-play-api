@@ -92,7 +92,9 @@
     <table>
       <tr><th>Method</th><th>Path</th><th>Description</th></tr>
       <tr><td>GET</td><td><code>/healthz</code></td><td>Liveness probe (<code>200 {"status":"ok"}</code>).</td></tr>
-      <tr><td>GET</td><td><code>/status</code> · <code>/status.json</code></td><td>Public status page and its JSON twin, backed by the live upstream probe. <code>200</code> when operational, <code>503</code> when degraded. No key, no credits.</td></tr>
+      <tr><td>GET</td><td><code>/v2/readyz</code></td><td>Readiness plus auth state. With storage: <code>{"status":"ready","storage":"postgres","auth":{"mode":"…","enforced":true}}</code>. Storage off still answers <code>200</code> with <code>storage:"off"</code>, <code>auth.enforced:false</code> and an explicit <code>warning</code> that /v2 auth and metering are off.</td></tr>
+      <tr><td>GET</td><td><code>/v2/health</code></td><td>Deep health snapshot (instant, or <code>?probe=true</code> for a live upstream fetch). Includes an <code>auth</code> block (<code>mode</code>, <code>storage</code>, <code>workosConfigured</code>, <code>adminConfigured</code>, <code>enforced</code>) — modes/flags only, never secrets.</td></tr>
+      <tr><td>GET</td><td><code>/status</code> · <code>/status.json</code></td><td>Public status page and its JSON twin, backed by the live upstream probe. <code>200</code> when operational, <code>503</code> when degraded (including storage off or unenforced auth). No key, no credits.</td></tr>
       <tr><td>GET</td><td><code>/api-docs</code></td><td>Swagger UI.</td></tr>
       <tr><td>GET</td><td><code>/openapi.json</code></td><td>OpenAPI 3.1 spec.</td></tr>
       <tr><td>GET</td><td><code>/docs</code></td><td>Documentation microsite (this site).</td></tr>

@@ -7,7 +7,7 @@ import { EventEmitter } from 'node:events';
 
 import { getStore, resetStore } from '../lib/store/index.js';
 import { createSchema, skipWithoutDb } from './helpers/db.js';
-import { authenticate, isMeteredPath, today, clearKeyVerifyCache } from '../lib/middleware/auth.js';
+import { authenticate, authModeIssue, isMeteredPath, today, clearKeyVerifyCache } from '../lib/middleware/auth.js';
 import { chargeCredits } from '../lib/middleware/credits.js';
 import { grantCredits } from '../lib/ledger.js';
 
@@ -107,6 +107,16 @@ async function run(middleware, req) {
   });
   return { res, nextCalled, nextError };
 }
+
+test('#294 authModeIssue accepts unset/valid modes and rejects bogus values', () => {
+  assert.equal(authModeIssue({}), null);
+  assert.equal(authModeIssue({ GPLAY_AUTH_MODE: '' }), null);
+  assert.equal(authModeIssue({ GPLAY_AUTH_MODE: 'optional' }), null);
+  assert.equal(authModeIssue({ GPLAY_AUTH_MODE: ' REQUIRED ' }), null);
+  assert.equal(authModeIssue({ GPLAY_AUTH_MODE: 'Off' }), null);
+  assert.match(authModeIssue({ GPLAY_AUTH_MODE: 'bogus' }), /GPLAY_AUTH_MODE/);
+  assert.match(authModeIssue({ GPLAY_AUTH_MODE: 'enabled' }), /off, optional, required/);
+});
 
 test('/v2 health endpoints are never metered or authenticated', () => {
   assert.equal(isMeteredPath('/v2/healthz'), false);
