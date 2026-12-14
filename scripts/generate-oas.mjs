@@ -505,9 +505,9 @@ function main () {
   const spec = {
     openapi: '3.1.0',
     info: {
-      title: 'Google Play API',
+      title: 'PlayPulse API',
       version: '2.0.0',
-      description: 'REST API over Google Play Store data. Every path below is served under `/v2/` (canonical, RFC 9457 errors) and under `/api/` (v1 legacy shape, deprecated — Sunset header announces retirement), except the `/admin/*` operations, which exist only under `/v2/`. Generated from zod schemas in `lib/schemas.js`.',
+      description: 'PlayPulse — Pulse of apps: Google Play reviews, ratings, listings and change history as REST + GraphQL. REST API over Google Play Store data. Every path below is served under `/v2/` (canonical, RFC 9457 errors) and under `/api/` (v1 legacy shape, deprecated — Sunset header announces retirement), except the `/admin/*` operations, which exist only under `/v2/`. Generated from zod schemas in `lib/schemas.js`.',
       license: { name: 'MIT' }
     },
     servers: [
