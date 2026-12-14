@@ -16,6 +16,7 @@ mock.module('@mradex77/google-play-scraper', {
 const { buildStatusView, renderStatusPage, getStatusView, resetStatusCache, statusJsonHandler, statusPageHandler } =
   await import('../lib/status.js');
 const { resetBreaker, recordFailure, breakerConfig } = await import('../lib/breaker.js');
+const { resetStore } = await import('../lib/store/index.js');
 
 beforeEach(() => {
   resetStatusCache();
@@ -140,16 +141,38 @@ before(async () => {
 after(() => new Promise((resolve) => server.close(resolve)));
 
 test('#153/#294: GET /status.json reports the probe plus storage-off auth state', async () => {
-  const res = await fetch(base + '/status.json');
-  assert.equal(res.status, 200);
-  const body = await res.json();
-  assert.deepEqual(body.probe, { ok: true });
-  assert.equal(body.auth.storage, 'off');
-  assert.equal(body.auth.mode, 'optional');
-  assert.equal(body.components.find((c) => c.name === 'Upstream scraper').status, 'operational');
-  assert.equal(body.components.find((c) => c.name === 'Storage').status, 'degraded');
-  assert.equal(body.components.find((c) => c.name === 'Auth').status, 'degraded');
-  assert.equal(body.status, 'degraded');
+  // CI sets DATABASE_URL and GPLAY_AUTH_MODE=off for the server suites; this
+  // case explicitly asserts the storage-off/optional default, so pin it here
+  // rather than depending on the ambient environment.
+  const saved = {
+    GPLAY_STORE: process.env.GPLAY_STORE,
+    DATABASE_URL: process.env.DATABASE_URL,
+    GPLAY_AUTH_MODE: process.env.GPLAY_AUTH_MODE
+  };
+  process.env.GPLAY_STORE = 'off';
+  delete process.env.DATABASE_URL;
+  delete process.env.GPLAY_AUTH_MODE;
+  resetStore();
+  resetStatusCache();
+  try {
+    const res = await fetch(base + '/status.json');
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.deepEqual(body.probe, { ok: true });
+    assert.equal(body.auth.storage, 'off');
+    assert.equal(body.auth.mode, 'optional');
+    assert.equal(body.components.find((c) => c.name === 'Upstream scraper').status, 'operational');
+    assert.equal(body.components.find((c) => c.name === 'Storage').status, 'degraded');
+    assert.equal(body.components.find((c) => c.name === 'Auth').status, 'degraded');
+    assert.equal(body.status, 'degraded');
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    resetStore();
+    resetStatusCache();
+  }
 });
 
 test('#153: GET /status reflects an injected upstream failure with a 503', async () => {
