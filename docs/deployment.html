@@ -138,6 +138,143 @@ flyctl apps restart gplayapiv2   # or redeploy the image</code></pre>
       <code>/admin</code> console after the cutover.
     </p>
 
+    <h2 id="secrets">Secrets inventory &amp; rotation</h2>
+    <p>
+      Deployment secrets live only in <strong>Fly secrets</strong>
+      (<code>flyctl secrets list -a &lt;app&gt;</code>) — never in the repository,
+      never in an image layer, never in a <code>fly.*.toml</code> <code>[env]</code>
+      block. <code>.env.sample</code> carries placeholders only, and a unit test
+      fails the build if a real-looking value is ever committed there. Values are
+      write-only through the CLI (only a digest is readable), so there is no
+      "read the secret back" step in any recipe below.
+    </p>
+    <table>
+      <tr><th>Secret</th><th>Gates</th><th>Rotate</th><th>What breaks during rotation</th></tr>
+      <tr>
+        <td><code>DATABASE_URL</code></td>
+        <td>Orgs, API keys, ledger, usage, audit (Neon)</td>
+        <td>90 days, or immediately on suspected leak</td>
+        <td>Nothing, if the new role is created before the switch.</td>
+      </tr>
+      <tr>
+        <td><code>GPLAY_ADMIN_TOKEN</code></td>
+        <td><code>/v2/admin/*</code> and the <code>/admin</code> console</td>
+        <td>90 days, or when an operator leaves</td>
+        <td>Admin surface answers <code>401</code> until the new token is pasted into the console.</td>
+      </tr>
+      <tr>
+        <td><code>GPLAY_IP_SALT</code></td>
+        <td>HMAC of client IPs for the anonymous credit bucket</td>
+        <td>Yearly, or on suspected leak</td>
+        <td>Anonymous buckets re-key: keyless callers get a fresh daily allowance. No stored data is invalidated.</td>
+      </tr>
+      <tr>
+        <td><code>WORKOS_API_KEY</code></td>
+        <td>WorkOS AuthKit calls (<code>/auth/*</code>, <code>/dashboard</code>)</td>
+        <td>90 days</td>
+        <td>Login fails <code>503 WORKOS_NOT_CONFIGURED</code> / upstream 401 until the new key is live.</td>
+      </tr>
+      <tr>
+        <td><code>WORKOS_CLIENT_ID</code></td>
+        <td>The OAuth client behind the redirect URI</td>
+        <td>Only with a new WorkOS environment</td>
+        <td>Callback URI must be re-registered in WorkOS first, or login loops.</td>
+      </tr>
+      <tr>
+        <td><code>WORKOS_COOKIE_PASSWORD</code></td>
+        <td>Seals the dashboard session cookie (≥32 chars)</td>
+        <td>Yearly, or on suspected leak</td>
+        <td>Every dashboard session is invalidated; users re-login. API keys are unaffected.</td>
+      </tr>
+      <tr>
+        <td><code>WORKOS_WEBHOOK_SECRET</code></td>
+        <td>Signature check on <code>POST /webhooks/workos</code></td>
+        <td>With the WorkOS endpoint secret</td>
+        <td>Webhooks answer <code>401</code> (and org deletion/last-member suspension stalls) until both sides agree.</td>
+      </tr>
+      <tr>
+        <td><code>XLM_ADDRESS</code></td>
+        <td>Receiving account for XLM top-ups (not a secret value, but the key to funds)</td>
+        <td>Never casually — see below</td>
+        <td>Invoices already issued carry a memo to the old address; reconcile before switching.</td>
+      </tr>
+      <tr>
+        <td><code>SENTRY_DSN</code></td>
+        <td>Optional error reporting on the production app</td>
+        <td>With the Sentry project key</td>
+        <td>Nothing customer-visible; errors simply stop being reported.</td>
+      </tr>
+    </table>
+    <p>
+      <strong>Customer API keys are data, not deployment secrets.</strong> They are
+      stored as scrypt hashes in Postgres and rotated with the operator CLI, not
+      with <code>flyctl</code>: <code>npm run apikey -- rotate --org … --name …</code>
+      issues a successor key and keeps the old one valid for the documented grace
+      window. <code>npm run apikey -- revoke</code> ends it immediately.
+    </p>
+
+    <h3>Recipe: database credential</h3>
+    <p>
+      Rotate without downtime by creating the new password (or a new Neon role)
+      first, switching the secret, then revoking the old one:
+    </p>
+<pre><code># 1. Neon SQL editor: ALTER ROLE app_user WITH PASSWORD '&lt;new&gt;';  (old password still works via a second role if you need overlap)
+flyctl secrets set DATABASE_URL="postgres://app_user:&lt;new&gt;@&lt;direct-host&gt;/neondb?sslmode=verify-full" -a gplayapiv2
+flyctl apps restart gplayapiv2            # secrets set usually rolls machines; verify either way
+curl -fsS https://gplayapiv2.fly.dev/v2/readyz | jq .   # {"status":"ready","storage":"postgres"}
+# 2. Only then drop the old role / password in Neon.</code></pre>
+
+    <h3>Recipe: admin token</h3>
+<pre><code>NEW=$(openssl rand -base64 36)
+flyctl secrets set GPLAY_ADMIN_TOKEN="$NEW" -a gplayapiv2
+# Verify the old token is dead, then paste the new one into /admin
+curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $OLD" https://gplayapiv2.fly.dev/v2/admin/health   # 401</code></pre>
+
+    <h3>Recipe: anonymous IP salt</h3>
+    <p>
+      The salt only keys the anonymous daily bucket, so rotation is a one-command
+      operation with no data migration. This is the rotation exercised
+      end-to-end below.
+    </p>
+<pre><code>flyctl secrets set GPLAY_IP_SALT="$(openssl rand -hex 32)" -a gplayapidev
+curl -fsS https://gplayapidev.fly.dev/healthz        # {"status":"ok"}
+curl -fsS https://gplayapidev.fly.dev/v2/readyz | jq .storage   # "postgres"</code></pre>
+
+    <h3>Recipe: WorkOS set</h3>
+    <ol>
+      <li>In the WorkOS dashboard create a new API key, and copy the new webhook
+        signing secret from the endpoint you are rotating.</li>
+      <li><code>flyctl secrets set WORKOS_API_KEY=… WORKOS_WEBHOOK_SECRET=… -a gplayapiv2</code>.
+        Both keys are accepted by WorkOS during its own overlap window.</li>
+      <li>If <code>WORKOS_COOKIE_PASSWORD</code> is also rotating, expect every
+        dashboard session to drop once — announce it, then confirm
+        <code>GET /auth/login</code> still redirects to WorkOS.</li>
+      <li>Delete the old key and webhook secret in the WorkOS dashboard.</li>
+    </ol>
+
+    <h3>Recipe: XLM receiving address</h3>
+    <p>
+      Address changes are a funds operation, not a secret rotation. Stop
+      <code>npm run watch:xlm</code>, drain and reconcile every open invoice
+      (memorised payments to the old address are still credited by the watcher),
+      point <code>XLM_ADDRESS</code> at the new account, then restart the watcher.
+      Never run two watchers against two addresses at once — the idempotency key
+      is the transaction hash, not the address.
+    </p>
+
+    <h3>Verified end-to-end</h3>
+    <p>
+      <time datetime="2026-12-14">2026-12-14</time> — rotated
+      <code>GPLAY_IP_SALT</code> on the staging app <code>gplayapidev</code> with
+      the salt recipe above: the secret changed, machines rolled, and
+      <code>/healthz</code> plus <code>/v2/readyz</code>
+      (<code>{"status":"ready","storage":"postgres"}</code>) answered green
+      afterwards. The token and database recipes are the identical
+      <code>flyctl secrets set</code> &rarr; roll &rarr; verify sequence, but
+      have not yet been rehearsed against production — do that at the first
+      scheduled rotation, not during an incident.
+    </p>
+
     <h2>Database</h2>
     <p>The ledger lives in PostgreSQL (Neon). Migrations apply on boot from
       <code>lib/store/migrations/</code> and are guarded by a
