@@ -90,6 +90,7 @@
     <table>
       <tr><th>Method</th><th>Path</th><th>Description</th></tr>
       <tr><td>GET</td><td><code>/healthz</code></td><td>Liveness probe (<code>200 {"status":"ok"}</code>).</td></tr>
+      <tr><td>GET</td><td><code>/status</code> · <code>/status.json</code></td><td>Public status page and its JSON twin, backed by the live upstream probe. <code>200</code> when operational, <code>503</code> when degraded. No key, no credits.</td></tr>
       <tr><td>GET</td><td><code>/api-docs</code></td><td>Swagger UI.</td></tr>
       <tr><td>GET</td><td><code>/openapi.json</code></td><td>OpenAPI 3.1 spec.</td></tr>
       <tr><td>GET</td><td><code>/docs</code></td><td>Documentation microsite (this site).</td></tr>

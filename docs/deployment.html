@@ -82,6 +82,7 @@
       <tr><td><code>BATCH_DEFAULT_CONCURRENCY</code></td><td><code>5</code></td><td>Default concurrency for POST /apps/batch when the body omits it.</td></tr>
       <tr><td><code>PERF_COMPRESSION</code></td><td>on</td><td>Set <code>off</code> to disable gzip response compression (default on after live A/B; see Throttling).</td></tr>
       <tr><td><code>GPLAY_REFILL_SCHEDULER</code></td><td>(on)</td><td>Set <code>off</code> to run <code>scripts/weekly-refill.mjs</code> externally instead of in-process.</td></tr>
+      <tr><td><code>STATUS_INCIDENT</code></td><td>— (unset)</td><td>Active incident note shown on <a href="#status-page"><code>/status</code></a> and <code>/status.json</code>; unset means “No active incidents.”</td></tr>
     </table>
 
     <h2 id="operator-console">Operator console</h2>
@@ -159,6 +160,24 @@ docker run -p 3000:3000 -e COUNTRY_OF_QUERY=IN google-play-api</code></pre>
       <code>GET /healthz</code> returns <code>200 {"status":"ok"}</code>.
       The Docker <code>HEALTHCHECK</code> and Fly deployments use this
       endpoint.
+    </p>
+    <h2 id="status-page">Public status page</h2>
+    <p>
+      <code>GET /status</code> is a public, unauthenticated page backed by the
+      same live upstream probe as <code>GET /v2/health?probe=true</code>. It
+      reports overall status, the API and upstream scraper components, and any
+      incident note, with a machine-readable twin at
+      <code>GET /status.json</code>. The page answers <code>200</code> when
+      operational and <code>503</code> when degraded (probe failure or an open
+      upstream circuit breaker); the probe result is memoised for 15&nbsp;s so
+      the page cannot become an upstream load generator.
+    </p>
+    <p>
+      Set <code>STATUS_INCIDENT</code> on the deployment to surface an active
+      incident note ("Elevated 504s — investigating"); unset means “No active
+      incidents.” Point Better Stack / Uptime Kuma at <code>/status.json</code>
+      if you want external alerting — the JSON shape is
+      <code>{ status, checkedAt, probe, components[] , incidents[] }</code>.
     </p>
   </main>
 
