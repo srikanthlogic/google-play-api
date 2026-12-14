@@ -155,7 +155,7 @@ jobs:
         uses: superfly/flyctl-actions/setup-flyctl@master
 
       - name: Cache Flyctl binary
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.fly
           key: ${{ runner.os }}-flyctl-v2
