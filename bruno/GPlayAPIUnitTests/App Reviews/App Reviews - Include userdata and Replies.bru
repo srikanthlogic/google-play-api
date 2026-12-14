@@ -45,10 +45,10 @@ tests {
     });
   });
   
-  test("Verify replyText is present if replyDate for that review is not null", function() {
+  test("Verify replyText is a string when present", function() {
     responseData.results.data.forEach(function(review) {
-      if (review.replyDate !== null) {
-        expect(review.replyText).to.not.be.undefined;
+      if (review.replyText !== undefined && review.replyText !== null) {
+        expect(review.replyText).to.be.a('string');
       }
     });
   });

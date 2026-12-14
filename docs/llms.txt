@@ -1,0 +1,165 @@
+# PlayPulse — Google Play sentiment API
+
+> PlayPulse turns public Google Play data — app listings, star ratings and
+> user reviews — into structured JSON for product, support and research
+> agents. The API returns review text, scores, dates, devices and developer
+> replies; sentiment scoring itself is your job, not the API's.
+>
+> Canonical base path is `/v2/`. `/api/` is the frozen, deprecated v1 mount
+> of the same router (legacy error shape, Sunset Aug 2027). Agent code
+> should always use `/v2/`.
+
+Base URLs (production):
+
+- API: https://gplayapiv2.fly.dev/v2
+- OpenAPI 3.1 (machine-readable source of truth): https://gplayapiv2.fly.dev/openapi.json
+- Interactive reference: https://gplayapiv2.fly.dev/api-docs
+- GraphQL: POST https://gplayapiv2.fly.dev/v2/graphql (browser opens GraphiQL; introspection enabled)
+- This guide: https://gplayapiv2.fly.dev/llms.txt (also at /.well-known/llms.txt)
+- Human docs: https://gplayapiv2.fly.dev/docs/ — developer guide at /docs/developers.html
+- Sign up / dashboard (humans only): https://gplayapiv2.fly.dev/auth/login and /dashboard
+
+Before writing client code, fetch /openapi.json and validate every
+parameter against it. On /v2/, unknown query parameters return 400.
+
+## Authentication
+
+Send a key as `Authorization: Bearer gpa_<prefix>_<secret>` or `X-API-Key:`.
+API keys are the machine credential; dashboard sessions (WorkOS) are for
+humans and only work on `GET|POST /v2/me/*`. Never print or log the key.
+
+- Free account: sign up in the dashboard, create a key under API keys —
+  the full secret is shown exactly once. Only its scrypt hash is stored;
+  a lost key must be revoked and recreated by a human.
+- Anonymous callers (no key) get 100 credits/day per IP (salted hash).
+- Check balance before spending: `GET /v2/me/credits` (free).
+
+## Credits and rate limits
+
+Every response carries `X-Credits-Charged` with the amount ACTUALLY
+deducted (0 on errors and 304s). Errors (4xx/5xx) are never charged;
+a `304` conditional response costs 0. Every response also carries
+`X-Request-Id` (honoured if you send one); problem bodies include it
+as `requestId`. `Server-Timing` breaks down cache outcome and upstream
+duration on JSON responses.
+
+- 1 credit: app details, search, suggest, similar, permissions, data
+  safety, one reviews page, availability, lists, developer apps.
+- Batch app details: 1 per requested app (minimum 1).
+- Streaming reviews export: 5 flat, however much you read.
+- GraphQL: max(2, number of expensive root fields) — each aliased
+  `app(...)` counts separately, capped at 20 per query.
+- Free (0): `/v2/me/*`, history/changes, categories, collections, health.
+
+Plans (per-minute ceiling `X-RateLimit-Plan` / `RateLimit-*` headers):
+Free 5,000 credits/week (balance cap 20,000), 10 req/min, 2 keys;
+Pro 50,000/week, 60/min, 10 keys; Scale 500,000/week, 300/min, 50 keys.
+Balance never expires; the free grant refills weekly. Credit pricing is
+being revised — the live table is at /docs/pricing.html.
+
+## Errors and recovery — read this before looping
+
+All errors are RFC 9457 `application/problem+json`:
+`{type, title, status, detail, code?, retryAfter?, requestId?}`.
+
+| Status | Meaning | Agent behaviour |
+|---|---|---|
+| 400 `VALIDATION_ERROR` | Bad or unknown parameter | Fix the request against /openapi.json; do not retry unchanged |
+| 401 `UNAUTHORIZED` | Missing/invalid key | Stop. Check the key env var; a human may need to rotate it |
+| 402 `INSUFFICIENT_CREDITS` | Balance cannot cover this call | Stop and report the balance from `GET /v2/me/credits`. Do NOT retry until funded (weekly grant or top-up) |
+| 402 `ANONYMOUS_QUOTA_EXHAUSTED` | Keyless daily pool spent | Stop, or ask the human for a key |
+| 403 `KEY_REVOKED` | Key revoked | Stop. A human must create a new key in the dashboard |
+| 404 | App not found, or geo-restricted to this storefront | Try another `country=` if localisation fits the task; otherwise report not-found |
+| 429 `RATE_LIMITED` | Plan req/min ceiling | Wait `Retry-After` seconds, backoff, retry |
+| 504 `UPSTREAM_TIMEOUT` | Play Store slow | Wait `Retry-After`, bounded exponential backoff, then report |
+
+Safe retries: send an `Idempotency-Key` header on POSTs (`/apps/batch`,
+`/v2/me/keys`, `/v2/me/topup`) — a retried request is charged once.
+Conditional requests: send `If-None-Match` with the returned strong ETag;
+`304` is free and empty.
+
+## Request essentials
+
+- Localization: `country` (ISO alpha-2, default US) and `lang` (ISO 639-1,
+  default en) on most reads. Invalid values → 400 on /v2/.
+- Sparse projection: `?fields=title,score,url` on app details. Unknown
+  field → 400 listing the whitelist. (Projection saves bandwidth only;
+  the server still fetches the full upstream payload.)
+- Reviews: `sort=newest|rated|helpful`, `score=1..5`,
+  `device=mobile|tablet|watch|chromebook|tv`, `num` page size,
+  `nextPaginationToken` cursor. Privacy-friendly by default: user data
+  and developer replies only with explicit `userdata=true&replies=true`.
+- Cursor search/developer apps: `pageSize` + `cursor`; response carries
+  `nextToken` — pass it back as `?cursor=` for the next page.
+- Batch details: `POST /v2/apps/batch` with `{"appIds": [...], "concurrency": 1-20}`,
+  max 20 ids, per-app settled results.
+
+## Endpoint catalog (all under /v2/, 1 credit unless noted)
+
+- `GET /apps/{appId}` — app details (`?country=&lang=&fields=`)
+- `GET /apps?q=` — search · `GET /apps/search?q=&pageSize=&cursor=` — cursor search
+- `GET /suggest?q=` — autocomplete
+- `GET /apps/{appId}/similar` — similar apps
+- `GET /apps/{appId}/reviews` — paged reviews (filters above)
+- `GET /apps/{appId}/reviews/export` — NDJSON (default) or `?format=csv` stream, 5 credits;
+  identity fields (`userName`/`userImage`) only with `?userdata=true`
+- `GET /apps/{appId}/permissions` (`?short=true` → name strings only)
+- `GET /apps/{appId}/datasafety` · `GET /apps/{appId}/availability?countries=US,DE` (max 30)
+- `POST /apps/batch` — details for up to 20 apps in one call
+- `GET /apps/{appId}/history` · `GET /apps/{appId}/changes?since=YYYY-MM-DD` — 0 credits
+- `GET /developers/{devId}` · `GET /developers/{devId}/apps?pageSize=&cursor=`
+- `GET /apps?collection=TOP_FREE&category=GAME&num=` — charts/lists (max 200)
+- `GET /categories` · `GET /collections` — 0 credits
+- `GET /health` (?`probe=true` for a live upstream fetch) — 0 credits
+- `GET /me/credits` · `GET /me/usage?from=&to=&groupBy=endpoint|day|key` · `GET|POST /me/keys` — 0 credits
+- `POST /me/topup` (free to request an XLM invoice) · `GET /me/invoices`
+
+Unknown query parameters → 400 on /v2/. Responses are zod-validated
+before sending; field sets are described by /openapi.json.
+
+## GraphQL
+
+`POST /v2/graphql` exposes the same read surface: `app`, `apps` (batch as
+an `AppOk | AppError` union), `search`/`developerApps` (cursor via
+`nextToken`), `list`, `similar`, `reviews` (sort/score/device enums,
+`userdata`/`replies` privacy same as REST), `developer`, `suggest`,
+`dataSafety`, `permissions`, `availability`, `categories`, `collections`.
+Use introspection to discover exact fields. Errors return HTTP 200 with
+`errors[].extensions.{httpStatus, code, type, retryAfter}` mirroring the
+REST taxonomy; malformed or over-deep (>10 levels) queries return HTTP
+400. The NDJSON/CSV reviews export is REST-only by design.
+
+## Task recipes
+
+1. Today's unhappy users:
+   `GET /apps/{appId}/reviews?score=1&sort=newest&country=US&lang=en`
+2. Bulk sentiment analysis (your model scores the text; the API only
+   delivers it): `GET /apps/{appId}/reviews/export?sort=newest`
+   streamed to a file — 5 credits total, never page-by-page loops.
+   Add `score=` / `device=` to export only the matching slice.
+3. Why did the rating drop? `GET /apps/{appId}/changes?since=<release-date>`
+   alongside low-score reviews from the same window.
+4. Competitor benchmark: `GET /apps/{appId}/similar`, then reviews and
+   `score` distribution per competitor; catalogue via
+   `GET /developers/{devId}/apps` with cursor iteration.
+5. Ongoing watch: poll `GET /apps/{appId}` with `If-None-Match` (304 is
+   free), and diff `changes` since the last poll.
+
+## Agent quickstart
+
+```bash
+curl -H "Authorization: Bearer $GPLAY_API_KEY" \
+  "https://gplayapiv2.fly.dev/v2/apps/com.whatsapp?country=US&lang=en"
+curl -H "Authorization: Bearer $GPLAY_API_KEY" \
+  "https://gplayapiv2.fly.dev/v2/me/credits"
+curl -H "Authorization: Bearer $GPLAY_API_KEY" \
+  "https://gplayapiv2.fly.dev/v2/apps/com.whatsapp/reviews?score=1&num=20"
+```
+
+Human-readable equivalents of everything above: /docs/developers.html
+(quick start), /docs/endpoints.html, /docs/graphql.html, /docs/auth.html,
+/docs/errors.html, /docs/throttling.html, /docs/pricing.html,
+/docs/localization.html. Business framing: /docs/business.html.
+Legal: /docs/terms.html, /docs/privacy.html.
+Demo customer agents with live showcases + telemetry: /docs/demo.html
+(source: examples/agents/ in the repo; each demo customer has its own repo).

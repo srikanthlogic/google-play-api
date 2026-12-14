@@ -1,0 +1,34 @@
+meta {
+  name: App Permissions - Short Names
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{HOST}}/v2/apps/{{APP_ID}}/permissions?short=true&country={{COUNTRY_CODE}}&lang={{LANGUAGE_CODE}}
+  body: none
+  auth: none
+}
+
+params:query {
+  short: true
+  country: {{COUNTRY_CODE}}
+  lang: {{LANGUAGE_CODE}}
+}
+
+tests {
+  const responseData = res.getBody();
+
+  test("Status code is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("short mode returns unique permission-name strings", function() {
+    expect(responseData.results).to.be.an('array');
+    responseData.results.forEach(function(name) {
+      expect(name).to.be.a('string').and.to.have.lengthOf.at.least(1);
+    });
+    const unique = new Set(responseData.results);
+    expect(unique.size).to.equal(responseData.results.length);
+  });
+}

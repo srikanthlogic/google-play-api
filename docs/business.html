@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>For business — PlayPulse</title>
+  <meta name="description" content="What PlayPulse is for, in plain terms: hearing users through reviews and ratings, watching competitors, and catching rating drops early. Plans, billing and honest limits." />
+  <link rel="stylesheet" href="/docs/css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3530'/%3E%3Cpolyline points='8,36 22,36 28,20 36,48 42,36 56,36' fill='none' stroke='%2335b08f' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="PlayPulse agent guide" />
+  <link rel="service-desc" type="application/json" href="/openapi.json" title="PlayPulse OpenAPI 3.1 specification" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="PlayPulse home"><span class="brand-name">Play<span class="accent">Pulse</span></span><span class="brand-sub">Google Play sentiment API</span></a>
+      <nav aria-label="Primary">
+      <a data-nav="product" href="/">Product</a>
+      <a data-nav="business" href="/docs/business.html" class="is-active" aria-current="page">Business</a>
+      <a data-nav="developers" href="/docs/developers.html">Developers</a>
+      <a data-nav="pricing" href="/docs/pricing.html">Pricing</a>
+      <a data-nav="docs" href="/docs/">Docs</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="/api-docs">API reference</a>
+        <a class="btn btn-primary btn-small" href="/auth/login">Sign up free</a>
+      </div>
+    </div>
+    <div class="subnav"><div class="subnav-inner" role="navigation" aria-label="Section">
+        <a href="/docs/business.html" class="is-active" aria-current="page">For business</a>
+        <a href="/docs/pricing.html">Pricing</a>
+        <a href="/docs/billing.html">Top-ups</a>
+      </div></div>
+  </header>
+
+  <main>
+    <h1>For teams who answer to a rating</h1>
+    <p class="lead">
+      Every app on Google Play collects a running commentary from its users.
+      This API turns that commentary into data your team can read on a schedule,
+      instead of opening the store console and scrolling.
+    </p>
+
+    <h2>What teams use it for</h2>
+    <div class="row-list">
+      <div class="row-item">
+        <h3>Catching a bad release early</h3>
+        <p>Pull recent low-star reviews after a release and the failure mode names itself: a crash on one device, a broken payment flow, a change users simply dislike. The same call, run weekly, shows whether the fix landed.</p>
+      </div>
+      <div class="row-item">
+        <h3>Support triage from the source</h3>
+        <p>Reviews arrive with score, date, device and the developer&rsquo;s reply where one exists. Filtered by score and language, they become a queue with the angriest users at the top &mdash; many of them are one reply away from updating their rating.</p>
+      </div>
+      <div class="row-item">
+        <h3>Knowing what changed in a listing</h3>
+        <p>History snapshots and field-level changes show when an app&rsquo;s description, permissions, data-safety label or storefront availability moved. Useful for your own apps, and for explaining a competitor&rsquo;s sudden rating slide.</p>
+      </div>
+      <div class="row-item">
+        <h3>Benchmarking competitors</h3>
+        <p>Any public app&rsquo;s reviews, rating signals and catalogue are readable the same way. Market research that used to mean manual store browsing becomes a repeatable pull.</p>
+      </div>
+    </div>
+
+    <h2>What you get, and what you don&rsquo;t</h2>
+    <p>
+      You get the words and the numbers: review text, star scores, dates, devices, developer replies,
+      app listings, permissions and data-safety labels, in JSON over REST or GraphQL.
+    </p>
+    <p>
+      You do not get a sentiment score from us. Deciding whether a review is angry, confused or
+      quietly delighted &mdash; and which theme matters &mdash; stays with your team or your own model.
+      We deliver the text and the stars; interpretation is yours. That keeps the data usable however
+      you analyse it, and keeps us from selling you our opinion disguised as a metric.
+    </p>
+
+    <h2>What it costs, in plain terms</h2>
+    <table>
+      <tr><th>Plan</th><th>Credits a week</th><th>Requests a minute</th><th>API keys</th></tr>
+      <tr><td>Free</td><td>5,000</td><td>10</td><td>2</td></tr>
+      <tr><td>Pro</td><td>50,000</td><td>60</td><td>10</td></tr>
+      <tr><td>Scale</td><td>500,000</td><td>300</td><td>50</td></tr>
+    </table>
+    <ul>
+      <li>Most calls cost <strong>1 credit</strong>. A streamed reviews export costs 5.</li>
+      <li><strong>Errors are never charged.</strong> A failed call costs nothing.</li>
+      <li>The free plan&rsquo;s 5,000 credits a week, balance capped at 20,000, are enough to watch a handful of apps properly. No card required to start.</li>
+      <li>Credit pricing is being revised &mdash; new rates will be published on <a href="/docs/pricing.html">Pricing</a> before they take effect.</li>
+    </ul>
+    <p>
+      Paid top-ups currently run over Stellar (XLM), chosen because its fee on a small top-up is
+      effectively zero where a card would take 2.9% + $0.30. Card checkout is planned once volume
+      justifies it. The mechanics are on <a href="/docs/billing.html">Top-ups</a>; your developers
+      will need ten minutes with <a href="/docs/pricing.html">Pricing</a> for the per-call table.
+    </p>
+
+    <h2>Honest limits</h2>
+    <ul>
+      <li><strong>Public data, unofficial source.</strong> This is an independent API over publicly listed Play Store data, not a Google product. Coverage follows what the store publishes, by country and language.</li>
+      <li><strong>Not every app is in every storefront.</strong> A request for a geo-restricted app returns 404, correctly.</li>
+      <li><strong>Freshness depends on the store.</strong> Reviews and listings reflect Google Play at fetch time; we add caching, timeouts and retries, but we do not control the upstream.</li>
+      <li><strong>The legacy v1 surface is frozen.</strong> New work belongs on v2; v1 carries a sunset date (August 2027 by default). See the <a href="/docs/roadmap.html">roadmap</a>.</li>
+    </ul>
+
+    <div class="cta-row">
+      <a class="btn btn-primary" href="/auth/login">Sign up free</a>
+      <a class="btn btn-ghost" href="/docs/developers.html">Hand this to a developer</a>
+    </div>
+    <p class="cta-note">Buying terms are in the <a href="/docs/terms.html">Terms of Service</a>; handling of your account data is in the <a href="/docs/privacy.html">Privacy Policy</a>.</p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-cols">
+        <div>
+          <h3>Product</h3>
+          <ul>
+            <li><a href="/">What it does</a></li>
+            <li><a href="/docs/business.html">For business</a></li>
+            <li><a href="/docs/pricing.html">Pricing</a></li>
+            <li><a href="/docs/demo.html">Demo showcase</a></li>
+            <li><a href="/auth/login">Sign up free</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Developers</h3>
+          <ul>
+            <li><a href="/docs/developers.html">Developer guide</a></li>
+            <li><a href="/docs/endpoints.html">Endpoints</a></li>
+            <li><a href="/docs/graphql.html">GraphQL</a></li>
+            <li><a href="/api-docs">API reference</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Documentation</h3>
+          <ul>
+            <li><a href="/docs/">All documentation</a></li>
+            <li><a href="/docs/deployment.html">Deployment</a></li>
+            <li><a href="/docs/roadmap.html">Roadmap</a></li>
+            <li><a href="/docs/changelog.html">Changelog</a></li>
+            <li><a href="/dashboard">Dashboard</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Legal</h3>
+          <ul>
+            <li><a href="/docs/terms.html">Terms of Service</a></li>
+            <li><a href="/docs/privacy.html">Privacy Policy</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-base">
+        <p>PlayPulse &mdash; Google Play reviews, ratings and listings as an API. Hear every review.</p>
+        <p>Independent project; not affiliated with Google. <a href="https://github.com/srikanthlogic/PlayPulse">github.com/srikanthlogic/PlayPulse</a></p>
+      </div>
+    </div>
+  </footer>
+  <script src="/docs/js/main.js"></script>
+</body>
+</html>

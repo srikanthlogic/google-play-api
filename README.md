@@ -1,9 +1,14 @@
-# Google Play API
-![GitHub tag (latest SemVer pre-release)](https://img.shields.io/github/v/tag/srikanthlogic/google-play-api?include_prereleases&label=version) [![Bruno Run](https://github.com/srikanthlogic/google-play-api/actions/workflows/bruno.yml/badge.svg)](https://github.com/srikanthlogic/google-play-api/actions/workflows/bruno.yml) [![API Documentation](https://img.shields.io/badge/api-documentation-brightgreen)](https://gplayapi.cashlessconsumer.in/) [![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg)](https://opensource.org/licenses/ISC)
+# PlayPulse — Google Play sentiment API
+![GitHub tag (latest SemVer pre-release)](https://img.shields.io/github/v/tag/srikanthlogic/PlayPulse?include_prereleases&label=version) [![Bruno Run](https://github.com/srikanthlogic/PlayPulse/actions/workflows/bruno.yml/badge.svg)](https://github.com/srikanthlogic/PlayPulse/actions/workflows/bruno.yml) [![API Documentation](https://img.shields.io/badge/api-documentation-brightgreen)](https://gplayapi.cashlessconsumer.in/) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0.html)
 
 Google Play API is a REST API wrapper originally built on top of [google-play-scraper](https://github.com/facundoolano/google-play-scraper) by [Facundoolano](https://github.com/facundoolano) to fetch metadata from [Google Play](https://en.wikipedia.org/wiki/Google_Play). This repository extends it and adds additional endpoints.
 
-**Repository**: https://github.com/srikanthlogic/google-play-api
+The API is served under two base paths:
+
+- **`/v2/`** — the current API. Strict query-param validation, RFC 9457 `application/problem+json` errors, and responses validated against zod schemas before they are returned. **New integrations should use `/v2/`.**
+- **`/api/`** — the legacy v1 surface, same endpoints with the historical response shapes. It is deprecated: responses carry `Deprecation` and `Sunset` headers (default sunset: August 2027, configurable via `V1_SUNSET`).
+
+**Repository**: https://github.com/srikanthlogic/PlayPulse
 
 **Development**: For detailed information about contributing to this project, please see our [Development Guide](DEVELOP.md).
 
@@ -16,6 +21,9 @@ Google Play API is a REST API wrapper originally built on top of [google-play-sc
 - **Categories & Collections**: Browse apps by category or collection (top free, trending, etc.)
 - **Data Safety & Permissions**: Access app data safety information and required permissions
 - **Similar Apps**: Discover apps similar to a specific application
+- **v2 capabilities**: Cursor-based pagination, streaming reviews export (NDJSON/CSV), app history snapshots with field-level change detection, batch details, and a live upstream health endpoint
+- **GraphQL**: the full v2 read surface at `POST /v2/graphql` with a built-in GraphiQL IDE, exact field selection, and error extensions mirroring the REST problem taxonomy
+- **Contract-tested responses**: Every v2 response is validated against zod schemas; OpenAPI 3.1 spec is generated from those same schemas
 - **RESTful API**: Clean, consistent REST endpoints with JSON responses
 - **Interactive Documentation**: Built-in API documentation for easy exploration
 
@@ -25,8 +33,8 @@ Google Play API is a REST API wrapper originally built on top of [google-play-sc
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/srikanthlogic/google-play-api.git
-   cd google-play-api
+   git clone https://github.com/srikanthlogic/PlayPulse.git
+   cd PlayPulse
    ```
 
 2. Install dependencies:
@@ -39,12 +47,14 @@ Google Play API is a REST API wrapper originally built on top of [google-play-sc
    npm run generateoas
    ```
 
+   This generates `openapi/swagger.json` (OpenAPI 3.1, derived from the zod response schemas and the live router) that powers `/api-docs` and `/openapi.json`.
+
 4. Start the server:
    ```bash
    npm start
    ```
 
-The server will start on port 3000, and you can access the API documentation at http://localhost:3000/api-docs
+The server will start on port 3000. Interactive API documentation is at http://localhost:3000/api-docs and the static documentation microsite is at http://localhost:3000/docs/
 
 ## Usage Examples
 
@@ -66,6 +76,9 @@ curl "http://localhost:3000/api/apps/com.facebook.katana"
 
 # Get similar apps
 curl "http://localhost:3000/api/apps/com.facebook.katana/similar"
+
+# Sparse projection — only requested fields come back (400 on unknown field)
+curl "http://localhost:3000/api/apps/com.facebook.katana?fields=title,score,installs"
 ```
 
 ### Reviews and Ratings
@@ -97,6 +110,33 @@ curl "http://localhost:3000/api/collections/"
 curl "http://localhost:3000/api/lists/?collection=TOP_FREE&category=PRODUCTIVITY"
 ```
 
+### Country Availability
+
+```bash
+# Check which storefronts carry an app (comma-separated ISO-2 codes, max 30)
+curl "http://localhost:3000/api/apps/com.tencent.mm/availability?countries=IN,US,GB"
+```
+
+### Batch App Details
+
+```bash
+# Fetch details for up to 20 apps in one call (POST JSON body)
+# Optional: concurrency (1-20), ?fields= for sparse responses, ?country=/?lang=
+curl -X POST "http://localhost:3000/api/apps/batch" \
+  -H "Content-Type: application/json" \
+  -d '{"appIds": ["in.juspay.nammayatri", "com.duolingo"], "concurrency": 2}'
+```
+
+### Search Suggest
+
+```bash
+# Autocomplete suggestions for a search term (GET /suggest)
+curl "http://localhost:3000/api/suggest?q=spot"
+
+# Legacy form (still works, sends a Deprecation header on /api)
+curl "http://localhost:3000/api/apps/?suggest=spot"
+```
+
 ### Data Safety and Permissions
 
 ```bash
@@ -107,39 +147,127 @@ curl "http://localhost:3000/api/apps/com.facebook.katana/permissions"
 curl "http://localhost:3000/api/apps/com.facebook.katana/datasafety"
 ```
 
+The examples above use the legacy `/api/` base path; every endpoint is also available under `/v2/` (see below).
+
+## v2 API
+
+The `/v2/` base path serves the same endpoint inventory as `/api/`, with these differences:
+
+- **Strict query params** — unknown query parameters return `400` instead of being ignored
+- **RFC 9457 errors** — failures return `application/problem+json` with `type`, `title`, `status`, `detail` (v1 keeps the legacy `{ error, messages }` shape); upstream timeouts return `504` with a `Retry-After` header
+- **Schema-validated responses** — responses are checked against zod schemas before being sent, so the contract is enforced at runtime
+- **Deprecation-free** — no `Deprecation`/`Sunset` headers
+
+Newer endpoints — served under both base paths, shown here on `/v2/` per the recommendation above:
+
+### Cursor-Paginated Search and Developer Apps
+
+```bash
+# Search with cursor pagination (pageSize up to 100)
+curl "http://localhost:3000/v2/apps/search?q=vpn&pageSize=20"
+# → { "results": [...], "nextToken": "..." } — pass nextToken back as ?cursor= to fetch the next page
+curl "http://localhost:3000/v2/apps/search?q=vpn&cursor=<nextToken>"
+
+# Same iteration for a developer's catalogue
+curl "http://localhost:3000/v2/developers/Wikimedia%20Foundation/apps?pageSize=20"
+```
+
+### Streaming Reviews Export
+
+```bash
+# Export reviews as NDJSON (default) or CSV, streamed while pages are fetched
+curl "http://localhost:3000/v2/apps/com.facebook.katana/reviews/export?format=csv" -o reviews.csv
+# Response carries an X-Export-Cap header with the maximum number of reviews returned
+```
+
+### App History and Change Detection
+
+```bash
+# Snapshot timeline of an app's listing metadata
+curl "http://localhost:3000/v2/apps/com.facebook.katana/history"
+
+# Field-level changes since a date
+curl "http://localhost:3000/v2/apps/com.facebook.katana/changes?since=2026-01-01"
+```
+
+### Health
+
+```bash
+# Liveness probe (root-level, no base path)
+curl "http://localhost:3000/healthz"
+
+# Upstream health snapshot; add ?probe=true for a live upstream fetch
+curl "http://localhost:3000/v2/health?probe=true"
+```
+
+### Search Suggest (v2 form)
+
+```bash
+curl "http://localhost:3000/v2/suggest?q=spot"
+```
+
+### GraphQL
+
+The same v2 read surface is also available as GraphQL at `POST /v2/graphql` — one endpoint, exactly the fields you ask for, multiple resources in a single round trip. Opening it in a browser serves the built-in GraphiQL IDE.
+
+```bash
+curl -X POST "http://localhost:3000/v2/graphql" \
+  -H "Content-Type: application/json" \
+  -d '{"query":"{ app(appId: \"com.instagram.android\") { title score installs developer { devId } } }"}'
+```
+
+- **Read parity with REST** — `app`, `apps` (batch as an `AppOk | AppError` union), `search`/`developerApps` (cursor pages via `nextToken`), `list`, `similar`, `reviews` (with the same `userdata`/`replies` privacy rules), `developer`, `suggest`, `dataSafety`, `permissions`, `availability`, `categories`, `collections`
+- **Shared resilience** — resolvers go through the same cache → retry → timeout → circuit-breaker stack and zod contract validators as the REST endpoints
+- **Error contract** — failures return `200` with an `errors` array whose entries carry `extensions.{httpStatus, code, type, retryAfter}` mirroring the REST problem taxonomy; malformed documents and over-deep queries return a real HTTP `400`
+- **Depth limit** — queries are capped at 10 levels of nested selection (configurable via `GRAPHQL_MAX_DEPTH`)
+
+See the [GraphQL documentation](http://localhost:3000/docs/graphql.html) for the full query inventory and examples.
+
+
 ## API Documentation
 
 For complete API documentation, including all endpoints, parameters, and response formats, visit:
 - **Interactive Documentation**: [https://gplayapi.cashlessconsumer.in/](https://gplayapi.cashlessconsumer.in/)
 - **Local Documentation**: http://localhost:3000/api-docs (when running locally)
+- **Documentation Microsite**: http://localhost:3000/docs/ (when running locally)
+- **For agents**: http://localhost:3000/llms.txt (production: https://gplayapiv2.fly.dev/llms.txt) — a single-fetch agent manual (auth, credit costs, retry/stop recovery rules, endpoint catalog, task recipes); `/openapi.json` is the machine-readable source of truth. The same guide is mirrored at `/.well-known/llms.txt` and advertised via `Link` headers on `/llms.txt`.
 
 ## Test Coverage
 
-The project uses [Bruno](https://www.usebruno.com/) for API testing with comprehensive test coverage. Bruno is a Git-friendly, open-source API client that stores API requests as plain text files.
+Testing happens at two levels:
 
-| Test Suite | Requests | Assertions | Status |
+1. **Unit tests** — `node:test` suites in `test/` covering the lib modules (schemas, retry, breaker, cache, iterators, history, error mapping, URL utils) with module mocks, no network needed.
+2. **API tests** — [Bruno](https://www.usebruno.com/) collections that run against a live server. Bruno is a Git-friendly, open-source API client that stores API requests as plain text files.
+
+| Bruno Suite | Requests | Assertions | Status |
 |------------|----------|------------|--------|
-| GPlayAPIUnitTests | 5 | 28 | ✅ All Pass |
-| GooglePlayAPI | 12 | 71 | ✅ All Pass |
-| **Total** | **17** | **99** | **✅ 100%** |
+| GPlayAPIUnitTests | 34 | 163 | ✅ All Pass |
+| GooglePlayAPI | 12 | 70 | ✅ All Pass |
+| **Total** | **46** | **233** | **✅ 100%** |
 
 ### Running Tests
 
 ```bash
-npm test
+npm test            # unit suite (pretest) + full E2E via Bruno
+npm run test:unit   # unit suite only
+npm run test:coverage
 ```
 
-This will:
-1. Start the server automatically
-2. Execute all Bruno collections
-3. Report test results
-4. Shut down the server
+`npm test` will:
+1. Run the unit test suite (`node --test`)
+2. Start the server automatically
+3. Execute all Bruno collections
+4. Report test results
+5. Shut down the server
+
+`npm run test:coverage` produces c8 coverage for `lib/` and `server.js` across both the unit and Bruno suites.
 
 ### Test Structure
 
-Tests are organized in the `bruno/` directory:
+Tests are organized in two directories:
+- `test/` — node:test unit suites for the lib modules
 - `bruno/GooglePlayAPI/` - Main API endpoint tests (Apps, Developers, Categories, Lists, Collections)
-- `bruno/GPlayAPIUnitTests/` - Unit tests for privacy features and app reviews
+- `bruno/GPlayAPIUnitTests/` - Unit tests for privacy features, app reviews, and every GraphQL query
 - `bruno/*/environments/Local.bru` - Environment variables for local testing
 
 ## Contributing
@@ -148,4 +276,4 @@ For detailed information about contributing to this project, including developme
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the GNU Affero General Public License v3.0 only (AGPL-3.0-only) - see the [LICENSE](LICENSE) file for details and [NOTICE](NOTICE) for preserved upstream/third-party notices. Releases up to and including v1.6.1 were published under the MIT license and remain available as such (tag `v1.6.1`, frozen branch `google-play-api-mit`).

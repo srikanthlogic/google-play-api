@@ -1,0 +1,62 @@
+PlayPulse — Google Play sentiment API
+======================================
+
+Copyright (C) 2026 PlayPulse contributors.
+
+PlayPulse (this codebase from v0.0.1 onwards) is licensed under the GNU
+Affero General Public License v3.0 only (AGPL-3.0-only). See the LICENSE
+file in the root of this repository for the full text.
+
+This product includes, and PlayPulse is derived in part from, the
+MIT-licensed google-play-api project (a REST wrapper around the Google
+Play Store scraper). The notices for that code, and for other third-party
+components whose permissive licenses are compatible with the AGPL, are
+preserved below and in the respective packages. PlayPulse makes no claim
+to the copyrights listed here.
+
+Upstream google-play-api (MIT)
+------------------------------
+Copyright (c) 2017 LambdaClass
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+The final MIT release of that project is tagged v1.6.1 in this repository
+(frozen branch: google-play-api-mit) and remains available under the MIT
+license above.
+
+Third-party dependencies
+------------------------
+PlayPulse depends on permissively licensed packages, distributed under
+their own licenses (full texts ship in each package under node_modules):
+
+- @mradex77/google-play-scraper — MIT
+- express, zod, graphql, graphql-http, @graphql-tools/schema, pg, pino,
+  cors, morgan, express-rate-limit, express-validator, @workos-inc/node,
+  postman-to-openapi, swagger-ui-express — MIT
+- swagger-ui-dist (transitive) — Apache-2.0
+- qs (transitive) — BSD-3-Clause
+- lru-cache (transitive, via the scraper) — BlueOak-1.0.0
+
+License compatibility: MIT, ISC, BSD and BlueOak components may be
+included in an AGPL-3.0 work, and Apache-2.0 is compatible with AGPL-3.0.
+Those components remain under their original licenses and notices; the
+AGPL applies to PlayPulse's own code.
+
+Google Play is a trademark of Google LLC. PlayPulse is an independent
+project and is not affiliated with Google.

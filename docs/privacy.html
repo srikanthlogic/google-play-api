@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — PlayPulse</title>
+  <meta name="description" content="What personal and usage data PlayPulse collects, why, who processes it, and how long it is kept." />
+  <link rel="stylesheet" href="/docs/css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3530'/%3E%3Cpolyline points='8,36 22,36 28,20 36,48 42,36 56,36' fill='none' stroke='%2335b08f' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="PlayPulse agent guide" />
+  <link rel="service-desc" type="application/json" href="/openapi.json" title="PlayPulse OpenAPI 3.1 specification" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="PlayPulse home"><span class="brand-name">Play<span class="accent">Pulse</span></span><span class="brand-sub">Google Play sentiment API</span></a>
+      <nav aria-label="Primary">
+      <a data-nav="product" href="/">Product</a>
+      <a data-nav="business" href="/docs/business.html">Business</a>
+      <a data-nav="developers" href="/docs/developers.html">Developers</a>
+      <a data-nav="pricing" href="/docs/pricing.html">Pricing</a>
+      <a data-nav="docs" href="/docs/" class="is-active" aria-current="page">Docs</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="/api-docs">API reference</a>
+        <a class="btn btn-primary btn-small" href="/auth/login">Sign up free</a>
+      </div>
+    </div>
+    <div class="subnav"><div class="subnav-inner" role="navigation" aria-label="Section">
+        <a href="/docs/">All documentation</a>
+        <a href="/docs/deployment.html">Deployment</a>
+        <a href="/docs/roadmap.html">Roadmap</a>
+        <a href="/docs/privacy.html" class="is-active" aria-current="page">Privacy</a>
+        <a href="/docs/terms.html">Terms</a>
+      </div></div>
+  </header>
+
+  <main class="narrow">
+    <h1>Privacy Policy</h1>
+    <p class="lead">Last updated 13 December 2026. This policy describes the data handled by the PlayPulse service at this domain, including its dashboard and documentation site.</p>
+
+    <h2>What we collect</h2>
+    <ul>
+      <li><strong>Account details.</strong> When you sign up, our identity provider (WorkOS AuthKit) verifies your email address and gives us an account identifier. We store the account record needed to operate your organisation, its plan and its API keys.</li>
+      <li><strong>API keys.</strong> Keys are stored only as salted scrypt hashes. We keep the non-secret prefix and last four characters for display; the full secret exists only in your hands after creation and cannot be recovered from our database.</li>
+      <li><strong>Usage and billing records.</strong> Each metered call appends a ledger entry: your organisation, the endpoint, the credits charged and the time. Invoices for credit top-ups record the amount, memo and Stellar transaction hash once reconciled.</li>
+      <li><strong>Anonymous metering.</strong> Callers without a key share a daily allowance keyed by a salted hash of their client IP address &mdash; we use the hash for metering, not the raw address, though raw addresses still appear transiently in infrastructure logs (see below).</li>
+      <li><strong>Server and security logs.</strong> Requests generate operational logs (method, path, status, timing, client IP) used for debugging, abuse prevention and the health reporting described in the developer documentation.</li>
+    </ul>
+
+    <h2>Review data and your users</h2>
+    <p>
+      The API returns publicly listed Google Play data &mdash; including review text.
+      By default, responses <strong>exclude</strong> identifying user data and only include it
+      (user names/avatars, developer replies) when a caller explicitly requests those options.
+      If you request them, you become responsible for a lawful basis to process that data.
+      The field-selection features of this API are a convenience, not a data-minimisation guarantee:
+      see <a href="/docs/endpoints.html">Endpoints</a> for the exact behaviour.
+    </p>
+
+    <h2>How we use it</h2>
+    <ul>
+      <li>To authenticate API keys, meter credits, enforce rate limits and prevent abuse (including the per-IP sign-up cap).</li>
+      <li>To operate the dashboard, billing and support; to respond to security incidents.</li>
+      <li>To reconcile XLM top-ups against invoices and credit balances once, idempotently.</li>
+    </ul>
+    <p>We do not sell personal data. We do not use review data to profile individual reviewers.</p>
+
+    <h2>Who processes data for us</h2>
+    <ul>
+      <li><strong>Fly.io</strong> &mdash; application hosting.</li>
+      <li><strong>Neon</strong> &mdash; PostgreSQL database holding accounts, hashed keys and the credit ledger.</li>
+      <li><strong>WorkOS</strong> &mdash; sign-up, email verification and dashboard sessions. WorkOS owns the login session only; API keys remain the machine credential.</li>
+      <li><strong>Stellar network / Horizon</strong> &mdash; when you pay an invoice, the payment is a public ledger transaction. This is inherent to paying in XLM: the sending address, amount, memo and time are visible on-chain to anyone.</li>
+    </ul>
+
+    <h2>Cookies and sessions</h2>
+    <p>
+      The dashboard uses a sealed session cookie issued through WorkOS so a browser stays signed in.
+      The API itself is cookieless and key-based. The operator console keeps its token only in
+      browser tab storage, never in a cookie.
+    </p>
+
+    <h2>Retention</h2>
+    <p>
+      Account, key and ledger records are kept while your account exists and as needed to maintain
+      billing integrity afterwards. Operational logs are rotated on the hosting platform&rsquo;s
+      normal cycle. If you delete your account, we delete or anonymise the personal data we hold,
+      subject to records we must retain to keep the append-only ledger coherent.
+    </p>
+
+    <h2>Your choices</h2>
+    <p>
+      You may revoke any API key at any time from the dashboard, and request access to, correction of,
+      or deletion of your account data by contacting the project through its
+      <a href="https://github.com/srikanthlogic/PlayPulse">GitHub repository</a>.
+      Top-up payments already settled on the Stellar network cannot be rewritten &mdash; see the
+      <a href="/docs/terms.html">Terms of Service</a> on refunds.
+    </p>
+
+    <h2>Security</h2>
+    <p>
+      Key secrets are salted-scrypt hashed; anonymous IP buckets are salted hashes; the operator
+      surface requires a separate bearer token and is never metered or exposed on the v1 paths.
+      No system is perfectly secure, and a leaked API key is your responsibility to revoke promptly &mdash;
+      revocation takes effect immediately.
+    </p>
+
+    <h2>Changes</h2>
+    <p>
+      Material changes to this policy will be posted here with a new &ldquo;last updated&rdquo; date.
+      This service is an independent project and is not affiliated with Google; Google Play is a
+      trademark of Google LLC.
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-cols">
+        <div>
+          <h3>Product</h3>
+          <ul>
+            <li><a href="/">What it does</a></li>
+            <li><a href="/docs/business.html">For business</a></li>
+            <li><a href="/docs/pricing.html">Pricing</a></li>
+            <li><a href="/docs/demo.html">Demo showcase</a></li>
+            <li><a href="/auth/login">Sign up free</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Developers</h3>
+          <ul>
+            <li><a href="/docs/developers.html">Developer guide</a></li>
+            <li><a href="/docs/endpoints.html">Endpoints</a></li>
+            <li><a href="/docs/graphql.html">GraphQL</a></li>
+            <li><a href="/api-docs">API reference</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Documentation</h3>
+          <ul>
+            <li><a href="/docs/">All documentation</a></li>
+            <li><a href="/docs/deployment.html">Deployment</a></li>
+            <li><a href="/docs/roadmap.html">Roadmap</a></li>
+            <li><a href="/docs/changelog.html">Changelog</a></li>
+            <li><a href="/dashboard">Dashboard</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Legal</h3>
+          <ul>
+            <li><a href="/docs/terms.html">Terms of Service</a></li>
+            <li><a href="/docs/privacy.html">Privacy Policy</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-base">
+        <p>PlayPulse &mdash; Google Play reviews, ratings and listings as an API. Hear every review.</p>
+        <p>Independent project; not affiliated with Google. <a href="https://github.com/srikanthlogic/PlayPulse">github.com/srikanthlogic/PlayPulse</a></p>
+      </div>
+    </div>
+  </footer>
+  <script src="/docs/js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+name: Reusable Validate
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        type: string
+        default: '22'
+      run-coverage:
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      # Storage tests run against a real PostgreSQL, the same engine as Neon.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: gplay
+          POSTGRES_PASSWORD: gplay
+          POSTGRES_DB: gplay_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gplay -d gplay_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://gplay:gplay@127.0.0.1:5432/gplay_test
+      # CI-only dummy salt: storage-on boot is fail-closed without a real
+      # GPLAY_IP_SALT, and the spawned test server inherits this env.
+      GPLAY_IP_SALT: ci-only-random-salt-value-0123456789
+      # Deterministic balances in acceptance-style checks; the scheduler has
+      # its own unit coverage (lib/refillScheduler.js).
+      GPLAY_REFILL_SCHEDULER: 'off'
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npx eslint .
+
+      # npm <=10 posts the retired /-/npm/v1/security/audits/quick endpoint and gets
+      # HTTP 400 'Invalid package tree' — npm 11 uses the bulk advisory endpoint (#203).
+      - name: Ensure npm 11 (bulk advisory endpoint)
+        run: npm install -g npm@11
+
+      - name: Audit production dependencies
+        run: |
+          npm install -g npm@11
+          npm audit --omit=dev --audit-level=high
+
+      - name: Generate OpenAPI document
+        run: npm run generateoas
+
+      # Filesystem vuln scan (Dockerfile + lockfile). Report-only for the
+      # first cycle (exit-code 0) so a noisy base image doesn't block merges
+      # before triage; tighten to exit-code 1 once the baseline is clean.
+      - name: Trivy filesystem scan
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          exit-code: '0'
+          format: table
+
+      - name: R2 acceptance gate (rotation, grace, revocation, allowlist)
+        run: npm run accept:r2
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+
+      # The HTTP collections exercise the routes, not the metering; keep auth off
+      # there so a missing key never turns a contract test red.
+      - name: Run API tests
+        env:
+          DATABASE_URL: postgres://gplay:gplay@127.0.0.1:5432/gplay_test
+          GPLAY_AUTH_MODE: off
+          # Step-level (not job-level) so the spawned server inherits it
+          # through test.js -> c8 -> sh regardless of caller env merging.
+          GPLAY_IP_SALT: ci-only-random-salt-value-0123456789
+          GPLAY_REFILL_SCHEDULER: 'off'
+        run: ${{ inputs.run-coverage && 'npm run test:coverage' || 'npm test' }}
+
+      - name: Publish test results (JUnit)
+        if: always()
+        uses: dorny/test-reporter@v1
+        with:
+          name: Bruno API Tests
+          path: 'bruno/*/junit.xml'
+          reporter: java-junit
+          fail-on-error: false
+
+      - name: Test results summary
+        if: always()
+        run: node scripts/ci-summary.js bruno/GPlayAPIUnitTests/junit.xml bruno/GooglePlayAPI/junit.xml
+
+      - name: Coverage summary
+        if: always() && inputs.run-coverage
+        run: |
+          if [ -f coverage/coverage-summary.json ]; then
+            echo "## 📊 Coverage Report" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            node -e "
+              const s = require('./coverage/coverage-summary.json').total;
+              const row = (k) => \`| \${k} | \${s[k].pct}% | \${s[k].covered}/\${s[k].total} |\`;
+              console.log('| Metric | Covered | Ratio |');
+              console.log('|--------|---------|-------|');
+              console.log(row('lines'));
+              console.log(row('functions'));
+              console.log(row('branches'));
+              console.log(row('statements'));
+            " >> $GITHUB_STEP_SUMMARY
+          fi
+
+      - name: Upload coverage artifacts
+        if: always() && inputs.run-coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 14

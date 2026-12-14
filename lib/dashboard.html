@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your account — Google Play API</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 880px; padding: 0 1rem; color: #111; }
+  h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 2rem; }
+  .muted { color: #555; } .error { color: #b00020; }
+  table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid #ddd; padding: .35rem .6rem; text-align: left; }
+  code.secret { background: #f6f6f6; padding: .5rem; display: block; word-break: break-all; }
+  button { cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>Your account</h1>
+<p><a href="/auth/logout">Log out</a></p>
+<p id="summary" class="muted">Loading…</p>
+<p id="error" class="error" role="alert"></p>
+
+<h2>Usage (last 30 days)</h2>
+<table>
+  <thead><tr><th>Endpoint</th><th>Calls</th><th>Credits</th></tr></thead>
+  <tbody id="usageRows"></tbody>
+</table>
+
+<h2>API keys</h2>
+<form id="createKey">
+  <label>New key name <input id="keyName" type="text" maxlength="60" placeholder="my-app" required></label>
+  <button type="submit">Create key</button>
+</form>
+<p id="newKeyWrap" hidden>Copy this secret now — it is shown once:
+  <code class="secret" id="newKey"></code>
+</p>
+<table>
+  <thead><tr><th>Name</th><th>Prefix</th><th>Last 4</th><th>Status</th><th>Created</th></tr></thead>
+  <tbody id="keyRows"></tbody>
+</table>
+
+<h2>Top up</h2>
+<p class="muted">Paid top-ups are not available yet. Free accounts receive
+5,000 credits every week (balance cap 20,000).</p>
+
+<script>
+  var summary = document.getElementById('summary');
+  var errorBox = document.getElementById('error');
+
+  function fail(message) { errorBox.textContent = message; }
+  function text(value) { return value === null || value === undefined ? '' : String(value); }
+
+  async function api(path, options) {
+    var res = await fetch(path, Object.assign({ credentials: 'same-origin' }, options || {}));
+    if (res.status === 401) { window.location.href = '/auth/login'; throw new Error('redirecting'); }
+    var body = await res.json().catch(function () { return {}; });
+    if (!res.ok) throw new Error(body.detail || ('Request failed (' + res.status + ')'));
+    return body;
+  }
+
+  function renderKeys(keys) {
+    var tbody = document.getElementById('keyRows');
+    tbody.replaceChildren.apply(tbody, keys.map(function (key) {
+      var tr = document.createElement('tr');
+      [key.name, key.prefix, key.last4, key.status, key.createdAt].forEach(function (value) {
+        var td = document.createElement('td');
+        td.textContent = text(value);
+        tr.appendChild(td);
+      });
+      return tr;
+    }));
+  }
+
+  function renderUsage(rows) {
+    var tbody = document.getElementById('usageRows');
+    tbody.replaceChildren.apply(tbody, rows.map(function (row) {
+      var tr = document.createElement('tr');
+      [row.bucket, row.calls, row.credits].forEach(function (value) {
+        var td = document.createElement('td');
+        td.textContent = text(value);
+        tr.appendChild(td);
+      });
+      return tr;
+    }));
+  }
+
+  async function load() {
+    var credits = await api('/v2/me/credits');
+    summary.textContent = 'Plan ' + text(credits.plan) + ' — balance ' + text(credits.balance) +
+      ' credits (weekly allowance ' + text(credits.weeklyCredits) +
+      ', this week spent ' + text(credits.spentThisWeek) + ').';
+    renderUsage((await api('/v2/me/usage')).rows);
+    renderKeys((await api('/v2/me/keys')).keys);
+  }
+
+  document.getElementById('createKey').addEventListener('submit', async function (event) {
+    event.preventDefault();
+    try {
+      var created = await api('/v2/me/keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: document.getElementById('keyName').value })
+      });
+      document.getElementById('newKey').textContent = created.key;
+      document.getElementById('newKeyWrap').hidden = false;
+      await load();
+    } catch (err) { fail(err.message); }
+  });
+
+  load().catch(function (err) { if (err.message !== 'redirecting') fail(err.message); });
+</script>
+</body>
+</html>

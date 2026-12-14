@@ -1,5 +1,136 @@
 # Changelog
 
+## PlayPulse v0.0.1 — first AGPL release (fresh version cycle)
+
+- **Rebrand:** `google-play-api` is now **PlayPulse** (Google Play
+  sentiment API). The GitHub repository is renamed to
+  `srikanthlogic/PlayPulse` (old URLs redirect); deployment artifacts move
+  to `ghcr.io/srikanthlogic/playpulse`. Fly app names and the `/v2/` API
+  surface are unchanged.
+- **License changed MIT → AGPL-3.0-only** (`LICENSE`, `package.json`
+  `AGPL-3.0-only`). Upstream MIT notices are preserved in `NOTICE`. The
+  final MIT release is **v1.6.1** (frozen branch `google-play-api-mit`) and
+  remains available under MIT.
+- **Distribution:** npm publishing dropped (`"private": true`; the
+  npm-publish workflows are removed). Releases ship as Docker/GHCR images
+  deployed to Fly.io.
+- The site redesign, PlayPulse branding and agent-first documentation
+  (`/llms.txt`) shipped in the v1.6.1 line; this release resets the
+  version numbering to a fresh 0.x cycle under the new license.
+
+---
+
+## Pre-PlayPulse history (google-play-api, MIT)
+
+## [Unreleased] — v2 SaaS foundation
+
+### Added
+- **Changelog page (#159)**: `docs/changelog.html` is now generated from this
+  file by `scripts/generate-changelog.mjs` (run it after editing; `--check`
+  fails CI on a stale page), linked from the docs footer/index. The page
+  also codifies the versioning + deprecation policy: `/v2/` is SemVer,
+  `/api/` is frozen behind `Deprecation`/`Sunset` headers (16 Aug 2027).
+- **Free self-signup via WorkOS AuthKit** (not configured ⇒ `503
+  WORKOS_NOT_CONFIGURED`, API surface unaffected): `/auth/login` +
+  `/auth/callback` sealed-session flow, `/dashboard` (balance, usage, key
+  create/list), just-in-time org provisioning at first login with the first
+  weekly grant, per-IP provisioning caps, and a signature-verified
+  `/webhooks/workos` lifecycle endpoint (user deletion / last-member removal
+  suspends the org's keys). Dashboard sessions authenticate `/v2/me/*` only —
+  never `/v2/admin`, and API keys never open the dashboard.
+- **Weekly credits**: free plan now grants 5,000 credits every ISO week
+  (accumulating, balance cap 20,000, truncated grants recorded in the ledger
+  note). `scripts/weekly-refill.mjs` + in-process scheduler
+  (`GPLAY_REFILL_SCHEDULER=off` disables); `GET /v2/me/credits` reports
+  `weeklyCredits`/`balanceCap`/`spentThisWeek` (replaces the monthly fields).
+- **Admin governance**: `GET /v2/admin/overview` (signups, active orgs/keys,
+  granted-vs-burned 7d/30d, anon spend, top orgs/endpoints, low balances),
+  idempotent campaign grants via `POST /v2/admin/orgs/bulk-credits`, and
+  `GET /v2/admin/usage.csv`. Credit adjustments are clamped at zero balance.
+- **`POST /v2/me/keys`** — create an API key for your org (secret shown once,
+  plan ceiling enforced, audited).
+- **`/llms.txt`** agent guide (auth, credit costs, error recovery, quickstart).
+- **Security hardening**: HSTS + Permissions-Policy, hash-based CSP on
+  `/admin` and `/dashboard`, 256kb body limits, pino header redaction,
+  fail-closed `GPLAY_IP_SALT` at boot when storage is enabled, 304 responses
+  cost 0 credits, and GraphQL charging per expensive root field
+  (`max(2, count)`, cap 20/query) instead of a flat per-query price.
+- **Self-service reads** under `/v2/me/` (API key required, scoped to
+  `req.auth.orgId`): `GET /v2/me/credits` (balance, plan allowance, month
+  spend, active key count), `GET /v2/me/usage` (rollups by endpoint/day/key,
+  default last 30 days) and `GET /v2/me/keys` (prefix + last four only, never
+  the hash or secret). Usage ranges over 366 days return
+  `400 about:blank#INVALID_RANGE`.
+- **GraphQL endpoint** at `POST /v2/graphql` (GraphiQL IDE served to browsers on GET)
+  - Full read parity with the v2 REST surface: `app`, `apps` (batch as an
+    `AppOk | AppError` union), `search`/`developerApps` (cursor pages),
+    `list`, `similar`, `reviews` (with the REST `userdata`/`replies`
+    privacy rules), `developer`, `suggest`, `dataSafety`, `permissions`,
+    `availability`, `categories`, `collections`
+  - Resolvers share the REST resilience stack (cache → retry → timeout →
+    breaker) via the extracted `lib/gplayClient.js`, and reuse the zod
+    contract validators for upstream-integrity monitoring
+  - Error contract mirrors RFC 9457: errors carry
+    `extensions.{httpStatus, code, type, retryAfter}`; 5xx messages redacted
+  - Query depth limit (default 10, `GRAPHQL_MAX_DEPTH`) rejects over-deep
+    documents with HTTP 400 before execution
+  - Rate limited with the same limiter as `/api/`; CORS allows POST
+- Docs microsite page `docs/graphql.html` (nav link on every page) plus
+  GraphQL sections on the errors and throttling pages and a README section
+- Bruno `GraphQL` folder in the unit collection covering every GraphQL
+  query (app, batch-adjacent lists, search, list, similar, reviews privacy,
+  developer, developer apps cursor page, suggest, data safety, permissions,
+  availability, categories) plus depth limit, error contract and the
+  GraphiQL page
+- `test/graphql.test.js`: 29 node:test cases over the endpoint (schema shape,
+  pagination, privacy rules, error taxonomy, depth limit, IDE)
+
+### Fixed
+- **WorkOS webhook verification** now implements WorkOS's actual signing
+  scheme (`WorkOS-Signature: t=<epoch-ms>,v1=<hex>`, hex HMAC-SHA256 over
+  `<t>.<rawBody>` keyed with the secret as-is) instead of Svix-style headers;
+  real WorkOS deliveries previously failed signature checks with 401.
+
+### Changed
+- **Scraper 1.6 spec expansion (#232):** the 1.1→1.6 scraper delta is now part
+  of the documented contract. Zod schemas declare the new fields (optional +
+  passthrough): App `summaryHTML`/`recentChangesHTML`/`offersIAP`/`developerId`,
+  Review `scoreText`, Permission `permission`/`group`, DataSafety
+  `securityPractices[].descriptionHTML`. `?fields=` accepts the HTML twins
+  (previously 400 despite being in payloads). New inputs: reviews `score`
+  (1–5) and `device` server-side filters on REST, the NDJSON/CSV export, and
+  GraphQL (`score`, `device: ReviewDevice`); permissions `?short=true`
+  returns unique permission-name strings (route no longer spreads raw
+  `req.query`; unknown params on `/v2` permissions now 400 like every other
+  route). GraphQL `App`/`Review`/`Permission` types gained the matching
+  fields. Reviews CSV export now emits `scoreText`, `url`, and the real
+  `version` field (was the always-empty `appVersion`). The export endpoint
+  now honors its validated `sort` param (previously ignored), and the
+  OpenAPI permissions 200 response is a `oneOf` covering both the entry list
+  and the `short=true` string list. Additive only.
+- **Scraper refresh:** `@mradex77/google-play-scraper` 1.1.0 → 1.6.0 (latest
+  published). Re-evaluated against the original `google-play-scraper` 10.1.4:
+  the fork is kept — it provides `apps`, `availability`, `searchIterator` /
+  `developerIterator` and camelCase `dataSafety` that this API calls and the
+  original lacks, ships typed errors and zod-validated parsing, and carries
+  only two runtime deps (`lru-cache`, `zod`) with 0 audit vulnerabilities.
+  1.2–1.6 adds search continuation/exact-match fixes, reviews server-side
+  filters, permission groups, HTML markup twins for summary/description, and
+  `scoreText`/`url` on reviews. No endpoint or schema changes required.
+- `lib/index.js`: the resilience-wrapped `gplay` proxy moved to
+  `lib/gplayClient.js` (shared with the GraphQL resolvers); review
+  post-processing moved to `lib/reviewUtils.js`; `PERMISSION_TYPE_NAMES`
+  moved to `lib/constants.js` — no behavioral change to REST
+
+### Added — v2 SaaS substrate (E1: PostgreSQL/Neon)
+- API-key authentication for `/v2/`: `Authorization: Bearer gpa_<prefix>_<secret>` or `X-API-Key`, controlled by `GPLAY_AUTH_MODE` (`off`, `optional`, `required`).
+- Credit ledger with atomic deduction per successful request, RFC 9457 `402 insufficient-credits` responses, and `X-Credits-*` response headers.
+- Per-plan quotas: free (10 req/min, 1,000 credits/month, 2 keys), pro (60 req/min, 50,000 credits/month, 10 keys), scale (300 req/min, 500,000 credits/month, 50 keys).
+- `scripts/apikey.mjs` operator CLI with `create`, `list`, `revoke` and `grant`.
+- Docs pages for [Auth & API keys](docs/auth.html) and [Pricing & credits](docs/pricing.html), linked from every docs page nav.
+### Notes
+- `/api/` (v1) is unchanged: no keys, no credits, same legacy response shape.
+
 ## [1.6.1] - 2026-02-11
 
 ### Fixed

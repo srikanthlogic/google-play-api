@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deployment — PlayPulse</title>
+  <meta name="description" content="Docker image, Fly.io instances, CI workflow, and environment configuration." />
+  <link rel="stylesheet" href="/docs/css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3530'/%3E%3Cpolyline points='8,36 22,36 28,20 36,48 42,36 56,36' fill='none' stroke='%2335b08f' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="PlayPulse agent guide" />
+  <link rel="service-desc" type="application/json" href="/openapi.json" title="PlayPulse OpenAPI 3.1 specification" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="PlayPulse home"><span class="brand-name">Play<span class="accent">Pulse</span></span><span class="brand-sub">Google Play sentiment API</span></a>
+      <nav aria-label="Primary">
+      <a data-nav="product" href="/">Product</a>
+      <a data-nav="business" href="/docs/business.html">Business</a>
+      <a data-nav="developers" href="/docs/developers.html">Developers</a>
+      <a data-nav="pricing" href="/docs/pricing.html">Pricing</a>
+      <a data-nav="docs" href="/docs/" class="is-active" aria-current="page">Docs</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="/api-docs">API reference</a>
+        <a class="btn btn-primary btn-small" href="/auth/login">Sign up free</a>
+      </div>
+    </div>
+    <div class="subnav"><div class="subnav-inner" role="navigation" aria-label="Section">
+        <a href="/docs/">All documentation</a>
+        <a href="/docs/deployment.html" class="is-active" aria-current="page">Deployment</a>
+        <a href="/docs/roadmap.html">Roadmap</a>
+        <a href="/docs/privacy.html">Privacy</a>
+        <a href="/docs/terms.html">Terms</a>
+      </div></div>
+  </header>
+
+  <main>
+    <h1>Deployment</h1>
+    <p class="lead">
+      The API ships as a Docker image (Node 22 Alpine, non-root user,
+      <code>dumb-init</code> PID 1). The image includes this documentation
+      microsite at <code>/docs</code>.
+    </p>
+
+    <h2>Instances</h2>
+    <table>
+      <tr><th>App</th><th>Branch</th><th>Purpose</th></tr>
+      <tr><td><code>gplayapiv2</code></td><td><code>v2dev</code></td><td>v2 verification (throttling disabled)</td></tr>
+      <tr><td><code>gplayapidev</code></td><td><code>dev</code></td><td>staging (CI)</td></tr>
+      <tr><td><code>googleplayapi</code></td><td><code>main</code></td><td>production (CI)</td></tr>
+    </table>
+
+    <h2>Deploying from v2dev</h2>
+<pre><code>flyctl deploy -c fly.v2dev.toml --remote-only</code></pre>
+    <p>
+      CI also deploys automatically on every push to <code>v2dev</code>
+      (see <code>.github/workflows/deploy-v2dev.yml</code>), building and
+      pushing the <code>v2dev</code> image to GHCR, then deploying it.
+    </p>
+
+    <h2>Environment variables</h2>
+    <table>
+      <tr><th>Variable</th><th>Default</th><th>Purpose</th></tr>
+      <tr><td><code>PORT</code></td><td><code>3000</code></td><td>Server port</td></tr>
+      <tr><td><code>COUNTRY_OF_QUERY</code></td><td><code>IN</code></td><td>Default country for queries</td></tr>
+      <tr><td><code>LOGGING</code></td><td><code>false</code></td><td>Enable HTTP request logging (morgan)</td></tr>
+      <tr><td colspan="2">Throttling</td><td>See <a href="/docs/throttling.html">Throttling</a></td></tr>
+      <tr><td colspan="2">Auth &amp; credits</td><td>See <a href="/docs/auth.html">Auth</a> and <a href="/docs/pricing.html">Pricing</a></td></tr>
+      <tr><td><code>DATABASE_URL</code></td><td>—</td><td>PostgreSQL DSN for orgs, keys and the credit ledger (Neon in production). Unset means <code>GPLAY_STORE=off</code>.</td></tr>
+      <tr><td><code>GPLAY_STORE</code></td><td><code>postgres</code> when <code>DATABASE_URL</code> is set</td><td><code>postgres</code> or <code>off</code> (no auth, no metering).</td></tr>
+      <tr><td><code>GPLAY_AUTH_MODE</code></td><td><code>optional</code></td><td><code>optional</code>, <code>required</code> or <code>off</code> on <code>/v2/</code>.</td></tr>
+      <tr><td><code>GPLAY_ANON_DAILY_CREDITS</code></td><td><code>100</code></td><td>Daily credit allowance per hashed client IP for keyless callers.</td></tr>
+      <tr><td><code>GPLAY_IP_SALT</code></td><td>—</td><td>HMAC key for the anonymous IP bucket. Set a random value in production.</td></tr>
+      <tr><td><code>GPLAY_ADMIN_TOKEN</code></td><td>— (unset)</td><td>Operator bearer token for the <code>/v2/admin</code> routes and the <code>/admin</code> console. Unset disables the admin API with <code>503</code>; see <a href="#operator-console">Operator console</a>.</td></tr>
+      <tr><td><code>WORKOS_API_KEY</code> / <code>WORKOS_CLIENT_ID</code></td><td>— (unset)</td><td>WorkOS AuthKit credentials for dashboard login. Unset disables <code>/auth/*</code> with <code>503</code>.</td></tr>
+      <tr><td><code>WORKOS_COOKIE_PASSWORD</code></td><td>—</td><td>Random secret (≥32 chars) sealing the WorkOS session cookie.</td></tr>
+      <tr><td><code>WORKOS_WEBHOOK_SECRET</code></td><td>—</td><td>WorkOS webhook signing secret for <code>POST /webhooks/workos</code>.</td></tr>
+      <tr><td><code>SIGNUP_IP_DAILY_CAP</code></td><td><code>5</code></td><td>Max orgs provisioned per client IP per UTC day.</td></tr>
+      <tr><td><code>GPLAY_KEY_VERIFY_CACHE_TTL_MS</code></td><td><code>30000</code></td><td>TTL for the in-process verified-API-key cache (auth). <code>0</code> disables (DB lookup + scrypt per request).</td></tr>
+      <tr><td><code>EXPORT_PAGE_SIZE</code></td><td><code>500</code></td><td>Reviews per upstream fetch in the streaming export (scraper default was 150, max 4500).</td></tr>
+      <tr><td><code>BATCH_DEFAULT_CONCURRENCY</code></td><td><code>5</code></td><td>Default concurrency for POST /apps/batch when the body omits it.</td></tr>
+      <tr><td><code>PERF_COMPRESSION</code></td><td>on</td><td>Set <code>off</code> to disable gzip response compression (default on after live A/B; see Throttling).</td></tr>
+      <tr><td><code>GPLAY_REFILL_SCHEDULER</code></td><td>(on)</td><td>Set <code>off</code> to run <code>scripts/weekly-refill.mjs</code> externally instead of in-process.</td></tr>
+    </table>
+
+    <h2 id="operator-console">Operator console</h2>
+    <p>
+      Set <code>GPLAY_ADMIN_TOKEN</code> to a long random value to enable the
+      operator surface. The JSON routes are mounted only under
+      <code>/v2/admin</code> (never <code>/api</code>), and every request must
+      send <code>Authorization: Bearer &lt;token&gt;</code>:
+    </p>
+    <ul>
+      <li><code>GET /v2/admin/orgs</code> — search organizations by id or name.</li>
+      <li><code>GET /v2/admin/orgs/:id</code> — organization balance, keys, ledger and audit.</li>
+      <li><code>POST /v2/admin/orgs/:id/credits</code> — manual credit adjustment with a reason (audited).</li>
+      <li><code>POST /v2/admin/keys/:id/status</code> — suspend or reinstate an API key with a reason (audited).</li>
+      <li><code>GET /v2/admin/health</code> — live upstream probe plus database reachability.</li>
+      <li><code>GET /v2/admin/usage</code> — usage rollups for one org or all orgs.</li>
+      <li><code>GET /v2/admin/overview</code> — cross-org governance: signups, active orgs/keys, granted vs burned credits (7d/30d), anonymous spend, top orgs/endpoints and low balances.</li>
+      <li><code>POST /v2/admin/orgs/bulk-credits</code> — grant credits to every org as an idempotent campaign (<code>delta</code>, <code>reason</code>, <code>campaign</code>; retrying a campaign grants nothing twice; audited per org).</li>
+      <li><code>GET /v2/admin/usage.csv</code> — the usage rollup as CSV.</li>
+    </ul>
+    <p>
+      Credit adjustments are clamped at zero: an adjustment that would drive
+      a balance below zero is rejected with <code>422 insufficient_balance</code>.
+    </p>
+    <h3>Identity (WorkOS) secrets</h3>
+    <p>
+      Human login (dashboard) is provided by WorkOS AuthKit. Set
+      <code>WORKOS_API_KEY</code>, <code>WORKOS_CLIENT_ID</code>,
+      <code>WORKOS_COOKIE_PASSWORD</code> (random, ≥32 chars, seals the session
+      cookie) and — after registering the webhook endpoint
+      <code>POST /webhooks/workos</code> in the WorkOS dashboard —
+      <code>WORKOS_WEBHOOK_SECRET</code>. Without them <code>/auth/*</code>
+      answers <code>503 WORKOS_NOT_CONFIGURED</code> and the API-key surface is
+      unaffected. WorkOS sessions authenticate only <code>/v2/me/*</code>; they
+      never grant admin access and API keys never grant dashboard access.
+    </p>
+    <p>
+      Open <code>/admin</code> in a browser, paste the token into the
+      <strong>Admin token</strong> field and press <strong>Connect</strong>.
+      The token is kept in <code>sessionStorage</code> only, and the
+      <strong>Refresh</strong> button in the Upstream health panel calls
+      <code>GET /v2/admin/health</code>, so it performs a live upstream probe
+      and reports database reachability alongside the observed-traffic stats.
+    </p>
+    <p>
+      To rotate the token, generate a new high-entropy value, set it on every
+      deployed app and restart or redeploy:
+    </p>
+<pre><code>flyctl secrets set GPLAY_ADMIN_TOKEN="&lt;new-random-token&gt;" -a gplayapiv2
+flyctl apps restart gplayapiv2   # or redeploy the image</code></pre>
+    <p>
+      Only one token is valid at a time, so the old value stops working as soon
+      as the new secret is live. Re-enter the new token in the
+      <code>/admin</code> console after the cutover.
+    </p>
+
+    <h2>Database</h2>
+    <p>The ledger lives in PostgreSQL (Neon). Migrations apply on boot from
+      <code>lib/store/migrations/</code> and are guarded by a
+      <code>schema_migrations</code> row plus an advisory lock, so several
+      machines may start at once. Apply them ahead of a deploy with:</p>
+<pre><code>flyctl secrets set DATABASE_URL="postgres://…@ep-….neon.tech/neondb?sslmode=verify-full"
+npm run db:migrate        # optional: the server also migrates on boot</code></pre>
+    <p>Use the direct (non-pooler) host from a Fly machine; the
+      <code>-pooler</code> host is for serverless runtimes that cannot hold a
+      connection pool. Keys and credit grants are managed with
+      <code>npm run apikey -- create --org … --name …</code>.</p>
+
+    <h2>Docker</h2>
+<pre><code>docker build -t google-play-api .
+docker run -p 3000:3000 -e COUNTRY_OF_QUERY=IN google-play-api</code></pre>
+
+    <h2>Health check</h2>
+    <p>
+      <code>GET /healthz</code> returns <code>200 {"status":"ok"}</code>.
+      The Docker <code>HEALTHCHECK</code> and Fly deployments use this
+      endpoint.
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-cols">
+        <div>
+          <h3>Product</h3>
+          <ul>
+            <li><a href="/">What it does</a></li>
+            <li><a href="/docs/business.html">For business</a></li>
+            <li><a href="/docs/pricing.html">Pricing</a></li>
+            <li><a href="/docs/demo.html">Demo showcase</a></li>
+            <li><a href="/auth/login">Sign up free</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Developers</h3>
+          <ul>
+            <li><a href="/docs/developers.html">Developer guide</a></li>
+            <li><a href="/docs/endpoints.html">Endpoints</a></li>
+            <li><a href="/docs/graphql.html">GraphQL</a></li>
+            <li><a href="/api-docs">API reference</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Documentation</h3>
+          <ul>
+            <li><a href="/docs/">All documentation</a></li>
+            <li><a href="/docs/deployment.html">Deployment</a></li>
+            <li><a href="/docs/roadmap.html">Roadmap</a></li>
+            <li><a href="/docs/changelog.html">Changelog</a></li>
+            <li><a href="/dashboard">Dashboard</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Legal</h3>
+          <ul>
+            <li><a href="/docs/terms.html">Terms of Service</a></li>
+            <li><a href="/docs/privacy.html">Privacy Policy</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-base">
+        <p>PlayPulse &mdash; Google Play reviews, ratings and listings as an API. Hear every review.</p>
+        <p>Independent project; not affiliated with Google. <a href="https://github.com/srikanthlogic/PlayPulse">github.com/srikanthlogic/PlayPulse</a></p>
+      </div>
+    </div>
+  </footer>
+  <script src="/docs/js/main.js"></script>
+</body>
+</html>
