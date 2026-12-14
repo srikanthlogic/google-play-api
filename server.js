@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import fs from 'fs';
 import morgan from 'morgan';
 import cors from 'cors';
-import rateLimit from 'express-rate-limit';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 
 import { authenticate, ipSaltIssue } from './lib/middleware/auth.js';
 import { chargeCredits } from './lib/middleware/credits.js';
@@ -175,7 +175,9 @@ const v2Limiter = rateLimit({
   limit: (req) => (req.auth?.planLimits?.rpm || 60),
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  keyGenerator: (req) => (req.auth?.keyId ? `key:${req.auth.keyId}` : `ip:${req.ip}`),
+  // express-rate-limit v8: fall back through ipKeyGenerator so IPv6
+  // clients are bucketed by subnet, not full address (ERR_ERL_KEY_GEN_IPV6).
+  keyGenerator: (req) => (req.auth?.keyId ? `key:${req.auth.keyId}` : `ip:${ipKeyGenerator(req)}`),
   handler: (req, res) => {
     const reset = req.rateLimit?.resetTime ? Math.ceil((req.rateLimit.resetTime - Date.now()) / 1000) : 60;
     res.set('Retry-After', String(Math.max(reset, 1)));

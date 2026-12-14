@@ -87,7 +87,7 @@ function mdToHtml(md) {
 }
 
 function telemetryStats(agent) {
-  let rows = [];
+  let rows;
   try {
     rows = readFileSync(join(showcaseDir, 'telemetry.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((r) => r.agent === agent);
   } catch { rows = []; }
