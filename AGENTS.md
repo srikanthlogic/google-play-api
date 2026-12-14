@@ -1,8 +1,8 @@
-# AGENTS.md - Agentic Coding Guide for Google Play API
+# AGENTS.md - Agentic Coding Guide for PlayPulse
 
 ## Project Overview
 
-REST API wrapper around the Google Play Store scraper. Express.js application using ES modules. Fork of `facundoolano/google-play-api`, maintained independently because upstream's core dependency (`facundoolano/google-play-scraper`) is abandoned.
+PlayPulse (formerly `google-play-api`) is a REST + GraphQL API over the Google Play Store: reviews, ratings, listings and app metadata. Express.js application using ES modules. Fork of `facundoolano/google-play-api`, maintained independently because upstream's core dependency (`facundoolano/google-play-scraper`) is abandoned.
 
 **Core dependency:** `@mradex77/google-play-scraper` (^1.6.0 — latest *published* release; the upstream repo HEAD may be ahead, but never pin a git HEAD, pin npm releases) — actively maintained fork that fixes the scraper breakages flooding upstream with issues. All `gplay.*` calls go through this package. Re-evaluated against `google-play-scraper` 10.1.4 and kept (#230): the original lacks `apps`, `availability`, the iterators, and camelCase `dataSafety` this API calls.
 
@@ -18,6 +18,36 @@ v2/<feature>  →  v2dev  →  dev  →  main
 - **`dev`** — integration branch. CI (Bruno tests + deploy to staging) runs on push/PR.
 - **`main`** — production. Only promoted from `dev` after CI is green. Deploys to Fly.io production.
 - `migrate/mradex77-scraper` is historical — the scraper migration was promoted to `main` (#104) and the branch is gone.
+
+## Release Milestones (0.0.x)
+
+PlayPulse runs a fresh **0.0.x** line under AGPL (v0.0.1 was the first, 2026-12-13). One GitHub milestone per release; every issue that ships is assigned to it, and shipped issues close with **evidence** (PR + live check), not on merge alone.
+
+**Active milestone:** [0.0.2 — Operability & trust](https://github.com/srikanthlogic/PlayPulse/milestone/5), due 2026-12-28.
+
+| Issue | Scope |
+| --- | --- |
+| [#258](https://github.com/srikanthlogic/PlayPulse/issues/258) | History cold-start: seed a baseline, report coverage, bulk seeder + playbook |
+| [#153](https://github.com/srikanthlogic/PlayPulse/issues/153) | Public status page backed by `/v2/health` (G4) |
+| [#259](https://github.com/srikanthlogic/PlayPulse/issues/259) | Operator log retention: sink decision + triage runbook (#238.5) |
+| [#229](https://github.com/srikanthlogic/PlayPulse/issues/229) | E5 follow-ups: console usage panel, param validation, breaker health probe |
+| [#155](https://github.com/srikanthlogic/PlayPulse/issues/155) | Secrets inventory + rotation runbook (G3) |
+| [#260](https://github.com/srikanthlogic/PlayPulse/issues/260) | `TECHNICAL_DEBT.md` rewrite as a live index (R0 leftover) |
+| [#261](https://github.com/srikanthlogic/PlayPulse/issues/261) | Docs/roadmap truth-up to the shipped SaaS surface |
+| [#262](https://github.com/srikanthlogic/PlayPulse/issues/262) | Release v0.0.2: bump, changelog, tag, verified deploy |
+
+Parked for later in the [Later — parked (post-0.0.2) milestone](https://github.com/srikanthlogic/PlayPulse/milestone/6): background jobs (#148), Stripe (#149), abuse controls (#150), legal memo (#154), TypeScript SDK (#157), watch webhooks (#161), and cross-machine log aggregation beyond the sink chosen in #259.
+
+### Release checklist (0.0.x)
+
+1. Every milestone issue is closed or explicitly carried over with a comment linking the reason.
+2. Bump `package.json` + `package-lock.json`; add the `CHANGELOG.md` section (`## PlayPulse vX.Y.Z — <theme>`).
+3. `npm run generatechangelog` and commit the regenerated `docs/changelog.html`; `--check` must pass.
+4. Gate: `npx eslint .`, `npm audit --omit=dev --audit-level=high`, `npm test`, `npm run generateoas`.
+5. Deploy `v2dev` and run the post-deploy verification table (below); then promote `v2dev → dev → main`.
+6. Tag annotated `vX.Y.Z`, publish the GitHub release from the changelog section, and attach the live verification to the release issue.
+
+**Milestone hygiene:** no open SaaS-backlog issue without a milestone or an explicit "parked" note. Reconcile shipped issues at every release. The 0.0.1→0.0.2 pass closed #238, closed the shipped SaaS rungs (#136, #137, #139–#147, #151, #156, #158) with evidence comments, moved the remainder to the parked milestone, and closed the completed M0–M2/SaaS milestones.
 
 ## Build/Lint/Test Commands
 

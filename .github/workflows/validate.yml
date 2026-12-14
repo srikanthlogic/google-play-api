@@ -70,6 +70,11 @@ jobs:
       - name: Generate OpenAPI document
         run: npm run generateoas
 
+      # Docs gate (#261): docs/changelog.html is generated from CHANGELOG.md;
+      # fail if a release note landed without regenerating the page.
+      - name: Check changelog page is fresh
+        run: npm run generatechangelog -- --check
+
       # Filesystem vuln scan (Dockerfile + lockfile). Report-only for the
       # first cycle (exit-code 0) so a noisy base image doesn't block merges
       # before triage; tighten to exit-code 1 once the baseline is clean.
@@ -129,6 +134,16 @@ jobs:
               console.log(row('branches'));
               console.log(row('statements'));
             " >> $GITHUB_STEP_SUMMARY
+            # Coverage trend gate (#265): line coverage must not regress
+            # below the 70% floor. Unit-only coverage was 76% when the
+            # dedicated suites landed; CI also runs Bruno + DB suites, so
+            # the floor is conservative but catches silent erosion.
+            node -e "
+              const s = require('./coverage/coverage-summary.json').total;
+              const pct = s.lines.pct;
+              console.log('lines coverage:', pct + '%');
+              if (pct < 70) { console.error('::error::Line coverage ' + pct + '% is below the 70% floor (#265)'); process.exit(1); }
+            "
           fi
 
       - name: Upload coverage artifacts
