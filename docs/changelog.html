@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Changelog — PlayPulse</title>
+  <meta name="description" content="PlayPulse release notes: what changed in each version, from the AGPL reset back through the MIT releases." />
+  <link rel="stylesheet" href="/docs/css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3530'/%3E%3Cpolyline points='8,36 22,36 28,20 36,48 42,36 56,36' fill='none' stroke='%2335b08f' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="PlayPulse agent guide" />
+  <link rel="service-desc" type="application/json" href="/openapi.json" title="PlayPulse OpenAPI 3.1 specification" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="PlayPulse home"><span class="brand-name">Play<span class="accent">Pulse</span></span><span class="brand-sub">Google Play sentiment API</span></a>
+      <nav aria-label="Primary">
+      <a data-nav="product" href="/">Product</a>
+      <a data-nav="business" href="/docs/business.html">Business</a>
+      <a data-nav="developers" href="/docs/developers.html">Developers</a>
+      <a data-nav="pricing" href="/docs/pricing.html">Pricing</a>
+      <a data-nav="docs" href="/docs/" class="is-active" aria-current="page">Docs</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="/api-docs">API reference</a>
+        <a class="btn btn-primary btn-small" href="/auth/login">Sign up free</a>
+      </div>
+    </div>
+    <div class="subnav"><div class="subnav-inner" role="navigation" aria-label="Section">
+        <a href="/docs/">All documentation</a>
+        <a href="/docs/deployment.html">Deployment</a>
+        <a href="/docs/roadmap.html">Roadmap</a>
+        <a href="/docs/changelog.html" class="is-active" aria-current="page">Changelog</a>
+        <a href="/docs/privacy.html">Privacy</a>
+        <a href="/docs/terms.html">Terms</a>
+      </div></div>
+  </header>
+
+  <main>
+    <h1>Changelog</h1>
+    <p class="lead">
+      What changed in each PlayPulse release. This page is generated from
+      <a href="https://github.com/srikanthlogic/PlayPulse/blob/main/CHANGELOG.md"><code>CHANGELOG.md</code></a>
+      in the repository — edit that file, not this page.
+    </p>
+    <h2>Versioning &amp; deprecation policy</h2>
+    <p>
+      The <code>/v2/</code> API follows SemVer: additive changes ship in minor
+      releases; only breaking changes bump the major version.
+      The frozen <code>/api/</code> v1 surface serves legacy shapes with
+      <code>Deprecation: true</code> and a <code>Sunset</code> header
+      (currently <strong>16 Aug 2027</strong>) until its announced removal —
+      no new features land there. New integrations should use <code>/v2/</code>.
+    </p>
+
+    <h2>PlayPulse v0.0.1 — first AGPL release (fresh version cycle)</h2>
+    <ul>
+      <li><strong>Rebrand:</strong> <code>google-play-api</code> is now <strong>PlayPulse</strong> (Google Play sentiment API). The GitHub repository is renamed to <code>srikanthlogic/PlayPulse</code> (old URLs redirect); deployment artifacts move to <code>ghcr.io/srikanthlogic/playpulse</code>. Fly app names and the <code>/v2/</code> API surface are unchanged.</li>
+      <li><strong>License changed MIT → AGPL-3.0-only</strong> (<code>LICENSE</code>, <code>package.json</code> <code>AGPL-3.0-only</code>). Upstream MIT notices are preserved in <code>NOTICE</code>. The final MIT release is <strong>v1.6.1</strong> (frozen branch <code>google-play-api-mit</code>) and remains available under MIT.</li>
+      <li><strong>Distribution:</strong> npm publishing dropped (<code>"private": true</code>; the npm-publish workflows are removed). Releases ship as Docker/GHCR images deployed to Fly.io.</li>
+      <li>The site redesign, PlayPulse branding and agent-first documentation (<code>/llms.txt</code>) shipped in the v1.6.1 line; this release resets the version numbering to a fresh 0.x cycle under the new license.</li>
+    </ul>
+    <hr />
+    <h2>Pre-PlayPulse history (google-play-api, MIT)</h2>
+    <h2>[Unreleased] — v2 SaaS foundation</h2>
+    <h3>Added</h3>
+    <ul>
+      <li><strong>Changelog page (#159)</strong>: <code>docs/changelog.html</code> is now generated from this file by <code>scripts/generate-changelog.mjs</code> (run it after editing; <code>--check</code> fails CI on a stale page), linked from the docs footer/index. The page also codifies the versioning + deprecation policy: <code>/v2/</code> is SemVer, <code>/api/</code> is frozen behind <code>Deprecation</code>/<code>Sunset</code> headers (16 Aug 2027).</li>
+      <li><strong>Free self-signup via WorkOS AuthKit</strong> (not configured ⇒ <code>503 WORKOS_NOT_CONFIGURED</code>, API surface unaffected): <code>/auth/login</code> + <code>/auth/callback</code> sealed-session flow, <code>/dashboard</code> (balance, usage, key create/list), just-in-time org provisioning at first login with the first weekly grant, per-IP provisioning caps, and a signature-verified <code>/webhooks/workos</code> lifecycle endpoint (user deletion / last-member removal suspends the org's keys). Dashboard sessions authenticate <code>/v2/me/*</code> only — never <code>/v2/admin</code>, and API keys never open the dashboard.</li>
+      <li><strong>Weekly credits</strong>: free plan now grants 5,000 credits every ISO week (accumulating, balance cap 20,000, truncated grants recorded in the ledger note). <code>scripts/weekly-refill.mjs</code> + in-process scheduler (<code>GPLAY_REFILL_SCHEDULER=off</code> disables); <code>GET /v2/me/credits</code> reports <code>weeklyCredits</code>/<code>balanceCap</code>/<code>spentThisWeek</code> (replaces the monthly fields).</li>
+      <li><strong>Admin governance</strong>: <code>GET /v2/admin/overview</code> (signups, active orgs/keys, granted-vs-burned 7d/30d, anon spend, top orgs/endpoints, low balances), idempotent campaign grants via <code>POST /v2/admin/orgs/bulk-credits</code>, and <code>GET /v2/admin/usage.csv</code>. Credit adjustments are clamped at zero balance.</li>
+      <li><strong><code>POST /v2/me/keys</code></strong> — create an API key for your org (secret shown once, plan ceiling enforced, audited).</li>
+      <li><strong><code>/llms.txt</code></strong> agent guide (auth, credit costs, error recovery, quickstart).</li>
+      <li><strong>Security hardening</strong>: HSTS + Permissions-Policy, hash-based CSP on <code>/admin</code> and <code>/dashboard</code>, 256kb body limits, pino header redaction, fail-closed <code>GPLAY_IP_SALT</code> at boot when storage is enabled, 304 responses cost 0 credits, and GraphQL charging per expensive root field (<code>max(2, count)</code>, cap 20/query) instead of a flat per-query price.</li>
+      <li><strong>Self-service reads</strong> under <code>/v2/me/</code> (API key required, scoped to <code>req.auth.orgId</code>): <code>GET /v2/me/credits</code> (balance, plan allowance, month spend, active key count), <code>GET /v2/me/usage</code> (rollups by endpoint/day/key, default last 30 days) and <code>GET /v2/me/keys</code> (prefix + last four only, never the hash or secret). Usage ranges over 366 days return <code>400 about:blank#INVALID_RANGE</code>.</li>
+      <li><strong>GraphQL endpoint</strong> at <code>POST /v2/graphql</code> (GraphiQL IDE served to browsers on GET)</li>
+      <li>Full read parity with the v2 REST surface: <code>app</code>, <code>apps</code> (batch as an <code>AppOk | AppError</code> union), <code>search</code>/<code>developerApps</code> (cursor pages), <code>list</code>, <code>similar</code>, <code>reviews</code> (with the REST <code>userdata</code>/<code>replies</code> privacy rules), <code>developer</code>, <code>suggest</code>, <code>dataSafety</code>, <code>permissions</code>, <code>availability</code>, <code>categories</code>, <code>collections</code></li>
+      <li>Resolvers share the REST resilience stack (cache → retry → timeout → breaker) via the extracted <code>lib/gplayClient.js</code>, and reuse the zod contract validators for upstream-integrity monitoring</li>
+      <li>Error contract mirrors RFC 9457: errors carry <code>extensions.{httpStatus, code, type, retryAfter}</code>; 5xx messages redacted</li>
+      <li>Query depth limit (default 10, <code>GRAPHQL_MAX_DEPTH</code>) rejects over-deep documents with HTTP 400 before execution</li>
+      <li>Rate limited with the same limiter as <code>/api/</code>; CORS allows POST</li>
+      <li>Docs microsite page <code>docs/graphql.html</code> (nav link on every page) plus GraphQL sections on the errors and throttling pages and a README section</li>
+      <li>Bruno <code>GraphQL</code> folder in the unit collection covering every GraphQL query (app, batch-adjacent lists, search, list, similar, reviews privacy, developer, developer apps cursor page, suggest, data safety, permissions, availability, categories) plus depth limit, error contract and the GraphiQL page</li>
+      <li><code>test/graphql.test.js</code>: 29 node:test cases over the endpoint (schema shape, pagination, privacy rules, error taxonomy, depth limit, IDE)</li>
+    </ul>
+    <h3>Fixed</h3>
+    <ul>
+      <li><strong>WorkOS webhook verification</strong> now implements WorkOS's actual signing scheme (<code>WorkOS-Signature: t=&lt;epoch-ms&gt;,v1=&lt;hex&gt;</code>, hex HMAC-SHA256 over <code>&lt;t&gt;.&lt;rawBody&gt;</code> keyed with the secret as-is) instead of Svix-style headers; real WorkOS deliveries previously failed signature checks with 401.</li>
+    </ul>
+    <h3>Changed</h3>
+    <ul>
+      <li><strong>Scraper 1.6 spec expansion (#232):</strong> the 1.1→1.6 scraper delta is now part of the documented contract. Zod schemas declare the new fields (optional + passthrough): App <code>summaryHTML</code>/<code>recentChangesHTML</code>/<code>offersIAP</code>/<code>developerId</code>, Review <code>scoreText</code>, Permission <code>permission</code>/<code>group</code>, DataSafety <code>securityPractices[].descriptionHTML</code>. <code>?fields=</code> accepts the HTML twins (previously 400 despite being in payloads). New inputs: reviews <code>score</code> (1–5) and <code>device</code> server-side filters on REST, the NDJSON/CSV export, and GraphQL (<code>score</code>, <code>device: ReviewDevice</code>); permissions <code>?short=true</code> returns unique permission-name strings (route no longer spreads raw <code>req.query</code>; unknown params on <code>/v2</code> permissions now 400 like every other route). GraphQL <code>App</code>/<code>Review</code>/<code>Permission</code> types gained the matching fields. Reviews CSV export now emits <code>scoreText</code>, <code>url</code>, and the real <code>version</code> field (was the always-empty <code>appVersion</code>). The export endpoint now honors its validated <code>sort</code> param (previously ignored), and the OpenAPI permissions 200 response is a <code>oneOf</code> covering both the entry list and the <code>short=true</code> string list. Additive only.</li>
+      <li><strong>Scraper refresh:</strong> <code>@mradex77/google-play-scraper</code> 1.1.0 → 1.6.0 (latest published). Re-evaluated against the original <code>google-play-scraper</code> 10.1.4: the fork is kept — it provides <code>apps</code>, <code>availability</code>, <code>searchIterator</code> / <code>developerIterator</code> and camelCase <code>dataSafety</code> that this API calls and the original lacks, ships typed errors and zod-validated parsing, and carries only two runtime deps (<code>lru-cache</code>, <code>zod</code>) with 0 audit vulnerabilities. 1.2–1.6 adds search continuation/exact-match fixes, reviews server-side filters, permission groups, HTML markup twins for summary/description, and <code>scoreText</code>/<code>url</code> on reviews. No endpoint or schema changes required.</li>
+      <li><code>lib/index.js</code>: the resilience-wrapped <code>gplay</code> proxy moved to <code>lib/gplayClient.js</code> (shared with the GraphQL resolvers); review post-processing moved to <code>lib/reviewUtils.js</code>; <code>PERMISSION_TYPE_NAMES</code> moved to <code>lib/constants.js</code> — no behavioral change to REST</li>
+    </ul>
+    <h3>Added — v2 SaaS substrate (E1: PostgreSQL/Neon)</h3>
+    <ul>
+      <li>API-key authentication for <code>/v2/</code>: <code>Authorization: Bearer gpa_&lt;prefix&gt;_&lt;secret&gt;</code> or <code>X-API-Key</code>, controlled by <code>GPLAY_AUTH_MODE</code> (<code>off</code>, <code>optional</code>, <code>required</code>).</li>
+      <li>Credit ledger with atomic deduction per successful request, RFC 9457 <code>402 insufficient-credits</code> responses, and <code>X-Credits-*</code> response headers.</li>
+      <li>Per-plan quotas: free (10 req/min, 1,000 credits/month, 2 keys), pro (60 req/min, 50,000 credits/month, 10 keys), scale (300 req/min, 500,000 credits/month, 50 keys).</li>
+      <li><code>scripts/apikey.mjs</code> operator CLI with <code>create</code>, <code>list</code>, <code>revoke</code> and <code>grant</code>.</li>
+      <li>Docs pages for <a href="docs/auth.html">Auth &amp; API keys</a> and <a href="docs/pricing.html">Pricing &amp; credits</a>, linked from every docs page nav.</li>
+    </ul>
+    <h3>Notes</h3>
+    <ul>
+      <li><code>/api/</code> (v1) is unchanged: no keys, no credits, same legacy response shape.</li>
+    </ul>
+    <h2>[1.6.1] - 2026-02-11</h2>
+    <h3>Fixed</h3>
+    <ul>
+      <li><strong>Privacy bug</strong>: <code>userImage</code> field was not being properly filtered when <code>userdata=false</code> query parameter was used in reviews endpoint. Changed <code>_userImage</code> to <code>userImage</code> in <code>lib/index.js</code> destructuring pattern (line 198).</li>
+      <li><strong>Test runner</strong>: Modified <code>test.js</code> to automatically start and stop the server before/after running Newman tests, eliminating <code>ECONNREFUSED</code> errors.</li>
+    </ul>
+    <h3>Changed</h3>
+    <ul>
+      <li><strong>DataSafety tests</strong>: Updated Postman collection tests to handle current Google Play Store data format where Wikipedia app now returns empty <code>privacyPolicyUrl</code> and <code>securityPractices</code> arrays.</li>
+    </ul>
+    <h3>Tests</h3>
+    <ul>
+      <li>All 99 assertions now passing (28 in GPlayAPIUnitTests + 71 in GooglePlayAPI collection)</li>
+      <li>Fixed 3 privacy-related test failures</li>
+      <li>Fixed 2 DataSafety test failures (Wikipedia app data changes)</li>
+    </ul>
+    <h2>[1.6.0] - 2025-12-02</h2>
+    <h3>Added</h3>
+    <ul>
+      <li>Rate limiting middleware (<code>express-rate-limit@^7.4.1</code>) applied to all endpoints</li>
+      <li>Configurable via environment variables (<code>RATE_LIMIT_WINDOW_MS</code>, <code>RATE_LIMIT_MAX_REQUESTS</code>, <code>RATE_LIMIT_SKIP_SUCCESSFUL_REQUESTS</code>, <code>RATE_LIMIT_SKIP_FAILED_REQUESTS</code>)</li>
+      <li>Default: 100 requests per IP every 15 minutes (900000 ms)</li>
+      <li>Memory store (upgradable to Redis)</li>
+      <li>Standard headers: <code>X-RateLimit-Limit</code>, <code>X-RateLimit-Remaining</code>, <code>X-RateLimit-Reset</code></li>
+      <li>Custom 429 handler with <code>Retry-After</code> header and detailed JSON error message</li>
+      <li>Environment variables added to <code>.env.sample</code></li>
+      <li>Comprehensive rate limiting documentation in <code>README.md</code></li>
+      <li>CORS middleware (<code>cors@^2.8.5</code>) with <code>origin: '*'</code> for public API access</li>
+      <li>Proper preflight OPTIONS handling (<code>optionsSuccessStatus: 204</code>)</li>
+      <li>Security headers middleware (X-Content-Type-Options, X-Frame-Options: DENY, etc.)</li>
+      <li>Body parsers: <code>Express.json()</code> and <code>Express.urlencoded()</code> with 10MB limits</li>
+      <li>Global 404 handler and error handler middleware</li>
+    </ul>
+    <h3>Changed</h3>
+    <ul>
+      <li>Updated <code>google-play-scraper</code> to <code>^10.1.2</code> (fixes 400 Bad Request errors from Google Play)</li>
+      <li>Updated <code>express</code> to <code>^4.22.1</code>, <code>morgan</code> to <code>^1.10.1</code>, <code>eslint-plugin-import</code> to <code>^2.32.0</code>, <code>npm-check-updates</code> to <code>^17.1.18</code></li>
+      <li>Fixed JSON static imports in <code>server.js</code> and <code>test.js</code> for Node.js v22 compatibility using <code>fs.readFileSync</code></li>
+      <li>Updated test script flag removal</li>
+      <li>Bumped project version to <code>1.6.0</code> (minor release: dependency updates and bug fixes)</li>
+      <li>Updated Dockerfile label to <code>1.6.0</code></li>
+      <li>Removed duplicate <code>app.use</code> for static OpenAPI and Swagger UI routes</li>
+      <li>Moved conditional <code>morgan</code> logging middleware earlier (after CORS/security)</li>
+      <li>Updated <code>app.listen</code> callback to arrow function with template literal log</li>
+    </ul>
+    <h3>Fixed</h3>
+    <ul>
+      <li>Google Play API Response code 400 (Bad Request) errors by updating scraper</li>
+      <li>Test suite execution failures due to ESM JSON import syntax</li>
+    </ul>
+    <h3>Security</h3>
+    <ul>
+      <li>Ran <code>npm audit fix</code> (reduced from 10 to 4 vulnerabilities in devDependencies)</li>
+      <li>Remaining: newman-related (moderate/high); recommend <code>npm audit fix --force</code> if breaking changes acceptable</li>
+    </ul>
+    <h3>Tests</h3>
+    <ul>
+      <li>Executed full Postman test suite (GooglePlayAPI and GPlayAPIUnitTests)</li>
+      <li>83 requests, 99 assertions, 2 minor failures (datasafety for Wikipedia app)</li>
+      <li>HTML reports generated via newman-reporter-htmlextra</li>
+    </ul>
+    <h3>Build</h3>
+    <ul>
+      <li>Docker image built successfully: <code>google-play-api:1.6.0</code></li>
+    </ul>
+    <h3>Notes</h3>
+    <ul>
+      <li>Rate limiting positioned after CORS, before body parsers and security headers for seamless integration</li>
+      <li>Compatible with existing error handling and middleware stack</li>
+    </ul>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-cols">
+        <div>
+          <h3>Product</h3>
+          <ul>
+            <li><a href="/">What it does</a></li>
+            <li><a href="/docs/business.html">For business</a></li>
+            <li><a href="/docs/pricing.html">Pricing</a></li>
+            <li><a href="/docs/demo.html">Demo showcase</a></li>
+            <li><a href="/auth/login">Sign up free</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Developers</h3>
+          <ul>
+            <li><a href="/docs/developers.html">Developer guide</a></li>
+            <li><a href="/docs/endpoints.html">Endpoints</a></li>
+            <li><a href="/docs/graphql.html">GraphQL</a></li>
+            <li><a href="/api-docs">API reference</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Documentation</h3>
+          <ul>
+            <li><a href="/docs/">All documentation</a></li>
+            <li><a href="/docs/deployment.html">Deployment</a></li>
+            <li><a href="/docs/roadmap.html">Roadmap</a></li>
+            <li><a href="/docs/changelog.html" aria-current="page">Changelog</a></li>
+            <li><a href="/dashboard">Dashboard</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Legal</h3>
+          <ul>
+            <li><a href="/docs/terms.html">Terms of Service</a></li>
+            <li><a href="/docs/privacy.html">Privacy Policy</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-base">
+        <p>PlayPulse &mdash; Google Play reviews, ratings and listings as an API. Hear every review.</p>
+        <p>Independent project; not affiliated with Google. <a href="https://github.com/srikanthlogic/PlayPulse">github.com/srikanthlogic/PlayPulse</a></p>
+      </div>
+    </div>
+  </footer>
+  <script src="/docs/js/main.js"></script>
+</body>
+</html>

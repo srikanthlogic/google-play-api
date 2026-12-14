@@ -25,6 +25,11 @@
 ## [Unreleased] — v2 SaaS foundation
 
 ### Added
+- **Changelog page (#159)**: `docs/changelog.html` is now generated from this
+  file by `scripts/generate-changelog.mjs` (run it after editing; `--check`
+  fails CI on a stale page), linked from the docs footer/index. The page
+  also codifies the versioning + deprecation policy: `/v2/` is SemVer,
+  `/api/` is frozen behind `Deprecation`/`Sunset` headers (16 Aug 2027).
 - **Free self-signup via WorkOS AuthKit** (not configured ⇒ `503
   WORKOS_NOT_CONFIGURED`, API surface unaffected): `/auth/login` +
   `/auth/callback` sealed-session flow, `/dashboard` (balance, usage, key
