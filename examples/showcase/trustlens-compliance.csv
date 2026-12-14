@@ -1,0 +1,61 @@
+appId,title,category,risk,permAvg,avail_IN,avail_US,avail_GB,avail_DE,avail_JP,avail_BR,avail_AU,avail_CA
+com.phonepe.app,"PhonePe UPI, Personal Loan App",FINANCE,24,1,1,1,1,1,1,1,1
+com.naviapp,"Navi: UPI, Payments, Insurance",FINANCE,1,1,1,1,1,1,1,1
+net.one97.paytm,"Paytm: Secure UPI Payments",FINANCE,23,7.5,1,1,1,1,1,1,1,1
+com.myairtelapp,"Airtel: Recharge, Bank & Loans",FINANCE,24,1,1,1,1,1,1,1,1
+com.google.android.apps.nbu.paisa.user,"Google Pay: Secure UPI payment",FINANCE,23,8.1,1,1,1,1,1,1,1,1
+app.oolka.com,"Oolka AI: Credit Score & Loans",FINANCE,16,6,1,1,1,1,1,1,1,1
+money.super.payments,"super.money - UPI by Flipkart",FINANCE,13,13,1,1,1,1,1,1,1,1
+com.fampay.in,"FamApp by Trio: UPI & Card",FINANCE,14,14,1,1,1,1,1,1,1,1
+com.rupicard.score,"GoodScore: Credit Score App",FINANCE,9,9,1,1,1,1,1,1,1,1
+org.altruist.BajajExperia,"Bajaj Finance: EMI, Loan & UPI",FINANCE,13,1,1,1,1,1,1,1,1
+com.whizdm.moneyview.loans,"Moneyview: UPI, Personal Loans",FINANCE,13,1,0,1,1,1,1,1,1
+com.sbi.lotusintouch,"YONO SBI: Banking, UPI & Pay",FINANCE,19,1,1,1,1,1,1,1,1
+com.msf.angelmobile,"Angel One: Stocks, Mutual Fund",FINANCE,11,1,1,1,1,1,1,1,1
+com.shriram.one,"Shriram One: FD, UPI, Loans",FINANCE,1,1,1,1,1,1,1,1
+com.snapmint.customerapp,"0% EMI Shopping App",FINANCE,11,10.5,1,0,1,1,1,1,1,1
+in.org.npci.upiapp,"BHIM Bharat's Own Payments App",FINANCE,33,3.3,1,1,1,1,1,1,1,1
+com.kreditbee.android,"KreditBee: Personal Loans, UPI",FINANCE,8,1,0,1,1,1,1,1,1
+com.fatakpay,"FatakPay: Loans & Insurance",FINANCE,20,4.5,1,0,1,1,1,1,1,1
+com.iexceed.appzillon.ippbMB,"IPPB Mobile Banking",FINANCE,33,2.8,1,1,1,1,1,1,1,1
+com.balancehero.truebalance,"True Balance - Loan App & UPI",FINANCE,28,3,1,0,1,1,1,1,1,1
+com.jar.app,"Jar:Save Money in Digital Gold",FINANCE,29,4.1,1,1,1,1,1,1,1,1
+com.mpokket.app,"mPokket: Instant Loan App",FINANCE,28,2.6,1,0,1,1,1,1,1,1
+com.ideopay.user,"RING by Kissht: Personal Loan",FINANCE,10,5.3,1,1,1,1,1,1,1,1
+com.bankofbaroda.bobworlddmb,"bob World New",FINANCE,24,9.4,1,1,1,1,1,1,1,1
+com.branch_international.branch.branch_demo_android,"Branch Instant Personal Loan",FINANCE,15,4.5,1,0,1,1,1,1,1,1
+com.nextbillion.groww,"Groww Stocks, Mutual Fund, IPO",FINANCE,1,1,1,1,1,1,1,1
+com.lic.customer.superapp,"My LIC",FINANCE,7,7,1,1,1,1,1,1,1,1
+com.kotak811mobilebankingapp.instantsavingsupiscanandpayrecharge,"Kotak Bank: 811 Mobile App",FINANCE,12,12,1,1,1,1,1,1,1,1
+com.fastbanking,"Kissht: Instant Personal Loans",FINANCE,6,6,1,1,1,1,1,1,1,1
+app.bachatt.customer,"Bachatt: FD, Mutual Fund, Gold",FINANCE,1,1,1,1,1,1,1,1
+nic.goi.aarogyasetu,"AarogyaSetu 2.0",HEALTH_AND_FITNESS,7,7,1,1,1,1,1,1,1,1
+com.traya.prod,"Traya: Hair Loss Solutions",HEALTH_AND_FITNESS,9,9,1,1,1,1,1,1,1,1
+com.wegrow.we_grow,"SuperLiving Weight, Skin, Hair",HEALTH_AND_FITNESS,1,1,1,1,1,1,1,1
+com.coreloop.PulseTrack,"PulseTrack: Heart & Wellness",HEALTH_AND_FITNESS,1,1,1,1,1,1,1,1,1,1
+com.strava,"Strava: Run, Bike, Walk",HEALTH_AND_FITNESS,1,1,1,1,1,1,1,1
+com.noisefit,"NoiseFit: Health & Fitness",HEALTH_AND_FITNESS,19,19,1,1,1,1,1,1,1,1
+stepcounter.pedometer.stepstracker,"Step Counter - Pedometer",HEALTH_AND_FITNESS,4,4,1,1,1,1,1,1,1,1
+com.google.android.apps.fitness,"Google Fit: Activity Tracking",HEALTH_AND_FITNESS,8,8,1,1,1,1,1,1,1,1
+in.sweatco.app,"Sweatcoin・Walking Step Counter",HEALTH_AND_FITNESS,8,2.6,1,1,1,1,1,1,1,1
+com.coveiot.android.boat,"boAt Crest",HEALTH_AND_FITNESS,16,11.4,1,1,1,1,1,1,1,1
+ai.rozfit.app,"RozFit: Daily Home Workout",HEALTH_AND_FITNESS,0,0,1,1,1,1,1,1,1,1
+com.asianmobile.gymworkout,"Gym Workout Tracker & Fitness",HEALTH_AND_FITNESS,3,3,1,1,1,1,1,1,1,1
+care.disha,"Disha: AI Health Coach",HEALTH_AND_FITNESS,4,4,1,1,1,1,1,1,1,1
+com.religare.healthinsurance,"Care Health - Customer App",HEALTH_AND_FITNESS,9,9,1,1,1,1,1,1,1,1
+org.sadhguru.miracleofmind,"Miracle of Mind - Sadhguru",HEALTH_AND_FITNESS,3,3,1,1,1,1,1,1,1,1
+com.titan.fastrack.reflex,"Fastrack Smart World",HEALTH_AND_FITNESS,14,14,1,1,1,1,1,1,1,1
+icici.lombard.ghi,"IL TakeCare Insurance App",HEALTH_AND_FITNESS,11,11,1,1,1,1,1,1,1,1
+homeworkout.homeworkouts.noequipment,"Home Workout - No Equipment",HEALTH_AND_FITNESS,8,2.6,1,1,1,1,1,1,1,1
+com.clue.android,"Clue: Period & Cycle Tracker",HEALTH_AND_FITNESS,1,1,1,1,1,1,1,1,1,1
+com.health.care.sleep.sound.pulse.heartbeat,"Health Care - Heart & Sleep",HEALTH_AND_FITNESS,6,6,1,1,1,1,1,1,1,1
+com.blood.sugar.glucose.level.insulin.diabetes,"BP & Glucose Health Tracker",HEALTH_AND_FITNESS,2,2,1,1,1,1,1,1,1,1
+premom.eh.com.ehpremomapp,"Ovulation Tracker App - Premom",HEALTH_AND_FITNESS,8,8,1,1,1,1,1,1,1,1
+com.star.customer_app,"Star Health",HEALTH_AND_FITNESS,9,9,1,1,1,1,1,1,1,1
+com.maxbupa.healthapp,"Niva Bupa Health",HEALTH_AND_FITNESS,11,6.1,1,1,1,1,1,1,1,1
+com.night.sleeptracker.health.monitor,"Sleep Sounds - Smart Alarm",HEALTH_AND_FITNESS,14,3.8,1,1,1,1,1,1,1,1
+com.fit.fitletic,"Fitletic: Fitness & Community",HEALTH_AND_FITNESS,19,4.4,1,1,1,1,1,1,1,1
+com.boAt.wristgear,"boAt Wearables",HEALTH_AND_FITNESS,21,10.5,1,1,1,1,1,1,1,1
+com.pulsemove.heartbeatfitness,"PulseMove: HeartBeat & Fitness",HEALTH_AND_FITNESS,15,4.5,1,1,1,1,1,1,1,1
+org.iggymedia.periodtracker,"Flo Period & Pregnancy Tracker",HEALTH_AND_FITNESS,12,2.3,1,1,1,1,1,1,1,1
+com.mosaicwellness.manmatters,"Man Matters: Hair, Beard, Skin",HEALTH_AND_FITNESS,1,1,1,1,1,1,1,1

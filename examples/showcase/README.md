@@ -10,3 +10,5 @@ per-customer GitHub Pages sites (links in `../agents/README.md`).
 - `telemetry.jsonl` — every API attempt from the final runs (no keys, no reviewer identity)
 - `telemetry-summary.md` — per-agent attempts/credits/latency + demo org balances
 - `observability-report.md` — live probes + server-log correlation + gaps found (#238)
+- `perf-baseline.md` / `perf-after.md` / `perf-compression-on.md` — perf probe runs (scripts/perf-probe.mjs)
+- Set 2: `orbital-market-map.*`, `sentinel-release-watch.*`, `trustlens-compliance.*` (report + dashboard + CSV where applicable); telemetry-summary.md covers both sets
