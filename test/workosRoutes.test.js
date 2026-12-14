@@ -6,8 +6,15 @@ import Express from 'express';
 
 process.env.NODE_ENV = 'production';
 
-const { dashboardPageHandler, createAuthRouter, createWebhookRouter, dashboardSession } =
-  await import('../lib/workosRoutes.js');
+const {
+  dashboardPageHandler,
+  createAuthRouter,
+  createWebhookRouter,
+  dashboardSession,
+  signupCapBody,
+  signupCapPage,
+  renderFallbackPage
+} = await import('../lib/workosRoutes.js');
 
 const savedEnv = { ...process.env };
 
@@ -150,6 +157,121 @@ test('auth router answers 503 WORKOS_NOT_CONFIGURED when unconfigured', async ()
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('auth router serves a branded HTML 503 fallback to browsers at /auth/login', async () => {
+  const app = Express();
+  app.use(createAuthRouter());
+  let server;
+  await new Promise((resolve) => { server = app.listen(0, '127.0.0.1', resolve); });
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const res = await fetch(`${base}/auth/login`, {
+      redirect: 'manual',
+      headers: { accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' }
+    });
+    assert.equal(res.status, 503);
+    assert.match(res.headers.get('content-type'), /^text\/html; charset=utf-8/);
+    assert.match(res.headers.get('content-security-policy'), /default-src 'none'/);
+    const body = await res.text();
+    assert.match(body, /<title>Sign-in unavailable — PlayPulse<\/title>/);
+    assert.match(body, /Play<span class="accent">Pulse<\/span>/);
+    assert.match(body, /Pulse of apps/);
+    assert.match(body, /rel="icon" href="data:image\/svg\+xml,/);
+    assert.match(body, /href="\/docs\/css\/style\.css"/);
+    assert.match(body, /Sign-in is not configured on this deployment/);
+    assert.match(body, /WorkOS AuthKit is not set up on this deployment/);
+    assert.match(body, /100 credits per day/);
+    assert.match(body, /href="\/docs\/"/);
+    assert.match(body, /href="\/docs\/developers\.html"/);
+    assert.match(body, /href="\/docs\/auth\.html"/);
+    assert.match(body, /href="\/api-docs"/);
+    assert.match(body, /https:\/\/github\.com\/srikanthlogic\/PlayPulse\/issues/);
+    assert.doesNotMatch(body, /"code":\s*"WORKOS_NOT_CONFIGURED"/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('auth router keeps problem+json for non-HTML clients at /auth/callback', async () => {
+  const app = Express();
+  app.use(createAuthRouter());
+  let server;
+  await new Promise((resolve) => { server = app.listen(0, '127.0.0.1', resolve); });
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const res = await fetch(`${base}/auth/callback`, { redirect: 'manual' });
+    assert.equal(res.status, 503);
+    assert.match(res.headers.get('content-type'), /application\/problem\+json/);
+    const body = await res.json();
+    assert.equal(body.code, 'WORKOS_NOT_CONFIGURED');
+    assert.equal(body.status, 503);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('auth router serves a branded HTML 503 fallback to browsers at /auth/callback', async () => {
+  const app = Express();
+  app.use(createAuthRouter());
+  let server;
+  await new Promise((resolve) => { server = app.listen(0, '127.0.0.1', resolve); });
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const res = await fetch(`${base}/auth/callback?code=abc`, {
+      redirect: 'manual',
+      headers: { accept: 'text/html' }
+    });
+    assert.equal(res.status, 503);
+    assert.match(res.headers.get('content-type'), /^text\/html; charset=utf-8/);
+    const body = await res.text();
+    assert.match(body, /Sign-in is not configured on this deployment/);
+    assert.match(body, /Pulse of apps/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('signupCapBody exposes recovery links and the shared-network explanation', () => {
+  const body = signupCapBody();
+  assert.equal(body.status, 429);
+  assert.equal(body.code, 'SIGNUP_CAP_EXCEEDED');
+  assert.equal(body.title, 'Signup limit reached');
+  assert.equal(body.type, 'about:blank#SIGNUP_CAP_EXCEEDED');
+  assert.match(body.detail, /Shared networks and corporate IPs/);
+  assert.match(body.detail, /open a support issue at https:\/\/github\.com\/srikanthlogic\/PlayPulse\/issues/);
+  assert.deepEqual(body.links, {
+    support: 'https://github.com/srikanthlogic/PlayPulse/issues',
+    docs: '/docs/auth.html'
+  });
+});
+
+test('signupCapPage renders the branded recoverable 429 page', () => {
+  const html = signupCapPage();
+  assert.match(html, /<title>Signup limit reached — PlayPulse<\/title>/);
+  assert.match(html, /HTTP 429/);
+  assert.match(html, /Signup limit reached for this network today/);
+  assert.match(html, /Play<span class="accent">Pulse<\/span>/);
+  assert.match(html, /Pulse of apps/);
+  assert.match(html, /href="\/docs\/css\/style\.css"/);
+  assert.match(html, /Shared networks and corporate IPs/);
+  assert.match(html, /href="https:\/\/github\.com\/srikanthlogic\/PlayPulse\/issues"/);
+  assert.match(html, /href="\/docs\/auth\.html"/);
+  assert.doesNotMatch(html, /"code":\s*"SIGNUP_CAP_EXCEEDED"/);
+});
+
+test('renderFallbackPage escapes dynamic fields', () => {
+  const html = renderFallbackPage({
+    title: '<script>x</script>',
+    status: '503',
+    heading: 'Heading & more',
+    messageHtml: '<p>body</p>',
+    actionsHtml: '<a href="/docs/">Docs</a>'
+  });
+  assert.doesNotMatch(html, /<script>x<\/script>/);
+  assert.match(html, /&lt;script&gt;x&lt;\/script&gt;/);
+  assert.match(html, /Heading &amp; more/);
+  assert.match(html, /<p>body<\/p>/);
 });
 
 test('webhook router answers 503 when no webhook secret is configured', async () => {
