@@ -156,14 +156,14 @@ const META = {
       summary: 'List apps by category/collection (paginated)',
       tags: ['apps'],
       ok: 'AppList',
-      queryParams: ['category', 'collection', 'num', 'start', 'country', 'lang', 'fullDetail']
+      queryParams: ['category', 'collection', 'num', 'start', 'country', 'lang', 'fullDetail', 'price']
     }
   },
   '/apps/:appId': {
     get: { summary: 'Full app detail', tags: ['apps'], ok: 'App', pathParams: ['appId'], queryParams: ['fields', 'country', 'lang', 'fullDetail'] }
   },
   '/apps/:appId/similar': {
-    get: { summary: 'Apps similar to the given app', tags: ['apps'], ok: 'AppList', pathParams: ['appId'], queryParams: ['country', 'lang'] }
+    get: { summary: 'Apps similar to the given app', tags: ['apps'], ok: 'AppList', pathParams: ['appId'], queryParams: ['country', 'lang', 'fullDetail'] }
   },
   '/apps/:appId/datasafety': {
     get: { summary: 'Data safety section', tags: ['apps'], ok: 'DataSafety', pathParams: ['appId'], queryParams: ['country', 'lang'] }
@@ -191,7 +191,7 @@ const META = {
     }
   },
   '/apps/search': {
-    get: { summary: 'Search apps (cursor-paginated iterator)', tags: ['search'], ok: 'IteratorPageApp', queryParams: ['q', 'pageSize', 'cursor', 'country', 'lang', 'fullDetail'] }
+    get: { summary: 'Search apps (cursor-paginated iterator)', tags: ['search'], ok: 'IteratorPageApp', queryParams: ['q', 'pageSize', 'cursor', 'country', 'lang', 'fullDetail', 'price'] }
   },
   '/apps/batch': {
     post: { summary: 'Batch app details (allSettled semantics)', tags: ['apps'], ok: 'BatchList' }
@@ -206,7 +206,7 @@ const META = {
     get: { summary: 'Apps by developer (cursor-paginated iterator)', tags: ['developers'], ok: 'IteratorPageApp', pathParams: ['devId'], queryParams: ['pageSize', 'cursor', 'country', 'lang', 'fullDetail'] }
   },
   '/lists/': {
-    get: { summary: 'Top lists by category and collection', tags: ['lists'], ok: 'AppList', queryParams: ['category', 'collection', 'num', 'start', 'country', 'lang'] }
+    get: { summary: 'Top lists by category and collection', tags: ['lists'], ok: 'AppList', queryParams: ['category', 'collection', 'num', 'start', 'country', 'lang', 'fullDetail'] }
   },
   '/categories/': {
     get: { summary: 'All category keys', tags: ['meta'], ok: 'StringArray' }
@@ -348,6 +348,7 @@ const COMMON_QUERY_DOCS = {
   country: { description: 'ISO 3166-1 alpha-2 country code', schema: { type: 'string', default: 'US' }, example: 'US' },
   lang: { description: 'BCP-47 language tag', schema: { type: 'string', default: 'en' }, example: 'en' },
   fullDetail: { description: 'Fetch full app details (slower)', schema: { type: 'boolean', default: false } },
+  price: { description: 'Price filter (scraper search option)', schema: { type: 'string', enum: ['all', 'free', 'paid'], default: 'all' } },
   num: { description: 'Result page size (max 200)', schema: { type: 'integer', minimum: 1, maximum: 200 } },
   start: { description: 'Pagination start offset (v1 emulation)', schema: { type: 'integer', minimum: 0 } },
   fields: { description: 'Comma-separated projection of app fields', schema: { type: 'string' }, example: 'appId,title,score,version' },
