@@ -20,6 +20,7 @@ import { startRefillScheduler } from './lib/refillScheduler.js';
 import { createAuthRouter, createWebhookRouter, dashboardSession } from './lib/workosRoutes.js';
 import logger from './lib/logger.js';
 import { getErrorStatusCode, problemDetails } from './lib/errors.js';
+import { statusJsonHandler, statusPageHandler } from './lib/status.js';
 
 const app = Express();
 const port = process.env.PORT || 3000;
@@ -153,6 +154,12 @@ app.get('/v2/readyz', async function (req, res, _next) {
     res.status(503).json({ status: 'degraded', storage: 'unreachable', detail: err.message });
   }
 });
+
+// G4 (#153): public status surface, backed by the C5 upstream probe. Mounted
+// before customer auth/metering on purpose — a status page must answer while
+// the rest of the system is degraded.
+app.get('/status', statusPageHandler);
+app.get('/status.json', statusJsonHandler);
 
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument, options));
 app.use('/api/', (req, res, next) => {
