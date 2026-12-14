@@ -264,7 +264,7 @@ flyctl apps restart gplayapiv2   # or redeploy the image</code></pre>
 <pre><code># 1. Neon SQL editor: ALTER ROLE app_user WITH PASSWORD '&lt;new&gt;';  (old password still works via a second role if you need overlap)
 flyctl secrets set DATABASE_URL="postgres://app_user:&lt;new&gt;@&lt;direct-host&gt;/neondb?sslmode=verify-full" -a gplayapiv2
 flyctl apps restart gplayapiv2            # secrets set usually rolls machines; verify either way
-curl -fsS https://gplayapiv2.fly.dev/v2/readyz | jq .   # {"status":"ready","storage":"postgres"}
+curl -fsS https://gplayapiv2.fly.dev/v2/readyz | jq .   # {"status":"ready","storage":"postgres","auth":{...}}
 # 2. Only then drop the old role / password in Neon.</code></pre>
 
     <h3>Recipe: admin token</h3>
@@ -369,23 +369,78 @@ docker run -p 3000:3000 -e COUNTRY_OF_QUERY=IN google-play-api</code></pre>
       The Docker <code>HEALTHCHECK</code> and Fly deployments use this
       endpoint.
     </p>
+    <h3 id="readiness-auth">Readiness &amp; auth-state visibility (#294)</h3>
+    <p>
+      <code>GET /v2/readyz</code> reports storage reachability and the
+      effective auth mode. With storage enabled it answers
+      <code>{"status":"ready","storage":"postgres","auth":{"mode":"…","enforced":true}}</code>.
+      With storage disabled it still answers <strong>HTTP 200</strong> —
+      readiness means “can serve <code>/v2</code>”, not “has a database”, and a
+      storage-less deploy must never crash boot — but the body is intentionally
+      loud:
+    </p>
+    <pre><code>{
+  "status": "ready",
+  "storage": "off",
+  "auth": { "mode": "optional", "enforced": false },
+  "warning": "Storage disabled: /v2 authentication and credit metering are off"
+}</code></pre>
+    <p>
+      <code>GET /v2/health</code> (instant or <code>?probe=true</code>) and
+      <code>GET /v2/admin/health</code> include an <code>auth</code> block —
+      <code>mode</code>, <code>storage</code>, <code>workosConfigured</code>,
+      <code>adminConfigured</code>, and <code>enforced</code> — with booleans
+      and mode names only, never secret values.
+    </p>
+    <h3 id="boot-config-checks">Fail-closed boot configuration</h3>
+    <p>
+      The server refuses to boot (logs fatal, exits <code>1</code>) on
+      misconfiguration instead of silently standing auth down:
+    </p>
+    <ul>
+      <li><code>GPLAY_AUTH_MODE</code> set to anything other than
+        <code>off</code>, <code>optional</code> or <code>required</code>
+        (case-insensitive, trimmed) — regardless of whether storage is
+        enabled. Unset means <code>optional</code>.</li>
+      <li><code>GPLAY_AUTH_MODE=required</code> with storage disabled: required
+        auth without a store would silently stand down, so boot is refused.
+        Storage-off with <code>optional</code>/<code>off</code> still boots
+        and logs a structured warning naming <code>storage: "off"</code>, the
+        auth mode, and that <code>/v2</code> auth + metering are off.</li>
+      <li><code>WORKOS_COOKIE_PASSWORD</code> set but shorter than 32
+        characters (unset is fine: WorkOS login disabled).</li>
+      <li><code>GPLAY_ADMIN_TOKEN</code> set but shorter than 16 characters
+        (unset is fine: admin API disabled with <code>503</code>).</li>
+      <li>A missing or weak <code>GPLAY_IP_SALT</code> when storage is enabled
+        (existing fail-closed salt check).</li>
+    </ul>
     <h2 id="status-page">Public status page</h2>
     <p>
       <code>GET /status</code> is a public, unauthenticated page backed by the
       same live upstream probe as <code>GET /v2/health?probe=true</code>. It
-      reports overall status, the API and upstream scraper components, and any
-      incident note, with a machine-readable twin at
+      reports overall status, the API, upstream scraper, Storage and Auth
+      components, and any incident note, with a machine-readable twin at
       <code>GET /status.json</code>. The page answers <code>200</code> when
-      operational and <code>503</code> when degraded (probe failure or an open
-      upstream circuit breaker); the probe result is memoised for 15&nbsp;s so
-      the page cannot become an upstream load generator.
+      operational and <code>503</code> when degraded (probe failure, an open
+      upstream circuit breaker, storage off, or auth not enforced); the probe
+      result is memoised for 15&nbsp;s so the page cannot become an upstream
+      load generator.
+    </p>
+    <p>
+      Storage drops to <code>degraded</code> when the store is off or
+      <code>usageToday</code> is unavailable, and Auth is
+      <code>operational</code> only when auth is enforced (storage enabled and
+      auth mode not <code>off</code>) and <code>degraded</code> otherwise — so
+      a storage-off deploy no longer renders as fully operational. The public
+      JSON view carries <code>auth: { mode, storage, workosConfigured,
+      adminConfigured }</code> when present in the health report.
     </p>
     <p>
       Set <code>STATUS_INCIDENT</code> on the deployment to surface an active
       incident note ("Elevated 504s — investigating"); unset means “No active
       incidents.” Point Better Stack / Uptime Kuma at <code>/status.json</code>
       if you want external alerting — the JSON shape is
-      <code>{ status, checkedAt, probe, components[] , incidents[] }</code>.
+      <code>{ status, checkedAt, probe, auth, components[] , incidents[] }</code>.
 
     <h2 id="logs">Logs: retention &amp; triage</h2>
     <p>
