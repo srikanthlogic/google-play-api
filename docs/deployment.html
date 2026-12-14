@@ -320,6 +320,76 @@ docker run -p 3000:3000 -e COUNTRY_OF_QUERY=IN google-play-api</code></pre>
       if you want external alerting — the JSON shape is
       <code>{ status, checkedAt, probe, components[] , incidents[] }</code>.
     </p>
+
+    <h2 id="logs">Logs: retention &amp; triage</h2>
+    <p>
+      Request logs are structured pino JSON written to stdout; Fly buffers only
+      ~100 lines and both machines auto-stop, so anything not shipped is gone
+      within minutes. The sink decision (#259, closes #238.5):
+    </p>
+    <table>
+      <tr><th>Decision</th><th>Detail</th></tr>
+      <tr><td>Sink</td><td>Fly Log Shipper (<code>superfly/fly-log-shipper</code>) &rarr; <strong>Axiom</strong> dataset <code>playpulse</code>. Structured JSON passes through unchanged; the plain morgan lines (enabled by <code>LOGGING</code>) can be filtered out with <code>requestId</code> present. Candidate sinks (Better Stack, CloudWatch, self-hosted Loki) were set aside: Axiom gives SQL-like APL queries over JSON on its free tier, and the shipper needs no application code change.</td></tr>
+      <tr><td>Retention</td><td><strong>30 days</strong> — comfortably above the ≥7-day floor for 4xx/5xx triage.</td></tr>
+      <tr><td>Cost</td><td><strong>$0/month at current volume</strong> on the free tier. Estimate basis: a completion line is ≈0.5&nbsp;KB, so 10k requests/day is ≈150&nbsp;MB/month, far under free-tier ingest. Re-verify the tier terms quarterly; revisit the sink if sustained volume passes ~100k requests/day.</td></tr>
+      <tr><td>Secrets</td><td>Shipper credentials (<code>AXIOM_TOKEN</code>, Fly <code>ACCESS_TOKEN</code>) live only in the shipper app's Fly secrets — never in this repo.</td></tr>
+    </table>
+
+    <h3>Enabling the drain (reproducible)</h3>
+<pre><code># One-time operator setup (see superfly/fly-log-shipper for the app template):
+flyctl apps create fly-log-shipper
+flyctl secrets set ORG=&lt;org&gt; ACCESS_TOKEN=$(flyctl tokens create org -e 10y) \
+  SUBJECT=&lt;app&gt; AXIOM_TOKEN=&lt;axiom-token&gt; AXIOM_DATASET=playpulse -a fly-log-shipper
+flyctl deploy -c fly.log-shipper.toml -a fly-log-shipper
+flyctl logs -a gplayapiv2   # still works locally; the shipper now mirrors to Axiom</code></pre>
+    <p>
+      Each log line is the pino completion record from the shared router:
+      <code>requestId, method, url, baseUrl, statusCode, durationMs,
+      creditsCharged, cacheOutcome, upstreamMs, orgId, keyId, authKind</code>
+      (plus <code>level/time/msg</code>). <code>requestId</code> is the inbound
+      <code>X-Request-Id</code> when sane, else a minted UUID, echoed back on
+      every response — it is the join key between client telemetry, this log,
+      and the <code>/v2/me/usage</code> row (<code>orgId</code> + day).
+    </p>
+
+    <h3>Triage queries (Axiom APL)</h3>
+<pre><code>['playpulse'] | where requestId == "&lt;id-from-response-header&gt;"
+['playpulse'] | where statusCode == 504 and orgId == "&lt;org&gt;"
+['playpulse'] | where statusCode &gt;= 400 and keyId == "&lt;key&gt;"
+['playpulse'] | where upstreamMs &gt; 10000 | sort by upstreamMs desc | limit 20
+['playpulse'] | where requestId exists | summarize count() by bin(time, 1h), statusCode</code></pre>
+    <ol>
+      <li>Ask the customer for the <code>X-Request-Id</code> response header —
+        the exact same value is <code>requestId</code> in the log.</li>
+      <li>Filter by <code>requestId</code> first; fall back to
+        <code>orgId</code>/<code>keyId</code> + time window, then narrow with
+        <code>statusCode</code> / <code>upstreamMs</code>.</li>
+      <li>Cross-check credits: <code>creditsCharged</code> on the line must
+        match the <code>/v2/me/usage</code> row for that org/day. A mismatch is
+        a billing bug — escalate before answering.</li>
+    </ol>
+
+    <h3>Redaction check</h3>
+    <p>
+      The pino instance redacts <code>authorization</code>, <code>x-api-key</code>
+      and <code>cookie</code> headers (censor <code>[redacted]</code>,
+      <code>lib/logger.js</code> <code>REDACT_PATHS</code>) before anything
+      leaves the process, so no bearer token or cookie can reach the sink.
+      <code>test/logger.test.js</code> pins the path list and verifies pino
+      applies it. After enabling the sink, run the documented verification:
+      send a request with a dummy <code>Authorization: Bearer probe</code>,
+      fetch its completion line from Axiom, and confirm the rendered line
+      contains no token value.
+    </p>
+    <p>
+      <strong>Operator-only live check:</strong> enabling Axiom needs an account
+      and a token, which only the operator can create. Once the shipper is live,
+      force a synthetic 504 (call a v2 endpoint against a deliberately broken
+      upstream in staging, or point <code>UPSTREAM_TIMEOUT_MS=1</code>) and
+      resolve it by <code>requestId</code> with the first query above. Until
+      the account exists this stays an open operator task — tracked on #259,
+      not silently skipped.
+    </p>
   </main>
 
   <footer class="site-footer">
