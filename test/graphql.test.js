@@ -266,6 +266,20 @@ test('search walks the iterator with opaque cursors', async () => {
   assert.equal(third.body.data.search.nextToken, null);
 });
 
+test('search forwards the price filter to the iterator (#280)', async () => {
+  let captured;
+  fake.searchIterator = async function * (opts) { captured = opts; yield makeApp(); };
+  const { body } = await gql('{ search(term: "games", price: FREE) { results { appId } } }');
+  assert.equal(body.errors, undefined);
+  assert.equal(captured.price, 'free');
+  const all = await gql('{ search(term: "games", price: ALL, pageSize: 1) { results { appId } } }');
+  assert.equal(all.body.data.search.results.length, 1);
+  assert.equal(captured.price, undefined, 'ALL is the scraper default and is not forwarded');
+  fake.searchIterator = async function * () {
+    for (let i = 0; i < 5; i++) yield makeApp(`com.example.search${i}`);
+  };
+});
+
 test('search rejects a cursor issued for another query', async () => {
   const foreign = encodeToken({ kind: 'search', term: 'other query', o: 2 });
   const { body } = await gql(
@@ -312,6 +326,31 @@ test('developer returns the devId/apps shape', async () => {
   assert.equal(body.errors, undefined);
   assert.equal(body.data.developer.devId, 'Example Dev');
   assert.equal(body.data.developer.apps[0].appId, 'com.example.app');
+});
+
+test('list/similar/developer forward fullDetail (#280)', async () => {
+  let capturedList;
+  let capturedSimilar;
+  let capturedDeveloper;
+  fake.list = async (opts) => { capturedList = opts; return [makeApp()]; };
+  fake.similar = async (opts) => { capturedSimilar = opts; return [makeApp('com.example.similar')]; };
+  fake.developer = async (opts) => { capturedDeveloper = opts; return [makeApp()]; };
+
+  const listed = await gql('{ list(collection: "TOP_SELLING", num: 1, fullDetail: true) { appId } }');
+  assert.equal(listed.body.errors, undefined);
+  assert.equal(capturedList.fullDetail, true);
+
+  const similar = await gql('{ similar(appId: "com.example.app", fullDetail: true) { appId } }');
+  assert.equal(similar.body.errors, undefined);
+  assert.equal(capturedSimilar.fullDetail, true);
+
+  const developer = await gql('{ developer(devId: "Example Dev", fullDetail: true) { devId } }');
+  assert.equal(developer.body.errors, undefined);
+  assert.equal(capturedDeveloper.fullDetail, true);
+
+  fake.list = async (opts) => Array.from({ length: opts.num || 60 }, (_, i) => makeApp(`com.example.app${i}`));
+  fake.similar = async () => [makeApp('com.example.similar')];
+  fake.developer = async () => [makeApp()];
 });
 
 test('developerApps pages the developer iterator', async () => {

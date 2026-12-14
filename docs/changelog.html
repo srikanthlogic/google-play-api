@@ -53,6 +53,35 @@
       no new features land there. New integrations should use <code>/v2/</code>.
     </p>
 
+    <h2>PlayPulse v0.0.2 — operability &amp; trust (2026-12-14)</h2>
+    <p>0.0.2 makes what is already live observable and honest, and folds in the late scraper-param exposure (#280). Every entry below is traceable to the milestone issue that shipped it; live verification against <code>gplayapiv2</code> is recorded on <a href="https://github.com/srikanthlogic/PlayPulse/issues/262">#262</a> at deploy time.</p>
+    <h3>Added</h3>
+    <ul>
+      <li><strong>Public status page (#153)</strong> — <code>GET /status</code> and <code>GET /status.json</code> render the same live upstream probe the operator console uses: overall status, API + upstream-scraper components, an optional <code>STATUS_INCIDENT</code> note. 200 operational / 503 degraded; probe memoised 15 s so the page cannot become an upstream load generator. Mounted before auth/metering.</li>
+      <li><strong>History cold-start seeding (#258)</strong> — the first <code>history</code>/<code>changes</code> read for an app+locale with no snapshots seeds one baseline through the shared resilience path; v2 responses now carry <code>coverage</code> (<code>baselineAt</code>/<code>snapshots</code>/<code>firstObservation</code>/<code>lastObservation</code>) so "never observed" is distinguishable from "observed, unchanged". <code>?seed=false</code> opts out. Bulk backfill: <code>npm run history:seed</code>.</li>
+      <li><strong>Secrets inventory &amp; rotation runbook (#155)</strong> — every Fly secret in <code>docs/deployment.html</code> with cadence, blast radius and per-class recipes. Verified end-to-end by rotating <code>GPLAY_IP_SALT</code> on staging <code>gplayapidev</code> (digest changed; <code>/healthz</code> + <code>/v2/readyz</code> green after the roll).</li>
+      <li><strong>Log retention decision + triage runbook (#259)</strong> — Fly Log Shipper → Axiom, 30-day retention, $0/month at current volume; APL queries by <code>requestId</code>/<code>orgId</code>/<code>keyId</code>/<code>statusCode</code>/<code>upstreamMs</code>. Redaction pinned by <code>test/logger.test.js</code>; the synthetic-504 live check is operator-only until the sink account exists.</li>
+      <li><strong>Generic drift-alert webhook (#266)</strong> — critical integrity events (schema drift, breaker open) now POST as JSON to <code>ALERT_WEBHOOK_URL</code> (any incoming-webhook channel a human reads) alongside the legacy Telegram channel, under the same one-alert-per-kind throttle.</li>
+      <li><strong>Egress pool production runbook (#266)</strong> — <code>EGRESS_PROXY_URLS</code> enablement documented end-to-end (Fly secret, <code>/v2/health</code> verification of <code>proxyEnabled</code>/<code>blockRate</code>); decision thresholds unchanged.</li>
+      <li><strong>Dedicated unit suites + coverage gate (#265)</strong> — module-by-module suites for previously indirect-only code (<code>apiKeyGen</code>, <code>plans</code>, <code>reviewUtils</code>, <code>health</code>, <code>gplayClient</code>, <code>provision</code>, <code>refillScheduler</code>, <code>workosRoutes</code>, GraphQL cost/depth/IDE, <code>store/postgres</code>, ETag middleware); CI fails below a 70% line-coverage floor (76.8% at release).</li>
+      <li><strong>Scraper 1.6 search params (#280)</strong> — <code>price</code> filter (<code>all|free|paid</code>) on REST + cursor search and GraphQL <code>search(price:)</code>; <code>fullDetail</code> on list/developer/similar/search (REST + GraphQL), typed booleans only; suggest now forwards <code>country</code>/<code>lang</code>. Cursor <code>fullDetail</code> remains accepted-but-stripped upstream (iterators don't support it).</li>
+    </ul>
+    <h3>Changed</h3>
+    <ul>
+      <li><strong>Admin health agrees with the breaker (#229)</strong> — <code>/v2/admin/health</code> reports <code>degraded</code> whenever the upstream breaker is open, even when the live probe (which bypasses the breaker) succeeds. <code>status</code> and <code>breaker.state</code> can no longer disagree.</li>
+      <li><strong>Admin console usage drilldown (#229)</strong> — opening an org renders a per-day calls/credits panel from <code>GET /v2/admin/usage?org=…&amp;groupBy=day</code>.</li>
+      <li><strong>HTTP 0.0.x release line documented (#261)</strong> — roadmap rewritten around the shipped SaaS rungs (R0–R3) with 0.0.2 active; deployment env table completed for the since-0.0.1 vars (XLM, WorkOS, refill scheduler, log drain) plus the Neon backup/restore procedure; <code>generatechangelog --check</code> wired into both CI gates.</li>
+      <li><strong><code>TECHNICAL_DEBT.md</code> is a live index (#260)</strong> — open debt links to live issues (#263–#266); closed rows keep their resolving issue/commit. The 2026-02-11 prose draft is superseded.</li>
+      <li><strong>CORS narrowed on authenticated surfaces (#266)</strong> — <code>/v2/me/*</code> and <code>/v2/admin/*</code> reflect only same-origin or <code>CORS_ALLOWED_ORIGINS</code> origins; the public surface (incl. <code>/v2/graphql</code>) keeps the wildcard. Non-browser callers and bearer auth are unaffected.</li>
+      <li><strong>Dependency majors (#263)</strong> — express 5.3, express-rate-limit 8.7, eslint 10 (one gated bump at a time). Behaviour diffs fixed at the call sites: Express 5 <code>req.query</code> getter (normalized query materialized in the defaults middleware), rate-limit v8 IPv6 key generation (<code>ipKeyGenerator</code>), ESLint 10 dead-assignment findings. Four unused ESLint plugins removed (none were referenced by the flat config).</li>
+      <li><strong><code>lib/index.js</code> split (#264)</strong> — 838-line router monolith is now a 135-line assembler over per-resource routers in <code>lib/routes/</code>; paths, validation order, dual-mount behaviour and problem+json output unchanged (generated OpenAPI verified semantically identical).</li>
+    </ul>
+    <h3>Fixed</h3>
+    <ul>
+      <li><strong>Duplicate history/changes routes (#258)</strong> — <code>/apps/:appId/history</code> and <code>/changes</code> were registered twice, so the legacy handler shadowed the schema-validated v2 one and <code>/v2</code> answered <code>{ results }</code>.</li>
+      <li><strong>Usage <code>org</code> selector fails closed (#229)</strong> — a repeated/structured <code>?org</code> (array/object) previously fell through to aggregate mode and returned every org's rows; it now answers 400 <code>INVALID_ORG</code>.</li>
+    </ul>
+    <hr />
     <h2>PlayPulse v0.0.1 — first AGPL release (fresh version cycle)</h2>
     <ul>
       <li><strong>Rebrand:</strong> <code>google-play-api</code> is now <strong>PlayPulse</strong> (Google Play sentiment API). The GitHub repository is renamed to <code>srikanthlogic/PlayPulse</code> (old URLs redirect); deployment artifacts move to <code>ghcr.io/srikanthlogic/playpulse</code>. Fly app names and the <code>/v2/</code> API surface are unchanged.</li>

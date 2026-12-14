@@ -124,20 +124,26 @@ const RESPONSES = {
 
 // ─── route inventory (introspected) ──────────────────────────────────────────
 
-function inventory () {
-  const routes = [];
-  for (const layer of router.stack) {
-    if (!layer.route) continue;
-    const methods = Object.keys(layer.route.methods).filter(m => layer.route.methods[m]);
-    routes.push({ path: layer.route.path, methods });
+// Flatten a router stack, recursing into sub-routers mounted without a path
+// prefix via router.use(subRouter) (#264 split lib/index.js into
+// lib/routes/*.js). Prefix-less mounts contribute no path segment.
+function collectRoutes (stack, prefix, routes) {
+  for (const layer of stack) {
+    if (layer.route) {
+      const methods = Object.keys(layer.route.methods).filter(m => layer.route.methods[m]);
+      routes.push({ path: prefix + layer.route.path, methods });
+    } else if (layer.handle && Array.isArray(layer.handle.stack)) {
+      collectRoutes(layer.handle.stack, prefix, routes);
+    }
   }
+  return routes;
+}
+
+function inventory () {
+  const routes = collectRoutes(router.stack, '', []);
   // E5: the admin router is mounted at /v2/admin in server.js; the spec keeps
   // the /admin prefix so every path resolves against the /v2 server entry.
-  for (const layer of adminRouter.stack) {
-    if (!layer.route) continue;
-    const methods = Object.keys(layer.route.methods).filter(m => layer.route.methods[m]);
-    routes.push({ path: `/admin${layer.route.path}`, methods });
-  }
+  collectRoutes(adminRouter.stack, '/admin', routes);
   return routes;
 }
 
@@ -150,14 +156,14 @@ const META = {
       summary: 'List apps by category/collection (paginated)',
       tags: ['apps'],
       ok: 'AppList',
-      queryParams: ['category', 'collection', 'num', 'start', 'country', 'lang', 'fullDetail']
+      queryParams: ['category', 'collection', 'num', 'start', 'country', 'lang', 'fullDetail', 'price']
     }
   },
   '/apps/:appId': {
     get: { summary: 'Full app detail', tags: ['apps'], ok: 'App', pathParams: ['appId'], queryParams: ['fields', 'country', 'lang', 'fullDetail'] }
   },
   '/apps/:appId/similar': {
-    get: { summary: 'Apps similar to the given app', tags: ['apps'], ok: 'AppList', pathParams: ['appId'], queryParams: ['country', 'lang'] }
+    get: { summary: 'Apps similar to the given app', tags: ['apps'], ok: 'AppList', pathParams: ['appId'], queryParams: ['country', 'lang', 'fullDetail'] }
   },
   '/apps/:appId/datasafety': {
     get: { summary: 'Data safety section', tags: ['apps'], ok: 'DataSafety', pathParams: ['appId'], queryParams: ['country', 'lang'] }
@@ -185,7 +191,7 @@ const META = {
     }
   },
   '/apps/search': {
-    get: { summary: 'Search apps (cursor-paginated iterator)', tags: ['search'], ok: 'IteratorPageApp', queryParams: ['q', 'pageSize', 'cursor', 'country', 'lang', 'fullDetail'] }
+    get: { summary: 'Search apps (cursor-paginated iterator)', tags: ['search'], ok: 'IteratorPageApp', queryParams: ['q', 'pageSize', 'cursor', 'country', 'lang', 'fullDetail', 'price'] }
   },
   '/apps/batch': {
     post: { summary: 'Batch app details (allSettled semantics)', tags: ['apps'], ok: 'BatchList' }
@@ -200,7 +206,7 @@ const META = {
     get: { summary: 'Apps by developer (cursor-paginated iterator)', tags: ['developers'], ok: 'IteratorPageApp', pathParams: ['devId'], queryParams: ['pageSize', 'cursor', 'country', 'lang', 'fullDetail'] }
   },
   '/lists/': {
-    get: { summary: 'Top lists by category and collection', tags: ['lists'], ok: 'AppList', queryParams: ['category', 'collection', 'num', 'start', 'country', 'lang'] }
+    get: { summary: 'Top lists by category and collection', tags: ['lists'], ok: 'AppList', queryParams: ['category', 'collection', 'num', 'start', 'country', 'lang', 'fullDetail'] }
   },
   '/categories/': {
     get: { summary: 'All category keys', tags: ['meta'], ok: 'StringArray' }
@@ -342,6 +348,7 @@ const COMMON_QUERY_DOCS = {
   country: { description: 'ISO 3166-1 alpha-2 country code', schema: { type: 'string', default: 'US' }, example: 'US' },
   lang: { description: 'BCP-47 language tag', schema: { type: 'string', default: 'en' }, example: 'en' },
   fullDetail: { description: 'Fetch full app details (slower)', schema: { type: 'boolean', default: false } },
+  price: { description: 'Price filter (scraper search option)', schema: { type: 'string', enum: ['all', 'free', 'paid'], default: 'all' } },
   num: { description: 'Result page size (max 200)', schema: { type: 'integer', minimum: 1, maximum: 200 } },
   start: { description: 'Pagination start offset (v1 emulation)', schema: { type: 'integer', minimum: 0 } },
   fields: { description: 'Comma-separated projection of app fields', schema: { type: 'string' }, example: 'appId,title,score,version' },

@@ -8,6 +8,8 @@ import path from 'node:path';
 import Express from 'express';
 import { DEFAULT_COUNTRY, DEFAULT_LANG, SORT_HELPFUL, SORT_RATED, SORT_NEWEST } from '../lib/constants.js';
 import { resetCache } from '../lib/cache.js';
+import { resetBreaker } from '../lib/breaker.js';
+import { resetHistoryCache } from '../lib/history.js';
 
 // Silence pino-pretty transport in the logger under test
 process.env.NODE_ENV = 'production';
@@ -23,6 +25,10 @@ const { config: resilienceConfig } = await import('../lib/resilience.js');
 // by individual tests are actually exercised.
 beforeEach(() => {
   resetCache();
+  // #229: /v2/health status now reflects an open breaker; keep earlier C8
+  // timeout tests from leaking a tripped circuit into the health tests.
+  resetBreaker();
+  resetHistoryCache();
   process.env.HISTORY_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'b9-index-'));
 });
 
@@ -83,6 +89,8 @@ const fake = {
   ],
   reviews: async () => ({ data: [makeReview()], nextPaginationToken: null }),
   reviewsIterator: async function * () { yield makeReview(); },
+  searchIterator: async function * () { yield makeApp(); },
+  developerIterator: async function * () { yield makeApp(); },
   developer: async () => [makeApp()],
   availability: async (opts) => ({
     appId: opts.appId,
@@ -211,6 +219,40 @@ test('search passes term, num and country to the scraper', async () => {
   fake.search = async () => [makeApp()];
 });
 
+test('search forwards price filter and typed fullDetail (#280)', async () => {
+  let captured;
+  fake.search = async (opts) => { captured = opts; return [makeApp()]; };
+  const { status } = await get('/api/apps/?q=example&price=free&fullDetail=true');
+  assert.equal(status, 200);
+  assert.equal(captured.price, 'free');
+  assert.equal(captured.fullDetail, true);
+  // defaults: neither key is sent when the params are absent
+  await get('/api/apps/?q=example&num=3');
+  assert.equal(captured.price, undefined);
+  assert.equal(captured.fullDetail, undefined);
+  fake.search = async () => [makeApp()];
+});
+
+test('search rejects an invalid price and fullDetail on /v2 (#280)', async () => {
+  const badPrice = await get('/v2/apps/?q=example&price=cheap');
+  assert.equal(badPrice.status, 400);
+  assert.match(badPrice.body.detail, /price must be one of/);
+  const badFullDetail = await get('/v2/apps/?q=example&fullDetail=yes');
+  assert.equal(badFullDetail.status, 400);
+  assert.match(badFullDetail.body.detail, /fullDetail must be true or false/);
+});
+
+test('cursor search forwards the price filter to the iterator (#280)', async () => {
+  let captured;
+  fake.searchIterator = async function * (opts) { captured = opts; yield makeApp(); };
+  const { status, body } = await get('/v2/apps/search?q=example&price=paid&pageSize=5');
+  assert.equal(status, 200);
+  assert.equal(body.results[0].appId, 'com.example.app');
+  assert.equal(captured.price, 'paid');
+  assert.equal(captured.term, 'example');
+  fake.searchIterator = async function * () { yield makeApp(); };
+});
+
 test('search rejects out-of-range num', async () => {
   const { status, body } = await get('/api/apps/?q=example&num=999');
   assert.equal(status, 400);
@@ -247,6 +289,16 @@ test('list slices scraper output by start/num and emits prev/next links', async 
   assert.equal(body.results[0].appId, 'com.example.app20');
   assert.match(body.prev, /start=10/);
   assert.match(body.next, /start=30/);
+  fake.list = async (opts) => Array.from({ length: opts.num || 60 }, (_, i) => makeApp(`com.example.app${i}`));
+});
+
+test('list forwards typed fullDetail only when requested (#280)', async () => {
+  let captured;
+  fake.list = async (opts) => { captured = opts; return [makeApp()]; };
+  await get('/api/apps/?num=5&fullDetail=true');
+  assert.equal(captured.fullDetail, true);
+  await get('/api/apps/?num=6');
+  assert.equal(captured.fullDetail, undefined);
   fake.list = async (opts) => Array.from({ length: opts.num || 60 }, (_, i) => makeApp(`com.example.app${i}`));
 });
 
@@ -308,6 +360,17 @@ test('similar returns cleaned list', async () => {
   const { status, body } = await get('/api/apps/com.example.app/similar');
   assert.equal(status, 200);
   assert.equal(body.results[0].appId, 'com.example.similar');
+});
+
+test('similar forwards typed fullDetail (#280)', async () => {
+  let captured;
+  fake.similar = async (opts) => { captured = opts; return [makeApp('com.example.similar')]; };
+  const { status } = await get('/api/apps/com.example.app/similar?fullDetail=true');
+  assert.equal(status, 200);
+  assert.equal(captured.fullDetail, true);
+  const bad = await get('/v2/apps/com.example.app/similar?fullDetail=yes');
+  assert.equal(bad.status, 400);
+  fake.similar = async () => [makeApp('com.example.similar')];
 });
 
 // ─── /apps/:appId/datasafety ─────────────────────────────────────────────────
@@ -514,6 +577,16 @@ test('developer apps returns devId plus cleaned apps', async () => {
   assert.match(body.apps[0].url, /\/api\/apps\/com\.example\.app$/);
 });
 
+test('developer forwards typed fullDetail (#280)', async () => {
+  let captured;
+  fake.developer = async (opts) => { captured = opts; return [makeApp()]; };
+  const { status } = await get('/api/developers/Example%20Dev/?fullDetail=true');
+  assert.equal(status, 200);
+  assert.equal(captured.fullDetail, true);
+  assert.equal(typeof captured.fullDetail, 'boolean');
+  fake.developer = async () => [makeApp()];
+});
+
 test('developer list without devId returns 400 with example URL', async () => {
   const { status, body } = await get('/api/developers/');
   assert.equal(status, 400);
@@ -541,6 +614,19 @@ test('lists forwards category/collection to scraper list()', async () => {
   assert.equal(body.results.length, 1);
   fake.list = async (opts) => Array.from({ length: opts.num || 60 }, (_, i) => makeApp(`com.example.app${i}`));
 });
+test('lists converts fullDetail query string to a typed boolean (#280)', async () => {
+  let captured;
+  fake.list = async (opts) => { captured = opts; return [makeApp()]; };
+  const full = await get('/api/lists/?category=GAME&collection=TOP_SELLING&fullDetail=true');
+  assert.equal(full.status, 200);
+  assert.equal(captured.fullDetail, true);
+  assert.equal(typeof captured.fullDetail, 'boolean');
+  const absent = await get('/api/lists/?category=GAME&collection=TOP_SELLING&num=7');
+  assert.equal(absent.status, 200);
+  assert.equal(captured.fullDetail, undefined);
+  fake.list = async (opts) => Array.from({ length: opts.num || 60 }, (_, i) => makeApp(`com.example.app${i}`));
+});
+
 test('lists paginates with start/num slicing and prev/next links', async () => {
   let captured;
   fake.list = async (opts) => { captured = opts; return Array.from({ length: opts.num }, (_, i) => makeApp(`com.example.app${i}`)); };
@@ -673,6 +759,23 @@ test('suggest returns terms with search URLs', async () => {
   assert.equal(body.results.length, 2);
   assert.equal(body.results[0].term, 'game');
   assert.match(body.results[0].url, /\/apps\/\?q=game/);
+});
+
+test('suggest forwards normalized country/lang to the scraper (#280)', async () => {
+  let captured;
+  fake.suggest = async (opts) => { captured = opts; return ['spotify']; };
+  const promoted = await get('/v2/suggest?q=spot&country=de&lang=DE');
+  assert.equal(promoted.status, 200);
+  assert.equal(captured.term, 'spot');
+  assert.equal(captured.country, 'DE');
+  assert.equal(captured.lang, 'de');
+  // legacy ?suggest= form forwards the locale too
+  const legacy = await get('/api/apps/?suggest=spotify&country=IN&lang=hi');
+  assert.equal(legacy.status, 200);
+  assert.equal(captured.term, 'spotify');
+  assert.equal(captured.country, 'IN');
+  assert.equal(captured.lang, 'hi');
+  fake.suggest = async () => ['game', 'games'];
 });
 
 test('suggest rejects a missing q with problem+json on /v2', async () => {
@@ -1065,6 +1168,108 @@ test('F3: HEAD, POST, empty and error responses keep HTTP semantics', async () =
     const notFound = await fetch(base + '/v2/apps/com.example.missing.etag', { headers: { 'If-None-Match': '*' } });
     assert.equal(notFound.status, 404);
     assert.equal(JSON.parse(await notFound.text()).title, 'Not Found');
+  } finally {
+    fake.app = original;
+  }
+});
+
+// ─── #258: history cold-start seeding + coverage ─────────────────────────────
+
+test('#258: cold /v2 history seeds one baseline from upstream and reports coverage', async () => {
+  const original = fake.app;
+  let calls = 0;
+  fake.app = async (opts) => { calls += 1; assert.equal(opts.appId, 'com.example.cold'); return makeApp(opts.appId); };
+  try {
+    const { status, body } = await get('/v2/apps/com.example.cold/history');
+    assert.equal(status, 200);
+    assert.equal(calls, 1, 'cold read must fetch the app once to seed');
+    assert.equal(body.appId, 'com.example.cold');
+    assert.equal(body.snapshots.length, 1);
+    assert.equal(body.coverage.snapshots, 1);
+    assert.equal(body.coverage.baselineAt, body.snapshots[0].at);
+    assert.equal(body.coverage.firstObservation, body.snapshots[0].at);
+  } finally {
+    fake.app = original;
+  }
+});
+
+test('#258: ?seed=false leaves a cold app empty but still reports coverage', async () => {
+  const original = fake.app;
+  let calls = 0;
+  fake.app = async (opts) => { calls += 1; return makeApp(opts.appId); };
+  try {
+    const { status, body } = await get('/v2/apps/com.example.noseed/history?seed=false');
+    assert.equal(status, 200);
+    assert.equal(calls, 0, 'seed=false must not touch upstream');
+    assert.deepEqual(body.snapshots, []);
+    assert.deepEqual(body.coverage, {
+      baselineAt: null, snapshots: 0, firstObservation: null, lastObservation: null
+    });
+  } finally {
+    fake.app = original;
+  }
+});
+
+test('#258: a warm history read is served from storage without another upstream call', async () => {
+  const original = fake.app;
+  let calls = 0;
+  fake.app = async (opts) => { calls += 1; return makeApp(opts.appId); };
+  try {
+    await get('/v2/apps/com.example.warm/history');
+    assert.equal(calls, 1);
+    const second = await get('/v2/apps/com.example.warm/history');
+    assert.equal(calls, 1, 'second read must not refetch');
+    assert.equal(second.body.coverage.snapshots, 1);
+  } finally {
+    fake.app = original;
+  }
+});
+
+test('#258: cold changes?since= reports coverage metadata, not a bare empty array', async () => {
+  const original = fake.app;
+  fake.app = async (opts) => makeApp(opts.appId);
+  try {
+    const { status, body } = await get('/v2/apps/com.example.changes/changes?since=2026-01-01T00:00:00.000Z');
+    assert.equal(status, 200);
+    assert.deepEqual(body.changes, []);
+    assert.equal(body.coverage.snapshots, 1);
+    assert.equal(body.coverage.baselineAt, body.coverage.firstObservation);
+  } finally {
+    fake.app = original;
+  }
+});
+
+test('#258: seeding honours ?country/?lang and rejects unknown params on /v2', async () => {
+  const original = fake.app;
+  let captured;
+  fake.app = async (opts) => { captured = opts; return makeApp(opts.appId); };
+  try {
+    const { status } = await get('/v2/apps/com.example.locale/history?country=IN&lang=hi');
+    assert.equal(status, 200);
+    assert.equal(captured.country, 'IN');
+    assert.equal(captured.lang, 'hi');
+
+    const bad = await get('/v2/apps/com.example.locale/history?bogus=1');
+    assert.equal(bad.status, 400);
+    assert.match(bad.body.detail, /bogus/);
+  } finally {
+    fake.app = original;
+  }
+});
+
+test('#258: v1 history/changes keep the legacy { results } shape', async () => {
+  const original = fake.app;
+  fake.app = async (opts) => makeApp(opts.appId);
+  try {
+    const history = await get('/api/apps/com.example.legacy/history');
+    assert.equal(history.status, 200);
+    assert.ok(Array.isArray(history.body.results));
+    assert.equal(history.body.results.length, 1);
+    assert.equal(history.body.coverage, undefined);
+
+    const changes = await get('/api/apps/com.example.legacy/changes');
+    assert.equal(changes.status, 200);
+    assert.deepEqual(changes.body.results, []);
   } finally {
     fake.app = original;
   }
