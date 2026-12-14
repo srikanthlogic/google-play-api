@@ -1,6 +1,6 @@
 {
   "name": "playpulse",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "description": "PlayPulse — Google Play sentiment API: reviews, ratings and listings as REST + GraphQL",
   "main": "server.js",
