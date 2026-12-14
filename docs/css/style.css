@@ -1,4 +1,4 @@
-/* PlayPulse — Google Play sentiment API: sentiment-first microsite.
+/* PlayPulse — Pulse of apps: documentation microsite.
    One palette across landing, business, developer and legal pages:
    cool paper, ink, a single signal-teal accent, and rating colours
    only where a star score actually appears. Serif display type
@@ -218,6 +218,21 @@ a.card:hover, .card:hover { border-color: var(--signal); }
 .callout.danger { border-color: var(--rust); background: #f6e3df; }
 .callout strong { display: block; margin-bottom: 4px; }
 .notice { border-radius: var(--radius); padding: 15px 18px; margin: 20px 0; font-size: 14.5px; border: 1px solid var(--star); }
+details {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  margin: 14px 0;
+  padding: 0 18px;
+}
+details summary {
+  cursor: pointer;
+  padding: 14px 0;
+  font-weight: 600;
+  color: var(--ink);
+}
+details[open] summary { border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+details > :last-child { margin-bottom: 14px; }
 .tag { color: var(--signal-deep); font-size: 12px; font-weight: 600; border: 1px solid var(--signal); border-radius: 999px; padding: 3px 9px; vertical-align: middle; background: var(--signal-soft); }
 .badge { font-size: 12.5px; font-weight: 600; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--card); }
 .badge.ok { color: var(--signal-deep); border-color: var(--signal); background: var(--signal-soft); }

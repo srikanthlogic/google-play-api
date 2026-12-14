@@ -35,6 +35,9 @@ import {
   MeUsageSchema,
   MeKeysSchema,
   MeCreatedKeySchema,
+  MeRevokedKeySchema,
+  RotateKeyRequestSchema,
+  MeRotatedKeySchema,
   CreateKeyRequestSchema,
   InvoiceSchema,
   MeInvoicesSchema,
@@ -103,6 +106,9 @@ const RESPONSES = {
   MeUsage: MeUsageSchema,
   MeKeys: MeKeysSchema,
   MeCreatedKey: MeCreatedKeySchema,
+  MeRevokedKey: MeRevokedKeySchema,
+  RotateKeyRequest: RotateKeyRequestSchema,
+  MeRotatedKey: MeRotatedKeySchema,
   CreateKeyRequest: CreateKeyRequestSchema,
   Invoice: InvoiceSchema,
   MeInvoices: MeInvoicesSchema,
@@ -241,6 +247,23 @@ const META = {
       body: 'CreateKeyRequest'
     }
   },
+  '/me/keys/:prefix': {
+    delete: {
+      summary: 'Revoke an API key belonging to the authenticated org (takes effect immediately)',
+      tags: ['me'],
+      ok: 'MeRevokedKey',
+      pathParams: ['prefix']
+    }
+  },
+  '/me/keys/:prefix/rotate': {
+    post: {
+      summary: 'Rotate an API key: issue a replacement and keep the old key for a grace window',
+      tags: ['me'],
+      ok: 'MeRotatedKey',
+      body: 'RotateKeyRequest',
+      pathParams: ['prefix']
+    }
+  },
   '/me/topup': {
     post: {
       summary: 'Buy credits with XLM — returns the invoice to pay (address, memo, amount)',
@@ -377,7 +400,11 @@ const PATH_PARAM = (name) => ({
   in: 'path',
   required: true,
   schema: { type: 'string' },
-  example: name === 'devId' ? 'Wikimedia Foundation' : 'com.spotify.music'
+  example: name === 'devId'
+    ? 'Wikimedia Foundation'
+    : name === 'prefix'
+      ? 'aaaaaaaaaa'
+      : 'com.spotify.music'
 });
 
 function buildOperation (method, meta) {
@@ -505,9 +532,9 @@ function main () {
   const spec = {
     openapi: '3.1.0',
     info: {
-      title: 'Google Play API',
+      title: 'PlayPulse API',
       version: '2.0.0',
-      description: 'REST API over Google Play Store data. Every path below is served under `/v2/` (canonical, RFC 9457 errors) and under `/api/` (v1 legacy shape, deprecated — Sunset header announces retirement), except the `/admin/*` operations, which exist only under `/v2/`. Generated from zod schemas in `lib/schemas.js`.',
+      description: 'PlayPulse — Pulse of apps: Google Play reviews, ratings, listings and change history as REST + GraphQL. REST API over Google Play Store data. Every path below is served under `/v2/` (canonical, RFC 9457 errors) and under `/api/` (v1 legacy shape, deprecated — Sunset header announces retirement), except the `/admin/*` operations, which exist only under `/v2/`. Generated from zod schemas in `lib/schemas.js`.',
       license: { name: 'MIT' }
     },
     servers: [

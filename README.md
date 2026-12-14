@@ -1,7 +1,7 @@
-# PlayPulse — Google Play sentiment API
+# PlayPulse — Pulse of apps
 ![GitHub tag (latest SemVer pre-release)](https://img.shields.io/github/v/tag/srikanthlogic/PlayPulse?include_prereleases&label=version) [![Bruno Run](https://github.com/srikanthlogic/PlayPulse/actions/workflows/bruno.yml/badge.svg)](https://github.com/srikanthlogic/PlayPulse/actions/workflows/bruno.yml) [![API Documentation](https://img.shields.io/badge/api-documentation-brightgreen)](https://gplayapi.cashlessconsumer.in/) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0.html)
 
-Google Play API is a REST API wrapper originally built on top of [google-play-scraper](https://github.com/facundoolano/google-play-scraper) by [Facundoolano](https://github.com/facundoolano) to fetch metadata from [Google Play](https://en.wikipedia.org/wiki/Google_Play). This repository extends it and adds additional endpoints.
+PlayPulse is a REST + GraphQL API over [Google Play](https://en.wikipedia.org/wiki/Google_Play) reviews, ratings, listings and change history, originally built on top of [google-play-scraper](https://github.com/facundoolano/google-play-scraper) by [Facundoolano](https://github.com/facundoolano) to fetch app metadata. This repository extends it and adds additional endpoints.
 
 The API is served under two base paths:
 

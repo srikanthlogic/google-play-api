@@ -13,7 +13,7 @@
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="/" aria-label="PlayPulse home"><span class="brand-name">Play<span class="accent">Pulse</span></span><span class="brand-sub">Google Play sentiment API</span></a>
+      <a class="brand" href="/" aria-label="PlayPulse home"><span class="brand-name">Play<span class="accent">Pulse</span></span><span class="brand-sub">Pulse of apps</span></a>
       <nav aria-label="Primary">
       <a data-nav="product" href="/">Product</a>
       <a data-nav="business" href="/docs/business.html">Business</a>
@@ -68,8 +68,8 @@
       <tr><td colspan="2">Throttling</td><td>See <a href="/docs/throttling.html">Throttling</a></td></tr>
       <tr><td colspan="2">Auth &amp; credits</td><td>See <a href="/docs/auth.html">Auth</a> and <a href="/docs/pricing.html">Pricing</a></td></tr>
       <tr><td><code>DATABASE_URL</code></td><td>—</td><td>PostgreSQL DSN for orgs, keys and the credit ledger (Neon in production). Unset means <code>GPLAY_STORE=off</code>.</td></tr>
-      <tr><td><code>GPLAY_STORE</code></td><td><code>postgres</code> when <code>DATABASE_URL</code> is set</td><td><code>postgres</code> or <code>off</code> (no auth, no metering).</td></tr>
-      <tr><td><code>GPLAY_AUTH_MODE</code></td><td><code>optional</code></td><td><code>optional</code>, <code>required</code> or <code>off</code> on <code>/v2/</code>.</td></tr>
+      <tr><td><code>GPLAY_STORE</code></td><td><code>postgres</code> when <code>DATABASE_URL</code> is set</td><td><code>postgres</code> or <code>off</code> (no auth, no metering). Every Fly app pins <code>postgres</code>; see <a href="#per-app-auth">Per-app auth configuration</a>.</td></tr>
+      <tr><td><code>GPLAY_AUTH_MODE</code></td><td><code>optional</code></td><td><code>optional</code>, <code>required</code> or <code>off</code> on <code>/v2/</code>. Production and staging Fly configs pin <code>required</code>; <code>gplayapiv2</code> pins <code>optional</code>.</td></tr>
       <tr><td><code>GPLAY_ANON_DAILY_CREDITS</code></td><td><code>100</code></td><td>Daily credit allowance per hashed client IP for keyless callers.</td></tr>
       <tr><td><code>GPLAY_IP_SALT</code></td><td>—</td><td>HMAC key for the anonymous IP bucket. Set a random value in production.</td></tr>
       <tr><td><code>GPLAY_ADMIN_TOKEN</code></td><td>— (unset)</td><td>Operator bearer token for the <code>/v2/admin</code> routes and the <code>/admin</code> console. Unset disables the admin API with <code>503</code>; see <a href="#operator-console">Operator console</a>.</td></tr>
@@ -83,7 +83,7 @@
       <tr><td><code>PERF_COMPRESSION</code></td><td>on</td><td>Set <code>off</code> to disable gzip response compression (default on after live A/B; see Throttling).</td></tr>
       <tr><td><code>GPLAY_REFILL_SCHEDULER</code></td><td>(on)</td><td>Set <code>off</code> to run <code>scripts/weekly-refill.mjs</code> externally instead of in-process.</td></tr>
       <tr><td><code>STATUS_INCIDENT</code></td><td>— (unset)</td><td>Active incident note shown on <a href="#status-page"><code>/status</code></a> and <code>/status.json</code>; unset means “No active incidents.”</td></tr>
-      <tr><td colspan="2">XLM top-ups (since 0.0.1)</td><td>See <a href="/docs/billing.html">Billing</a> and <a href="#secrets">Secrets</a>.</td></tr>
+      <tr><td colspan="2">XLM top-ups (since 0.0.1)</td><td>Customer flow: <a href="/docs/billing.html">Top-ups with XLM</a>; operator runbook: <a href="#xlm-topups">XLM top-up rail operations</a> and <a href="#secrets">Secrets</a>.</td></tr>
       <tr><td><code>XLM_PER_1000_CREDITS</code></td><td><code>2</code></td><td>Placeholder price: XLM charged per 1,000 credits. Invalid/unset falls back to 2.</td></tr>
       <tr><td><code>HORIZON_URL</code></td><td><code>https://horizon.stellar.org</code></td><td>Stellar Horizon base URL for the watcher (<code>npm run watch:xlm</code>); point at testnet to rehearse.</td></tr>
       <tr><td><code>XLM_WATCH_INTERVAL_MS</code></td><td>— (unset)</td><td>Opt-in in-process watcher interval (ms, positive). Unset keeps the watcher external (<code>npm run watch:xlm</code>).</td></tr>
@@ -99,6 +99,110 @@
       <tr><td><code>TELEGRAM_BOT_TOKEN</code> / <code>TELEGRAM_CHAT_ID</code></td><td>— (unset)</td><td>Legacy Telegram alert channel; may be combined with <code>ALERT_WEBHOOK_URL</code>.</td></tr>
       <tr><td><code>CORS_ALLOWED_ORIGINS</code></td><td>— (unset)</td><td>Extra browser origins allowed to read authenticated surfaces (<code>/v2/me/*</code>, <code>/v2/admin/*</code>) cross-origin, comma-separated. Unset = same-origin only there; the public surface stays wildcard.</td></tr>
     </table>
+
+    <h3 id="per-app-auth">Per-app auth configuration (#293)</h3>
+    <p>
+      Each Fly app pins its non-secret storage and auth mode in the repository's
+      <code>fly*.toml</code> config so missing database or secret config fails
+      closed at boot (#294) instead of silently serving unauthenticated traffic.
+      Deployment secrets never live in the repository or in a
+      <code>fly.*.toml</code> <code>[env]</code> block — set them with
+      <code>flyctl secrets set</code>. Values are write-only; verify only the
+      <em>names</em> with <code>flyctl secrets list -a &lt;app&gt;</code>.
+      Every recipe below uses placeholders only, never real values.
+    </p>
+    <table>
+      <tr><th>App</th><th>Config</th><th>Pinned <code>[env]</code></th><th>Required Fly secrets</th></tr>
+      <tr>
+        <td><code>googleplayapi</code> (production)</td>
+        <td><code>fly.production.toml</code></td>
+        <td><code>GPLAY_STORE = "postgres"</code><br /><code>GPLAY_AUTH_MODE = "required"</code></td>
+        <td><code>DATABASE_URL</code>, <code>GPLAY_IP_SALT</code>, <code>WORKOS_API_KEY</code>, <code>WORKOS_CLIENT_ID</code>, <code>WORKOS_COOKIE_PASSWORD</code>, <code>WORKOS_WEBHOOK_SECRET</code>, <code>GPLAY_ADMIN_TOKEN</code>; <code>XLM_ADDRESS</code> when top-ups go live</td>
+      </tr>
+      <tr>
+        <td><code>gplayapidev</code> (staging)</td>
+        <td><code>fly.staging.toml</code> (and bare <code>fly.toml</code> for manual dev deploys)</td>
+        <td><code>GPLAY_STORE = "postgres"</code><br /><code>GPLAY_AUTH_MODE = "required"</code></td>
+        <td><code>DATABASE_URL</code>, <code>GPLAY_IP_SALT</code>, <code>WORKOS_API_KEY</code>, <code>WORKOS_CLIENT_ID</code>, <code>WORKOS_COOKIE_PASSWORD</code>, <code>WORKOS_WEBHOOK_SECRET</code>, <code>GPLAY_ADMIN_TOKEN</code>; <code>XLM_ADDRESS</code> when top-ups go live</td>
+      </tr>
+      <tr>
+        <td><code>gplayapiv2</code> (v2 verification)</td>
+        <td><code>fly.v2dev.toml</code></td>
+        <td><code>GPLAY_STORE = "postgres"</code><br /><code>GPLAY_AUTH_MODE = "optional"</code></td>
+        <td><code>DATABASE_URL</code>, <code>GPLAY_IP_SALT</code>, the WorkOS set, <code>GPLAY_ADMIN_TOKEN</code>; <code>XLM_ADDRESS</code> when top-ups go live</td>
+      </tr>
+    </table>
+    <p>
+      <strong>Decision:</strong> production and staging enforce
+      <code>GPLAY_AUTH_MODE=required</code> (no anonymous <code>/v2</code>
+      traffic). Only the v2 verification instance <code>gplayapiv2</code> keeps
+      <code>optional</code>, so anonymous trial metering remains exercisable
+      alongside <code>RATE_LIMIT_DISABLED=true</code>.
+      <code>SIGNUP_IP_DAILY_CAP</code> intentionally keeps its default of 5
+      signups per client IP per UTC day on all apps.
+    </p>
+    <p>Set each app's secrets from the placeholder recipe for that app:</p>
+<pre><code># googleplayapi (production)
+flyctl secrets set -a googleplayapi DATABASE_URL="postgres://user:password@direct-host/dbname?sslmode=verify-full" GPLAY_IP_SALT="&lt;random-hex&gt;" WORKOS_API_KEY="&lt;workos-api-key&gt;" WORKOS_CLIENT_ID="&lt;workos-client-id&gt;" WORKOS_COOKIE_PASSWORD="&lt;random-32-plus-chars&gt;" WORKOS_WEBHOOK_SECRET="&lt;workos-webhook-secret&gt;" GPLAY_ADMIN_TOKEN="&lt;random-admin-token&gt;"
+
+# gplayapidev (staging)
+flyctl secrets set -a gplayapidev DATABASE_URL="postgres://user:password@direct-host/dbname?sslmode=verify-full" GPLAY_IP_SALT="&lt;random-hex&gt;" WORKOS_API_KEY="&lt;workos-api-key&gt;" WORKOS_CLIENT_ID="&lt;workos-client-id&gt;" WORKOS_COOKIE_PASSWORD="&lt;random-32-plus-chars&gt;" WORKOS_WEBHOOK_SECRET="&lt;workos-webhook-secret&gt;" GPLAY_ADMIN_TOKEN="&lt;random-admin-token&gt;"
+
+# gplayapiv2 (v2 verification)
+flyctl secrets set -a gplayapiv2 DATABASE_URL="postgres://user:password@direct-host/dbname?sslmode=verify-full" GPLAY_IP_SALT="&lt;random-hex&gt;" WORKOS_API_KEY="&lt;workos-api-key&gt;" WORKOS_CLIENT_ID="&lt;workos-client-id&gt;" WORKOS_COOKIE_PASSWORD="&lt;random-32-plus-chars&gt;" WORKOS_WEBHOOK_SECRET="&lt;workos-webhook-secret&gt;" GPLAY_ADMIN_TOKEN="&lt;random-admin-token&gt;"
+# Add XLM_ADDRESS="&lt;stellar-address&gt;" to an app once top-ups go live there.</code></pre>
+    <p>
+      Confirm the names are present (values are write-only):
+      <code>flyctl secrets list -a &lt;app&gt;</code>.
+    </p>
+
+    <h3 id="live-auth-verification">Live auth verification checklist (#293)</h3>
+    <p>
+      Operator-only: run after secrets are set and the app is deployed,
+      production first (<code>googleplayapi</code>, then
+      <code>gplayapidev</code>, then <code>gplayapiv2</code>). Record the URL
+      and timestamp for each app in the closing comment on #293.
+    </p>
+    <ol>
+      <li>
+        <strong>Secret names are present</strong> (names only; values cannot be
+        read back):
+<pre><code>flyctl secrets list -a googleplayapi
+flyctl secrets list -a gplayapidev
+flyctl secrets list -a gplayapiv2</code></pre>
+      </li>
+      <li>
+        <strong>Readiness reports the pinned storage and auth mode</strong> —
+        <code>storage</code> must be <code>"postgres"</code> and
+        <code>auth.mode</code> must match the pin (<code>required</code> for
+        <code>googleplayapi</code> and <code>gplayapidev</code>,
+        <code>optional</code> for <code>gplayapiv2</code>):
+<pre><code>for app in googleplayapi gplayapidev gplayapiv2; do
+  echo "$app: $(curl -fsS "https://$app.fly.dev/v2/readyz" | jq -c .)"
+done</code></pre>
+      </li>
+      <li>
+        <strong>Unauthenticated API call</strong> —
+        <code>401</code> on the <code>required</code> apps,
+        <code>200</code> (metered anonymous) on <code>optional</code>
+        <code>gplayapiv2</code>:
+<pre><code>curl -s -o /dev/null -w '%{http_code}\n' https://googleplayapi.fly.dev/v2/apps/&lt;known-app-id&gt;   # 401
+curl -s -o /dev/null -w '%{http_code}\n' https://gplayapidev.fly.dev/v2/apps/&lt;known-app-id&gt;      # 401
+curl -s -o /dev/null -w '%{http_code}\n' https://gplayapiv2.fly.dev/v2/apps/&lt;known-app-id&gt;        # 200</code></pre>
+      </li>
+      <li>
+        <strong>WorkOS login redirects</strong> — expect a 3xx redirect to
+        WorkOS AuthKit on configured apps, not <code>503
+        WORKOS_NOT_CONFIGURED</code> (or a fallback page):
+<pre><code>curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' https://googleplayapi.fly.dev/auth/login</code></pre>
+      </li>
+      <li>
+        <strong>Admin gate</strong> — <code>401</code> without a token
+        (documented <code>503</code> only if <code>GPLAY_ADMIN_TOKEN</code> is
+        intentionally left unset on that app):
+<pre><code>curl -s -o /dev/null -w '%{http_code}\n' https://googleplayapi.fly.dev/v2/admin/health   # 401</code></pre>
+      </li>
+    </ol>
 
     <h3 id="egress-pool">Enabling the egress proxy pool (C3)</h3>
     <p>
@@ -264,7 +368,7 @@ flyctl apps restart gplayapiv2   # or redeploy the image</code></pre>
 <pre><code># 1. Neon SQL editor: ALTER ROLE app_user WITH PASSWORD '&lt;new&gt;';  (old password still works via a second role if you need overlap)
 flyctl secrets set DATABASE_URL="postgres://app_user:&lt;new&gt;@&lt;direct-host&gt;/neondb?sslmode=verify-full" -a gplayapiv2
 flyctl apps restart gplayapiv2            # secrets set usually rolls machines; verify either way
-curl -fsS https://gplayapiv2.fly.dev/v2/readyz | jq .   # {"status":"ready","storage":"postgres"}
+curl -fsS https://gplayapiv2.fly.dev/v2/readyz | jq .   # {"status":"ready","storage":"postgres","auth":{...}}
 # 2. Only then drop the old role / password in Neon.</code></pre>
 
     <h3>Recipe: admin token</h3>
@@ -317,6 +421,85 @@ curl -fsS https://gplayapidev.fly.dev/v2/readyz | jq .storage   # "postgres"</co
       have not yet been rehearsed against production — do that at the first
       scheduled rotation, not during an incident.
     </p>
+    <p>
+      <strong>#293 status:</strong> the repository now pins
+      <code>GPLAY_STORE=postgres</code> on every Fly app and
+      <code>GPLAY_AUTH_MODE=required</code> on production
+      (<code>googleplayapi</code>) and staging (<code>gplayapidev</code>), with
+      <code>optional</code> retained on <code>gplayapiv2</code>; the per-app
+      secrets recipes and live checklist are above. The production/staging
+      secrets themselves and the live verification checklist are
+      <strong>operator-only</strong> and have not yet been executed/verified —
+      do not treat auth in production as proved until those commands are run
+      and their results are attached to #293.
+    </p>
+
+    <h2 id="xlm-topups">XLM top-up rail operations</h2>
+
+    <p>
+      Operator runbook for the Stellar top-up rail. The customer-facing payment
+      flow — invoices, memos, delivery timing and what is not handled — lives on
+      the <a href="/docs/billing.html">Top-ups with XLM</a> page.
+    </p>
+
+    <h3>1. Custody the receiving account</h3>
+    <p>Create one receiving account in a wallet <strong>we custody</strong> —
+      Freighter (browser) or Lobstr (mobile) are fine — and keep its
+      <strong>recovery phrase</strong> and signing key in the team's secret
+      store. This is a hot receiving account, not a customer account: only
+      operators should ever sign from it.
+      Fund it with <strong>at least the 1 XLM base reserve</strong>, plus a small
+      operating buffer for transaction fees, before telling anyone to pay it.
+      An unfunded account cannot receive a payment at all.</p>
+    <p>Point <code>HORIZON_URL</code> at the network the address lives on:
+      <code>https://horizon.stellar.org</code> for mainnet, or
+      <code>https://horizon-testnet.stellar.org</code> for testnet. Never mix a
+      testnet address with a mainnet Horizon (or the reverse) — the watcher will
+      simply scan an account that has no payments on that network.</p>
+
+    <h3>2. Set the secrets and the price</h3>
+    <p>Set the following as Fly secrets on <code>gplayapiv2</code>. Values below
+      are placeholders — replace every one with the real value; never commit an
+      address, a seed phrase or a database URL to the repository:</p>
+    <pre><code>flyctl secrets set -a gplayapiv2 \
+   DATABASE_URL=postgres://… \
+   XLM_ADDRESS=G… \
+   XLM_PER_1000_CREDITS=&lt;chosen price&gt; \
+   XLM_WATCH_INTERVAL_MS=300000</code></pre>
+    <p><code>XLM_PER_1000_CREDITS</code> defaults to <code>2</code> in code, but
+      <strong>2 is a placeholder, not a production price</strong>. Choose the
+      price deliberately and set it explicitly before accepting payments; it is
+      read when an invoice is created and never changes an invoice already
+      issued.</p>
+    <p>Without <code>XLM_ADDRESS</code> the endpoint answers
+      <code>503</code> with <code>about:blank#TOPUPS_NOT_CONFIGURED</code>
+      rather than pretending the rail exists.</p>
+
+    <h3>3. Schedule the watcher</h3>
+    <p>The web process starts one reconciler when
+      <code>XLM_WATCH_INTERVAL_MS</code> is set, <strong>every five minutes
+      (300000 ms) after boot</strong> — there is no run at startup, so migrations
+      finish first. Unset, empty or <code>0</code> disables it; an invalid value
+      is logged and disables it rather than crashing the server. The timer is
+      unref'd and ticks are serialized, so a slow poll is skipped rather than
+      run twice. Each run credits idempotently: replaying a Horizon page charges
+      nothing twice.</p>
+    <p>For one-off operator work, the same command is still available:</p>
+    <pre><code>npm run topup -- create --org demo --credits 5000   # operator-side invoice
+npm run watch:xlm -- --dry-run                      # see matches, credit nothing
+npm run watch:xlm                                   # credit and expire</code></pre>
+
+    <h3>4. Subscribe to alerts</h3>
+    <p>Failed runs are logged at ERROR with event
+      <code>xlm_watch_failure</code> (including stdout/stderr and any exit code).
+      A payment with no or mismatched memo, or one below the invoice amount, is
+      logged at ERROR with event <code>xlm_payment_attention</code>, a
+      <code>kind</code> of <code>unknown</code> or <code>short</code>, a
+      <code>count</code> and the transaction/invoice details. Subscribe to both
+      events: silence on an attention event means a customer paid and got
+      nothing. Successful runs emit the INFO event
+      <code>xlm_watch_complete</code> with the scanned, credited and expired
+      counts.</p>
 
     <h2>Database</h2>
     <p>The ledger lives in PostgreSQL (Neon). Migrations apply on boot from
@@ -369,23 +552,78 @@ docker run -p 3000:3000 -e COUNTRY_OF_QUERY=IN google-play-api</code></pre>
       The Docker <code>HEALTHCHECK</code> and Fly deployments use this
       endpoint.
     </p>
+    <h3 id="readiness-auth">Readiness &amp; auth-state visibility (#294)</h3>
+    <p>
+      <code>GET /v2/readyz</code> reports storage reachability and the
+      effective auth mode. With storage enabled it answers
+      <code>{"status":"ready","storage":"postgres","auth":{"mode":"…","enforced":true}}</code>.
+      With storage disabled it still answers <strong>HTTP 200</strong> —
+      readiness means “can serve <code>/v2</code>”, not “has a database”, and a
+      storage-less deploy must never crash boot — but the body is intentionally
+      loud:
+    </p>
+    <pre><code>{
+  "status": "ready",
+  "storage": "off",
+  "auth": { "mode": "optional", "enforced": false },
+  "warning": "Storage disabled: /v2 authentication and credit metering are off"
+}</code></pre>
+    <p>
+      <code>GET /v2/health</code> (instant or <code>?probe=true</code>) and
+      <code>GET /v2/admin/health</code> include an <code>auth</code> block —
+      <code>mode</code>, <code>storage</code>, <code>workosConfigured</code>,
+      <code>adminConfigured</code>, and <code>enforced</code> — with booleans
+      and mode names only, never secret values.
+    </p>
+    <h3 id="boot-config-checks">Fail-closed boot configuration</h3>
+    <p>
+      The server refuses to boot (logs fatal, exits <code>1</code>) on
+      misconfiguration instead of silently standing auth down:
+    </p>
+    <ul>
+      <li><code>GPLAY_AUTH_MODE</code> set to anything other than
+        <code>off</code>, <code>optional</code> or <code>required</code>
+        (case-insensitive, trimmed) — regardless of whether storage is
+        enabled. Unset means <code>optional</code>.</li>
+      <li><code>GPLAY_AUTH_MODE=required</code> with storage disabled: required
+        auth without a store would silently stand down, so boot is refused.
+        Storage-off with <code>optional</code>/<code>off</code> still boots
+        and logs a structured warning naming <code>storage: "off"</code>, the
+        auth mode, and that <code>/v2</code> auth + metering are off.</li>
+      <li><code>WORKOS_COOKIE_PASSWORD</code> set but shorter than 32
+        characters (unset is fine: WorkOS login disabled).</li>
+      <li><code>GPLAY_ADMIN_TOKEN</code> set but shorter than 16 characters
+        (unset is fine: admin API disabled with <code>503</code>).</li>
+      <li>A missing or weak <code>GPLAY_IP_SALT</code> when storage is enabled
+        (existing fail-closed salt check).</li>
+    </ul>
     <h2 id="status-page">Public status page</h2>
     <p>
       <code>GET /status</code> is a public, unauthenticated page backed by the
       same live upstream probe as <code>GET /v2/health?probe=true</code>. It
-      reports overall status, the API and upstream scraper components, and any
-      incident note, with a machine-readable twin at
+      reports overall status, the API, upstream scraper, Storage and Auth
+      components, and any incident note, with a machine-readable twin at
       <code>GET /status.json</code>. The page answers <code>200</code> when
-      operational and <code>503</code> when degraded (probe failure or an open
-      upstream circuit breaker); the probe result is memoised for 15&nbsp;s so
-      the page cannot become an upstream load generator.
+      operational and <code>503</code> when degraded (probe failure, an open
+      upstream circuit breaker, storage off, or auth not enforced); the probe
+      result is memoised for 15&nbsp;s so the page cannot become an upstream
+      load generator.
+    </p>
+    <p>
+      Storage drops to <code>degraded</code> when the store is off or
+      <code>usageToday</code> is unavailable, and Auth is
+      <code>operational</code> only when auth is enforced (storage enabled and
+      auth mode not <code>off</code>) and <code>degraded</code> otherwise — so
+      a storage-off deploy no longer renders as fully operational. The public
+      JSON view carries <code>auth: { mode, storage, workosConfigured,
+      adminConfigured }</code> when present in the health report.
     </p>
     <p>
       Set <code>STATUS_INCIDENT</code> on the deployment to surface an active
       incident note ("Elevated 504s — investigating"); unset means “No active
       incidents.” Point Better Stack / Uptime Kuma at <code>/status.json</code>
       if you want external alerting — the JSON shape is
-      <code>{ status, checkedAt, probe, components[] , incidents[] }</code>.
+      <code>{ status, checkedAt, probe, auth, components[] , incidents[] }</code>.
 
     <h2 id="logs">Logs: retention &amp; triage</h2>
     <p>
@@ -500,7 +738,7 @@ flyctl logs -a gplayapiv2   # still works locally; the shipper now mirrors to Ax
         </div>
       </div>
       <div class="footer-base">
-        <p>PlayPulse &mdash; Google Play reviews, ratings and listings as an API. Hear every review.</p>
+        <p>PlayPulse &mdash; Pulse of apps. Google Play reviews, ratings, listings and change history as an API.</p>
         <p>Independent project; not affiliated with Google. <a href="https://github.com/srikanthlogic/PlayPulse">github.com/srikanthlogic/PlayPulse</a></p>
       </div>
     </div>

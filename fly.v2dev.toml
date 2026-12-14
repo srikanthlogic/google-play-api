@@ -24,7 +24,18 @@ primary_region = "sin"
   method = "GET"
   path = "/healthz"
 
+# Non-secret runtime configuration only. Deployment secrets (DATABASE_URL,
+# GPLAY_IP_SALT, the WorkOS credentials, GPLAY_ADMIN_TOKEN and, once top-ups
+# go live, XLM_ADDRESS) live in Fly secrets:
+#   flyctl secrets set ... -a gplayapiv2
+# Never put secret values in this file. Pinning GPLAY_STORE=postgres makes a
+# missing database/salt fail closed at boot (#294). GPLAY_AUTH_MODE stays
+# "optional" on this v2 verification instance only: anonymous trial metering
+# remains enabled for live verification, alongside RATE_LIMIT_DISABLED=true.
+# Production (googleplayapi) and staging (gplayapidev) pin "required".
 [env]
+  GPLAY_STORE = "postgres"
+  GPLAY_AUTH_MODE = "optional"
   COUNTRY_OF_QUERY = "IN"
   LOGGING = true
   RATE_LIMIT_DISABLED = true

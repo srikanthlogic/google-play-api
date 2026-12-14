@@ -16,6 +16,7 @@ mock.module('@mradex77/google-play-scraper', {
 const { buildStatusView, renderStatusPage, getStatusView, resetStatusCache, statusJsonHandler, statusPageHandler } =
   await import('../lib/status.js');
 const { resetBreaker, recordFailure, breakerConfig } = await import('../lib/breaker.js');
+const { resetStore } = await import('../lib/store/index.js');
 
 beforeEach(() => {
   resetStatusCache();
@@ -59,6 +60,54 @@ test('#153: storage appears only when the report carries it, and null is degrade
   assert.equal(goodStore.components.find((c) => c.name === 'Storage').status, 'operational');
 });
 
+test('#294 storage-off and unenforced auth surface in the view and degrade it', () => {
+  const view = buildStatusView({
+    status: 'ok',
+    breaker: { state: 'closed' },
+    probe: { ok: true },
+    auth: {
+      mode: 'optional',
+      storage: 'off',
+      workosConfigured: false,
+      adminConfigured: false,
+      enforced: false
+    }
+  });
+  assert.equal(view.status, 'degraded');
+  assert.deepEqual(view.auth, {
+    mode: 'optional',
+    storage: 'off',
+    workosConfigured: false,
+    adminConfigured: false
+  });
+  assert.equal(view.components.find((c) => c.name === 'Storage').status, 'degraded');
+  assert.equal(view.components.find((c) => c.name === 'Auth').status, 'degraded');
+});
+
+test('#294 enforced auth with storage is operational in the public view', () => {
+  const view = buildStatusView({
+    status: 'ok',
+    breaker: { state: 'closed' },
+    probe: { ok: true },
+    usageToday: { calls: 2, credits: 2 },
+    auth: {
+      mode: 'required',
+      storage: 'postgres',
+      workosConfigured: true,
+      adminConfigured: true,
+      enforced: true
+    }
+  });
+  assert.equal(view.status, 'ok');
+  assert.equal(view.auth.mode, 'required');
+  assert.equal(view.auth.storage, 'postgres');
+  assert.equal(view.auth.workosConfigured, true);
+  assert.equal(view.auth.adminConfigured, true);
+  assert.equal(view.components.find((c) => c.name === 'Storage').status, 'operational');
+  assert.equal(view.components.find((c) => c.name === 'Auth').status, 'operational');
+  assert.equal('enforced' in view.auth, false);
+});
+
 test('#153: incident notes render and are HTML-escaped', () => {
   const view = buildStatusView({ status: 'ok', breaker: { state: 'closed' }, probe: { ok: true } }, {
     incident: 'Elevated 504s <script>'
@@ -91,12 +140,39 @@ before(async () => {
 });
 after(() => new Promise((resolve) => server.close(resolve)));
 
-test('#153: GET /status.json reports operational when the probe succeeds', async () => {
-  const res = await fetch(base + '/status.json');
-  assert.equal(res.status, 200);
-  const body = await res.json();
-  assert.equal(body.status, 'ok');
-  assert.deepEqual(body.probe, { ok: true });
+test('#153/#294: GET /status.json reports the probe plus storage-off auth state', async () => {
+  // CI sets DATABASE_URL and GPLAY_AUTH_MODE=off for the server suites; this
+  // case explicitly asserts the storage-off/optional default, so pin it here
+  // rather than depending on the ambient environment.
+  const saved = {
+    GPLAY_STORE: process.env.GPLAY_STORE,
+    DATABASE_URL: process.env.DATABASE_URL,
+    GPLAY_AUTH_MODE: process.env.GPLAY_AUTH_MODE
+  };
+  process.env.GPLAY_STORE = 'off';
+  delete process.env.DATABASE_URL;
+  delete process.env.GPLAY_AUTH_MODE;
+  resetStore();
+  resetStatusCache();
+  try {
+    const res = await fetch(base + '/status.json');
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.deepEqual(body.probe, { ok: true });
+    assert.equal(body.auth.storage, 'off');
+    assert.equal(body.auth.mode, 'optional');
+    assert.equal(body.components.find((c) => c.name === 'Upstream scraper').status, 'operational');
+    assert.equal(body.components.find((c) => c.name === 'Storage').status, 'degraded');
+    assert.equal(body.components.find((c) => c.name === 'Auth').status, 'degraded');
+    assert.equal(body.status, 'degraded');
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    resetStore();
+    resetStatusCache();
+  }
 });
 
 test('#153: GET /status reflects an injected upstream failure with a 503', async () => {

@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 const readDoc = (name) => readFileSync(new URL('../docs/' + name, import.meta.url), 'utf8');
 
@@ -15,6 +15,32 @@ const asText = (html) => normalize(html
   .replace(/&lt;/g, '<')
   .replace(/&gt;/g, '>')
   .replace(/&amp;/g, '&'));
+
+test('#285 every top-level docs page carries the "Pulse of apps" header and footer brand', () => {
+  const pages = readdirSync(new URL('../docs', import.meta.url))
+    .filter((name) => name.endsWith('.html'))
+    .sort();
+  assert.equal(pages.length, 18, 'expected all 18 top-level docs pages');
+
+  for (const name of pages) {
+    const html = readDoc(name);
+    const brandSubs = [...html.matchAll(/<span class="brand-sub">([^<]*)<\/span>/g)].map((m) => m[1]);
+    assert.ok(brandSubs.length > 0, `${name} must have a header brand-sub`);
+    for (const sub of brandSubs) {
+      assert.match(sub, /Pulse of apps/, `${name} brand-sub must say "Pulse of apps"`);
+    }
+
+    const header = html.match(/<header\b[\s\S]*?<\/header>/i);
+    assert.ok(header, `${name} must have a header`);
+    assert.doesNotMatch(header[0], /Google Play\s+sentiment\s+API/, `${name} header must not carry the legacy sentiment subtitle`);
+
+    const footer = html.match(/<footer\b[\s\S]*?<\/footer>/i);
+    assert.ok(footer, `${name} must have a footer`);
+    assert.ok(footer[0].includes('<p>PlayPulse &mdash; Pulse of apps. Google Play reviews, ratings, listings and change history as an API.</p>'),
+      `${name} footer must carry the PlayPulse tagline`);
+    assert.doesNotMatch(footer[0], /Google Play\s+sentiment\s+API/, `${name} footer must not carry the legacy sentiment subtitle`);
+  }
+});
 
 test('#225 roadmap marks ETag conditional requests shipped on the implementation date', () => {
   const roadmap = readDoc('roadmap.html');
@@ -114,6 +140,60 @@ test('#155 .env.sample carries placeholders only for secret-named keys', () => {
   assert.ok(seen >= 6, 'expected the sample to declare the secret keys as placeholders');
 });
 
+// ─── #293: pinned auth/storage per Fly app + secrets runbook ────────────────
+
+const readRepoFile = (name) => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
+const tomlPin = (text, key, value) => new RegExp(`^\\s*${key}\\s*=\\s*"${value}"\\s*$`, 'm').test(text);
+
+test('#293 every Fly config pins non-secret storage and auth mode', () => {
+  for (const file of ['fly.production.toml', 'fly.staging.toml']) {
+    const toml = readRepoFile(file);
+    assert.ok(tomlPin(toml, 'GPLAY_STORE', 'postgres'), `${file} must pin GPLAY_STORE = "postgres"`);
+    assert.ok(tomlPin(toml, 'GPLAY_AUTH_MODE', 'required'), `${file} must pin GPLAY_AUTH_MODE = "required"`);
+  }
+
+  // The v2 verification instance keeps the anonymous trial (rate limit disabled).
+  const v2 = readRepoFile('fly.v2dev.toml');
+  assert.ok(tomlPin(v2, 'GPLAY_STORE', 'postgres'), 'fly.v2dev.toml must pin GPLAY_STORE = "postgres"');
+  assert.ok(tomlPin(v2, 'GPLAY_AUTH_MODE', 'optional'), 'fly.v2dev.toml must pin GPLAY_AUTH_MODE = "optional"');
+
+  // Bare fly.toml (manual dev deploy to gplayapidev) stays consistent with staging.
+  const dev = readRepoFile('fly.toml');
+  assert.ok(tomlPin(dev, 'GPLAY_STORE', 'postgres'), 'fly.toml must pin GPLAY_STORE = "postgres"');
+  assert.ok(tomlPin(dev, 'GPLAY_AUTH_MODE', 'required'), 'fly.toml must pin GPLAY_AUTH_MODE = "required"');
+});
+
+test('#293 .env.sample declares the admin token placeholder', () => {
+  const sample = readRepoFile('.env.sample');
+  assert.match(sample, /^export\s+GPLAY_ADMIN_TOKEN=\s*$/m, '.env.sample must declare GPLAY_ADMIN_TOKEN as an empty placeholder');
+});
+
+test('#293 deployment docs carry per-app secrets recipes and live verification checklist', () => {
+  const html = readDoc('deployment.html');
+  const section = html.match(/<h3[^>]*id="per-app-auth"[^>]*>[\s\S]*?(?=<h3[^>]*id="egress-pool")/i);
+  assert.ok(section, 'deployment.html must have a Per-app auth configuration section');
+  const text = asText(section[0]);
+
+  for (const app of ['googleplayapi', 'gplayapidev', 'gplayapiv2']) {
+    assert.ok(text.includes(app), `per-app auth section must cover ${app}`);
+  }
+  assert.match(text, /flyctl secrets set -a googleplayapi/);
+  assert.match(text, /flyctl secrets list/);
+  assert.match(text, /\/v2\/readyz/);
+  assert.match(text, /\b401\b/);
+  assert.match(text, /\brequired\b/);
+  assert.match(text, /\boptional\b/);
+  for (const secret of [
+    'DATABASE_URL', 'GPLAY_IP_SALT', 'WORKOS_API_KEY', 'WORKOS_CLIENT_ID',
+    'WORKOS_COOKIE_PASSWORD', 'WORKOS_WEBHOOK_SECRET', 'GPLAY_ADMIN_TOKEN', 'XLM_ADDRESS'
+  ]) {
+    assert.ok(text.includes(secret), `per-app auth section must list secret ${secret}`);
+  }
+  assert.match(text, /operator-only/i, 'live verification must be marked operator-only until executed');
+  assert.match(text, /auth\/login/, 'checklist must verify the WorkOS login redirect');
+  assert.match(text, /\/v2\/admin\/health/, 'checklist must verify the admin gate');
+});
+
 // ─── #259: log retention decision + triage runbook ───────────────────────────
 
 test('#259 deployment docs record the log sink, retention and triage queries', () => {
@@ -158,3 +238,183 @@ test('#260 TECHNICAL_DEBT.md indexes open debt by live issue and stays grep-clea
   // The runtime console.* claim is checked against the tree, not asserted.
   assert.match(debt, /console\.\*/);
 });
+
+// ─── #287: plans-first pricing page with details tucked below ────────────────
+
+test('#287 pricing page leads with plans and CTA, details below the fold', () => {
+  const html = readDoc('pricing.html');
+  const firstDetails = html.indexOf('<details');
+  assert.ok(firstDetails > 0, 'pricing.html must use <details> for secondary detail');
+  const firstScreen = html.slice(0, firstDetails);
+  const firstText = asText(firstScreen);
+
+  // Three plans with numbers from lib/plans.js (Free 5k/10/2, Pro 50k/60/10, Scale 500k/300/50).
+  for (const plan of ['Free', 'Pro', 'Scale']) {
+    assert.match(firstText, new RegExp(`\\b${plan}\\b`), `first screen must name the ${plan} plan`);
+  }
+  for (const number of ['5,000', '50,000', '500,000']) {
+    assert.ok(firstText.includes(number), `first screen must show weekly credits ${number}`);
+  }
+  assert.match(firstText, /Sign up free/);
+  assert.match(firstScreen, /href="\/auth\/login"/, 'primary CTA must link to /auth/login');
+  assert.match(firstScreen, /href="\/docs\/billing\.html"/, 'secondary CTA must link to billing docs');
+
+  // Stale caveat/banner removed from first screen and the page as a whole.
+  assert.doesNotMatch(firstText, /updates soon|being revised/i);
+  assert.doesNotMatch(html, /Credit pricing updates soon/i);
+  assert.doesNotMatch(html, /being revised/i);
+  assert.doesNotMatch(html, /<meta name="description"[^>]*updates soon/i);
+
+  // Plan availability is honest: no implied self-serve Pro/Scale checkout.
+  assert.match(asText(firstScreen), /arranged with the operator/i);
+  assert.match(asText(firstScreen), /self-serve/i);
+});
+
+test('#287 pricing page keeps cost, GraphQL, billing and beta-rate detail below', () => {
+  const html = readDoc('pricing.html');
+  const details = [...html.matchAll(/<details\b[\s\S]*?<\/details>/gi)].map((m) => m[0]);
+  assert.ok(details.length >= 2, 'pricing details must exist for credit costs and billing');
+  const detailsText = asText(details.join('\n'));
+
+  assert.match(detailsText, /Credit costs by endpoint/i);
+  assert.match(detailsText, /How billing behaves/i);
+  assert.match(detailsText, /402 Payment Required/);
+  assert.match(detailsText, /GraphQL query/i);
+  assert.match(detailsText, /max\(2, expensive root fields\)/i);
+  assert.match(detailsText, /max 20 per query/i);
+  assert.match(detailsText, /X-Credits-Charged/);
+  assert.match(detailsText, /100 credits\/day per IP/i);
+  assert.match(detailsText, /Stripe is\s+not yet available/i);
+
+  // Beta/placeholder XLM rate is clearly labeled, never a settled price.
+  const text = asText(html);
+  assert.match(text, /beta placeholder rate/i);
+  assert.match(text, /2 XLM per 1,000 credits/i);
+  assert.match(text, /subject to change before general availability/i);
+  assert.match(text, /not a settled production price/i);
+  assert.doesNotMatch(text, /(?:is|at)\s+(?:a\s+)?settled\s+production\s+price/i);
+});
+
+test('#287 landing, business and llms mirror honest beta pricing copy', () => {
+  const landing = asText(readDoc('landing.html'));
+  const business = asText(readDoc('business.html'));
+  const llms = readFileSync(new URL('../docs/llms.txt', import.meta.url), 'utf8');
+
+  const rawLanding = readDoc('landing.html');
+  const rawBusiness = readDoc('business.html');
+  for (const [name, text, raw] of [
+    ['landing.html', landing, rawLanding],
+    ['business.html', business, rawBusiness],
+    ['llms.txt', llms, llms]
+  ]) {
+    assert.doesNotMatch(text, /Credit pricing is being revised/i, `${name} must drop the stale caveat`);
+    assert.doesNotMatch(text, /Credit pricing updates soon/i, `${name} must drop the stale banner`);
+    assert.match(text, /2 XLM per 1,000 credits/i, `${name} must state the beta placeholder rate`);
+    assert.match(text, /beta|placeholder/i, `${name} must label the XLM rate as beta/placeholder`);
+    assert.match(raw, /\/docs\/pricing\.html/, `${name} must link to /docs/pricing.html`);
+  }
+  assert.match(landing, /arranged with the operator/i);
+  assert.match(business, /arranged with the operator/i);
+});
+
+// ─── #292: customer docs truth-up (/v2/me surface, weekly spend, CLI, split) ──
+
+test('#292 endpoints docs cover every /v2/me/* route and describe ISO-week spend', () => {
+  const source = readRepoFile('lib/routes/me.js');
+  const routes = [...source.matchAll(/router\.(get|post|delete|put|patch)\(\s*['"]([^'"]+)['"]/g)]
+    .map((m) => ({ method: m[1].toUpperCase(), path: m[2] }))
+    .filter((route) => route.path.startsWith('/me/'));
+  assert.equal(routes.length, 8, 'expected the full /v2/me/* route surface (8 routes)');
+
+  const html = readDoc('endpoints.html');
+  const sectionMatch = html.match(/<h2[^>]*>\s*Self-service[\s\S]*?<\/table>/i);
+  assert.ok(sectionMatch, 'endpoints.html must have a Self-service section table');
+  const section = sectionMatch[0];
+  const rows = [...section.matchAll(/<tr\b[\s\S]*?<\/tr>/gi)].map((m) => m[0]);
+
+  for (const { method, path } of routes) {
+    const colon = `/v2${path}`;
+    const braced = colon.replace(/:([A-Za-z0-9_]+)/g, '{$1}');
+    const row = rows.find((r) => r.includes(`<td>${method}</td>`) &&
+      (r.includes(colon) || r.includes(braced)));
+    assert.ok(row, `endpoints.html must document ${method} ${colon} (or braced params)`);
+  }
+
+  // Spend is the current Monday-start ISO week (UTC), not a calendar month.
+  const sectionText = asText(section);
+  assert.doesNotMatch(html, /calendar month/i, 'endpoints.html must not claim calendar-month spend');
+  assert.match(sectionText, /ISO week/i);
+  assert.match(sectionText, /Monday-start ISO week \(UTC\)/i);
+  assert.match(sectionText, /0 credits|free/i);
+  assert.match(sectionText, /dashboard session/i);
+});
+
+test('#292 auth docs operator CLI table carries required flags and /me key lifecycle', () => {
+  const html = readDoc('auth.html');
+  const text = asText(html);
+  for (const flag of ['list --org', 'revoke --prefix', 'rotate --prefix', 'create --org', 'grant --org', '--credits']) {
+    assert.ok(text.includes(flag), `auth.html CLI table must document "${flag}"`);
+  }
+  for (const route of [
+    'POST /v2/me/keys',
+    'DELETE /v2/me/keys/:prefix',
+    'POST /v2/me/keys/:prefix/rotate',
+    'POST /v2/me/topup',
+    'GET /v2/me/invoices'
+  ]) {
+    assert.ok(html.includes(route), `auth.html must document ${route}`);
+  }
+});
+
+test('#292 billing page is customer-first and operator content moved to deployment', () => {
+  const billingRaw = readDoc('billing.html');
+  const billing = asText(billingRaw);
+  for (const heading of [
+    'Buying credits',
+    'When the credits land',
+    'What is deliberately not handled',
+    'Checking what you bought'
+  ]) {
+    assert.ok(billing.includes(heading), `billing.html must keep customer section "${heading}"`);
+  }
+  assert.match(billing, /POST \/v2\/me\/topup|POST https:\/\/gplayapiv2\.fly\.dev\/v2\/me\/topup|\/v2\/me\/topup/);
+  assert.match(billing, /text memo \(memo type 1\)/i);
+  assert.ok(billingRaw.includes('/docs/deployment.html#xlm-topups'),
+    'billing.html must link operators to deployment.html#xlm-topups');
+
+  // Payment instructions are reachable in the first screenful, before any
+  // discussion of delivery/no-handling/operator pointers.
+  const firstScreenEnd = billingRaw.indexOf('<h2>When the credits land</h2>');
+  assert.ok(firstScreenEnd > 0, 'billing.html must keep the "When the credits land" section');
+  const firstScreenRaw = billingRaw.slice(0, firstScreenEnd);
+  assert.match(firstScreenRaw, /<h2>Buying credits<\/h2>/, 'first screenful must include Buying credits');
+  assert.match(firstScreenRaw, /\/v2\/me\/topup/, 'first screenful must include the top-up request');
+  assert.match(asText(firstScreenRaw), /text memo \(memo type 1\)/i);
+
+  // Operator runbook is gone from the customer page.
+  assert.doesNotMatch(billingRaw, /Operating the rail/i, 'billing.html must not embed the operator runbook');
+  for (const needle of [
+    'Freighter', 'Lobstr', 'we custody', 'recovery phrase',
+    'flyctl secrets set -a gplayapiv2', 'xlm_watch_failure', 'xlm_payment_attention'
+  ]) {
+    assert.ok(!billingRaw.includes(needle), `billing.html must not carry operator content: ${needle}`);
+  }
+
+  const deploymentRaw = readDoc('deployment.html');
+  assert.match(deploymentRaw, /<h2[^>]*id="xlm-topups"[^>]*>[\s\S]*?XLM top-up rail operations/i,
+    'deployment.html must host the XLM rail operations section');
+  const deployment = asText(deploymentRaw);
+  for (const needle of [
+    'Freighter', 'Lobstr', 'we custody', 'recovery phrase',
+    '1 XLM base reserve', 'flyctl secrets set -a gplayapiv2',
+    'XLM_PER_1000_CREDITS', 'XLM_WATCH_INTERVAL_MS=300000',
+    'xlm_watch_failure', 'xlm_payment_attention', 'xlm_watch_complete'
+  ]) {
+    assert.ok(deployment.includes(needle), `deployment.html XLM rail ops must mention ${needle}`);
+  }
+  const railSection = deploymentRaw.match(/<h2[^>]*id="xlm-topups"[^>]*>[\s\S]*?(?=<h2\b|$)/i);
+  assert.ok(railSection, 'deployment.html must contain the XLM rail ops section');
+  assert.ok(railSection[0].includes('/docs/billing.html'),
+    'deployment.html XLM rail ops must link back to the customer billing flow');
+});
+

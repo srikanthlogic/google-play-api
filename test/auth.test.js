@@ -7,7 +7,7 @@ import { EventEmitter } from 'node:events';
 
 import { getStore, resetStore } from '../lib/store/index.js';
 import { createSchema, skipWithoutDb } from './helpers/db.js';
-import { authenticate, isMeteredPath, today, clearKeyVerifyCache } from '../lib/middleware/auth.js';
+import { authenticate, authModeIssue, isMeteredPath, today, clearKeyVerifyCache } from '../lib/middleware/auth.js';
 import { chargeCredits } from '../lib/middleware/credits.js';
 import { grantCredits } from '../lib/ledger.js';
 
@@ -108,6 +108,16 @@ async function run(middleware, req) {
   return { res, nextCalled, nextError };
 }
 
+test('#294 authModeIssue accepts unset/valid modes and rejects bogus values', () => {
+  assert.equal(authModeIssue({}), null);
+  assert.equal(authModeIssue({ GPLAY_AUTH_MODE: '' }), null);
+  assert.equal(authModeIssue({ GPLAY_AUTH_MODE: 'optional' }), null);
+  assert.equal(authModeIssue({ GPLAY_AUTH_MODE: ' REQUIRED ' }), null);
+  assert.equal(authModeIssue({ GPLAY_AUTH_MODE: 'Off' }), null);
+  assert.match(authModeIssue({ GPLAY_AUTH_MODE: 'bogus' }), /GPLAY_AUTH_MODE/);
+  assert.match(authModeIssue({ GPLAY_AUTH_MODE: 'enabled' }), /off, optional, required/);
+});
+
 test('/v2 health endpoints are never metered or authenticated', () => {
   assert.equal(isMeteredPath('/v2/healthz'), false);
   assert.equal(isMeteredPath('/healthz'), false);
@@ -198,6 +208,11 @@ test('an exhausted anonymous allowance stops before the upstream call', async (t
   assert.equal(charged.nextCalled, false);
   assert.equal(charged.res.statusCode, 402);
   assert.equal(charged.res.body.code, 'ANONYMOUS_QUOTA_EXHAUSTED');
+  assert.equal(charged.res.body.links.signup, '/auth/login');
+  assert.equal(charged.res.body.links.pricing, '/docs/pricing.html');
+  assert.match(charged.res.body.detail, /\/auth\/login/);
+  assert.match(charged.res.body.detail, /weekly credit allowance/);
+  assert.equal(charged.res.headers['X-Credits-Charged'], '0');
 });
 
 test('an org with no credits is refused before the upstream call', async (t) => {
@@ -212,6 +227,12 @@ test('an org with no credits is refused before the upstream call', async (t) => 
   assert.equal(nextCalled, false);
   assert.equal(res.statusCode, 402);
   assert.equal(res.body.code, 'INSUFFICIENT_CREDITS');
+  assert.equal(res.body.links.topup, '/v2/me/topup');
+  assert.equal(res.body.links.dashboard, '/dashboard');
+  assert.equal(res.body.links.billing, '/docs/billing.html');
+  assert.match(res.body.detail, /Top up at POST \/v2\/me\/topup/);
+  assert.match(res.body.detail, /\/dashboard/);
+  assert.equal(res.headers['X-Credits-Charged'], '0');
 });
 
 test('a successful call debits the ledger and records usage', async (t) => {

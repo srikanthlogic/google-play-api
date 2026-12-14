@@ -79,7 +79,7 @@ jobs:
       # first cycle (exit-code 0) so a noisy base image doesn't block merges
       # before triage; tighten to exit-code 1 once the baseline is clean.
       - name: Trivy filesystem scan
-        uses: aquasecurity/trivy-action@0.24.0
+        uses: aquasecurity/trivy-action@0.35.0
         with:
           scan-type: fs
           scan-ref: .

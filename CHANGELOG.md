@@ -1,5 +1,76 @@
 # Changelog
 
+## PlayPulse v0.0.3 — customer journey (2026-12-14)
+
+0.0.3 makes the path from first look to funded API key coherent and
+self-serve: one PlayPulse voice ("Pulse of apps"), a branded dashboard, a
+plans-first pricing page, recoverable signup/quota dead ends, key lifecycle
+and XLM top-ups in the dashboard, customer docs that match the code, and
+auth pinned and observable in every deployment. Every entry below is
+traceable to its milestone issue/PR; live verification against `gplayapiv2`
+is recorded on [#295](https://github.com/srikanthlogic/PlayPulse/issues/295).
+
+### Added
+
+- **Brand tagline "Pulse of apps" (#285)** — replaces the
+  "Google Play sentiment API" subtitle across all docs pages, package/README,
+  Docker labels, `llms.txt`, demo snapshots and generated changelog chrome;
+  retires the pre-rebrand "Google Play API"/"GPlay API" titles on the operator
+  console, GraphiQL and Swagger.
+- **Branded dashboard (#286)** — `/dashboard` now uses the docs palette,
+  PlayPulse header/subtitle, favicon, navigation and footer; the page is
+  server-side gated so anonymous visitors see one branded sign-in state with
+  no account-form flash.
+- **Self-serve key lifecycle (#289)** — `DELETE /v2/me/keys/:prefix` and
+  `POST /v2/me/keys/:prefix/rotate` (optional `graceHours` 0–168, default 24)
+  with org scoping, audit events, plan ceiling enforcement and allowlist
+  inheritance; the dashboard gains per-key Rotate/Revoke actions with a
+  one-time rotated secret reveal.
+- **Dashboard XLM top-up and invoices (#290)** — replaces the "not available
+  yet" stub with a working invoice form (amount/address/memo with copy
+  buttons and the exact-memo warning), invoice history, and an explicit
+  `503 TOPUPS_NOT_CONFIGURED` notice when the rail is absent.
+- **402 recovery links (#291)** — both `ANONYMOUS_QUOTA_EXHAUSTED` and
+  `INSUFFICIENT_CREDITS` problems now name the signup/top-up path in prose
+  and a structured `links` object (`signup`, `pricing`, `topup`, `dashboard`,
+  `billing`).
+- **Auth-state visibility and fail-closed boot checks (#294)** — `/v2/health`
+  and `/status(.json)` report `auth.mode`, effective storage driver,
+  `workosConfigured`/`adminConfigured` and whether auth is enforced; storage
+  off and unenforced auth degrade the status view; `/v2/readyz` keeps HTTP
+  200 with a loud storage-off warning; boot refuses invalid
+  `GPLAY_AUTH_MODE`, short WorkOS cookie passwords (<32), short admin tokens
+  (<16) and `required` auth without storage.
+- **Per-app auth configuration runbook (#293)** — all `fly*.toml` configs pin
+  `GPLAY_STORE`/`GPLAY_AUTH_MODE` (production/staging `required`, v2
+  verification `optional`), `.env.sample` gains the `GPLAY_ADMIN_TOKEN`
+  placeholder, and `docs/deployment.html` documents required Fly secrets
+  plus the live verification checklist per app.
+
+### Changed
+
+- **Pricing page rebuilt around plans first (#287)** — Free/Pro/Scale table
+  and one signup CTA above the fold; credit costs (including the previously
+  missing GraphQL row), billing/402 contract, headers, anonymous access and
+  status notes tucked into `<details>`; honest availability copy for
+  operator-arranged Pro/Scale; XLM pricing decision deferred out of 0.0.3
+  with the placeholder rate clearly labeled beta.
+- **Signup funnel without raw 503 cliffs (#288)** — browsers visiting
+  `/auth/login` or `/auth/callback` without WorkOS get a branded 503 fallback
+  page (API clients keep `503 WORKOS_NOT_CONFIGURED` problem+json); the
+  per-network signup-cap 429 now includes recovery links/support guidance and
+  a branded HTML page for browsers; stale signup docs corrected.
+- **Customer docs truth-up (#292)** — `/docs/endpoints.html` lists the full
+  `/v2/me/*` surface and corrects `/v2/me/credits` to the current ISO-week
+  spend; operator CLI table includes required `--org`/`--prefix` flags;
+  `docs/billing.html` keeps the customer payment flow while the XLM rail
+  runbook moves to `docs/deployment.html#xlm-topups`.
+- **Dependency and CI hygiene (#247–#257, PR #300)** — merged Dependabot
+  bumps (node 26-alpine image, graphql 17.1, actions cache 6 / login 4 /
+  setup-node 7 / upload-artifact 7 / build-push 7, globals 17.15,
+  npm-check-updates 23.1); cleared remaining advisories with
+  `aquasecurity/trivy-action@0.35.0` and npm overrides (`npm audit` clean).
+
 ## PlayPulse v0.0.2 — operability & trust (2026-12-14)
 
 0.0.2 makes what is already live observable and honest, and folds in the

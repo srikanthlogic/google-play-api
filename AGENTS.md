@@ -23,18 +23,23 @@ v2/<feature>  →  v2dev  →  dev  →  main
 
 PlayPulse runs a fresh **0.0.x** line under AGPL (v0.0.1 was the first, 2026-12-13). One GitHub milestone per release; every issue that ships is assigned to it, and shipped issues close with **evidence** (PR + live check), not on merge alone.
 
-**Active milestone:** [0.0.2 — Operability & trust](https://github.com/srikanthlogic/PlayPulse/milestone/5), due 2026-12-28.
+**Active milestone:** [0.0.3 — Customer journey](https://github.com/srikanthlogic/PlayPulse/milestone/7), due 2026-12-28.
 
 | Issue | Scope |
 | --- | --- |
-| [#258](https://github.com/srikanthlogic/PlayPulse/issues/258) | History cold-start: seed a baseline, report coverage, bulk seeder + playbook |
-| [#153](https://github.com/srikanthlogic/PlayPulse/issues/153) | Public status page backed by `/v2/health` (G4) |
-| [#259](https://github.com/srikanthlogic/PlayPulse/issues/259) | Operator log retention: sink decision + triage runbook (#238.5) |
-| [#229](https://github.com/srikanthlogic/PlayPulse/issues/229) | E5 follow-ups: console usage panel, param validation, breaker health probe |
-| [#155](https://github.com/srikanthlogic/PlayPulse/issues/155) | Secrets inventory + rotation runbook (G3) |
-| [#260](https://github.com/srikanthlogic/PlayPulse/issues/260) | `TECHNICAL_DEBT.md` rewrite as a live index (R0 leftover) |
-| [#261](https://github.com/srikanthlogic/PlayPulse/issues/261) | Docs/roadmap truth-up to the shipped SaaS surface |
-| [#262](https://github.com/srikanthlogic/PlayPulse/issues/262) | Release v0.0.2: bump, changelog, tag, verified deploy |
+| [#285](https://github.com/srikanthlogic/PlayPulse/issues/285) | Brand tagline "Pulse of apps": retire the sentiment subtitle, sweep docs/package/labels |
+| [#286](https://github.com/srikanthlogic/PlayPulse/issues/286) | Dashboard branding: styled shell, favicon, nav, no unauthenticated flash |
+| [#287](https://github.com/srikanthlogic/PlayPulse/issues/287) | Pricing page: plans + CTA first, credit-cost detail below, beta pricing labeled |
+| [#288](https://github.com/srikanthlogic/PlayPulse/issues/288) | Signup funnel: branded WorkOS fallback, recoverable signup cap, live <2-min check |
+| [#289](https://github.com/srikanthlogic/PlayPulse/issues/289) | Self-serve key lifecycle: revoke/rotate API + dashboard actions |
+| [#290](https://github.com/srikanthlogic/PlayPulse/issues/290) | Dashboard top-up form + invoice list, remove stub copy |
+| [#291](https://github.com/srikanthlogic/PlayPulse/issues/291) | 402 recovery: signup/top-up links in problem bodies |
+| [#292](https://github.com/srikanthlogic/PlayPulse/issues/292) | Customer docs truth-up: `/v2/me` surface, weekly spend, CLI flags, billing split |
+| [#293](https://github.com/srikanthlogic/PlayPulse/issues/293) | Configure auth in prod: pin `GPLAY_AUTH_MODE` + per-app secrets runbook |
+| [#294](https://github.com/srikanthlogic/PlayPulse/issues/294) | Auth-state visibility in health/status; fail-closed config checks |
+| [#295](https://github.com/srikanthlogic/PlayPulse/issues/295) | Release v0.0.3: bump, changelog, tag, verified deploy |
+
+Shipped earlier: [0.0.2 — Operability & trust](https://github.com/srikanthlogic/PlayPulse/milestone/5) (#153, #155, #229, #258–#262).
 
 Parked for later in the [Later — parked (post-0.0.2) milestone](https://github.com/srikanthlogic/PlayPulse/milestone/6): background jobs (#148), Stripe (#149), abuse controls (#150), legal memo (#154), TypeScript SDK (#157), watch webhooks (#161), and cross-machine log aggregation beyond the sink chosen in #259.
 
@@ -205,7 +210,7 @@ Copy `.env.sample` to `.env`:
 
 - **`GPLAY_STORE=off`** disables storage: `/v2` auth and credit metering stand down, `/v2/readyz` reports `storage: off`. That is the correct state for any deploy without `DATABASE_URL`, and it must never crash boot.
 - **`GPLAY_AUTH_MODE`**: `optional` (default; keys honoured, anonymous callers metered per IP hash and capped by `GPLAY_ANON_DAILY_CREDITS`), `required` (401 without a key), `off`.
-- **Keys** are `gpa_<prefix>_<secret>`; only the scrypt hash is stored. Operator CLI: `node scripts/apikey.mjs create|list|revoke|grant`. Self-serve signup does not exist yet (R2 in `v2-plan/SAAS-LADDER.md`).
+- **Keys** are `gpa_<prefix>_<secret>`; only the scrypt hash is stored. Operator CLI: `node scripts/apikey.mjs create|list|revoke|rotate|grant`. Self-serve signup ships through WorkOS AuthKit (`/auth/login` → `/auth/callback` → `/dashboard`, JIT org provisioning with a per-IP daily cap). Deployments need `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, and `WORKOS_COOKIE_PASSWORD`; without them browsers get a branded HTML 503 fallback page at `/auth/*` while API clients keep `503 WORKOS_NOT_CONFIGURED` problem+json, and `/dashboard` shows the unconfigured state.
 - **Ledger is append-only**; balance is `SUM(delta)`, debits run under a row lock, `request_id` is unique so a retried request is charged once.
 - **Tests need a real database**: `TEST_DATABASE_URL` (CI provisions `postgres:17`; locally `postgres://gplay:gplay@127.0.0.1:5432/gplay_test`). Suites skip loudly without it rather than passing against different semantics.
 - **Deploy requires the secret**: `flyctl secrets set DATABASE_URL=... GPLAY_IP_SALT=... -a gplayapiv2` before metering works in that environment.
