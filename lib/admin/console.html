@@ -49,6 +49,13 @@
   <div id="orgDetail" hidden>
     <div id="orgSummary"></div>
 
+    <h2>Usage (last 30 days)</h2>
+    <p id="usageSummary" class="muted">Loading…</p>
+    <table>
+      <thead><tr><th>Day</th><th>Calls</th><th>Credits</th></tr></thead>
+      <tbody id="usageRows"></tbody>
+    </table>
+
     <h2>Adjust credits</h2>
     <form id="adjust">
       <input id="delta" type="number" step="1" placeholder="Delta (e.g. 500 or -100)" required>
@@ -146,6 +153,16 @@
     return body;
   }
 
+  // Read-only GET that does not clobber the shared response pane.
+  async function getJson(path) {
+    var res = await fetch(path, { headers: { authorization: 'Bearer ' + state.token } });
+    var text = await res.text();
+    var body;
+    try { body = text ? JSON.parse(text) : null; } catch (e) { body = text; }
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return body;
+  }
+
   function td(value) {
     var cell = document.createElement('td');
     cell.textContent = value === null || value === undefined ? '' : String(value);
@@ -227,6 +244,8 @@
       ledgerRows.appendChild(row);
     });
 
+    await renderOrgUsage(orgId);
+
     var auditRows = document.getElementById('auditRows');
     auditRows.replaceChildren();
     data.audit.forEach(function (entry) {
@@ -239,6 +258,31 @@
       row.appendChild(td(entry.createdAt));
       auditRows.appendChild(row);
     });
+  }
+
+  async function renderOrgUsage(orgId) {
+    var tbody = document.getElementById('usageRows');
+    var summary = document.getElementById('usageSummary');
+    tbody.replaceChildren();
+    summary.textContent = 'Loading…';
+    try {
+      var data = await getJson('/v2/admin/usage?org=' + encodeURIComponent(orgId) + '&groupBy=day');
+      var calls = 0;
+      var credits = 0;
+      (data.rows || []).forEach(function (row) {
+        calls += row.calls;
+        credits += row.credits;
+        var tr = document.createElement('tr');
+        tr.appendChild(td(row.bucket));
+        tr.appendChild(td(row.calls));
+        tr.appendChild(td(row.credits));
+        tbody.appendChild(tr);
+      });
+      summary.textContent = data.from + ' → ' + data.to + ' · ' +
+        (data.rows || []).length + ' day(s) · ' + calls + ' calls · ' + credits + ' credits';
+    } catch (err) {
+      summary.textContent = 'Usage unavailable: ' + err.message;
+    }
   }
 
   async function adjustCredits(event) {
