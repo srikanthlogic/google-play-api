@@ -80,7 +80,7 @@
       <tr><td><code>GPLAY_KEY_VERIFY_CACHE_TTL_MS</code></td><td><code>30000</code></td><td>TTL for the in-process verified-API-key cache (auth). <code>0</code> disables (DB lookup + scrypt per request).</td></tr>
       <tr><td><code>EXPORT_PAGE_SIZE</code></td><td><code>500</code></td><td>Reviews per upstream fetch in the streaming export (scraper default was 150, max 4500).</td></tr>
       <tr><td><code>BATCH_DEFAULT_CONCURRENCY</code></td><td><code>5</code></td><td>Default concurrency for POST /apps/batch when the body omits it.</td></tr>
-      <tr><td><code>PERF_COMPRESSION</code></td><td>off</td><td>Set <code>on</code> to enable gzip response compression (A/B measured; see Throttling).</td></tr>
+      <tr><td><code>PERF_COMPRESSION</code></td><td>on</td><td>Set <code>off</code> to disable gzip response compression (default on after live A/B; see Throttling).</td></tr>
       <tr><td><code>GPLAY_REFILL_SCHEDULER</code></td><td>(on)</td><td>Set <code>off</code> to run <code>scripts/weekly-refill.mjs</code> externally instead of in-process.</td></tr>
     </table>
 

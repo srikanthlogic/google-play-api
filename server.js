@@ -39,10 +39,10 @@ app.use((req, res, next) => {
 
 app.use(cors(corsOptions));
 
-// Compression is opt-in pending live A/B (PERF_COMPRESSION=on): it shrinks
-// JSON/NDJSON bytes but costs CPU on the shared vCPU, and zlib flush-per-
-// chunk can hurt streaming exports. Measured before defaulting on/off.
-if (process.env.PERF_COMPRESSION === 'on') {
+// Compression default-on after live A/B (exports +14% rows/s, neutral
+// elsewhere — see docs/throttling Performance). Opt out with
+// PERF_COMPRESSION=off on CPU-starved deployments.
+if (process.env.PERF_COMPRESSION !== 'off') {
   app.use(compression());
 }
 

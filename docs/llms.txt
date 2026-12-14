@@ -40,7 +40,8 @@ Every response carries `X-Credits-Charged` with the amount ACTUALLY
 deducted (0 on errors and 304s). Errors (4xx/5xx) are never charged;
 a `304` conditional response costs 0. Every response also carries
 `X-Request-Id` (honoured if you send one); problem bodies include it
-as `requestId`.
+as `requestId`. `Server-Timing` breaks down cache outcome and upstream
+duration on JSON responses.
 
 - 1 credit: app details, search, suggest, similar, permissions, data
   safety, one reviews page, availability, lists, developer apps.
