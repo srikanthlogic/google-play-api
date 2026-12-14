@@ -70,6 +70,11 @@ jobs:
       - name: Generate OpenAPI document
         run: npm run generateoas
 
+      # Docs gate (#261): docs/changelog.html is generated from CHANGELOG.md;
+      # fail if a release note landed without regenerating the page.
+      - name: Check changelog page is fresh
+        run: npm run generatechangelog -- --check
+
       # Filesystem vuln scan (Dockerfile + lockfile). Report-only for the
       # first cycle (exit-code 0) so a noisy base image doesn't block merges
       # before triage; tighten to exit-code 1 once the baseline is clean.
