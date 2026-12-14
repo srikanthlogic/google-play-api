@@ -8,6 +8,7 @@ import path from 'node:path';
 import Express from 'express';
 import { DEFAULT_COUNTRY, DEFAULT_LANG, SORT_HELPFUL, SORT_RATED, SORT_NEWEST } from '../lib/constants.js';
 import { resetCache } from '../lib/cache.js';
+import { resetBreaker } from '../lib/breaker.js';
 import { resetHistoryCache } from '../lib/history.js';
 
 // Silence pino-pretty transport in the logger under test
@@ -24,6 +25,9 @@ const { config: resilienceConfig } = await import('../lib/resilience.js');
 // by individual tests are actually exercised.
 beforeEach(() => {
   resetCache();
+  // #229: /v2/health status now reflects an open breaker; keep earlier C8
+  // timeout tests from leaking a tripped circuit into the health tests.
+  resetBreaker();
   resetHistoryCache();
   process.env.HISTORY_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'b9-index-'));
 });
