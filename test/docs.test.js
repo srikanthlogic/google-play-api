@@ -72,3 +72,21 @@ test('#225 API docs scope validators and exempt streaming export', () => {
   assert.match(text, /streams\s+NDJSON\/CSV/i);
   assert.match(text, /\bexempt\b/i);
 });
+// ─── #260: TECHNICAL_DEBT.md is a live index, not prose archaeology ──────────
+
+test('#260 TECHNICAL_DEBT.md indexes open debt by live issue and stays grep-clean', () => {
+  const debt = readFileSync(new URL('../TECHNICAL_DEBT.md', import.meta.url), 'utf8');
+
+  // Open rows must point at live issues (the four created for this rewrite).
+  for (const n of [263, 264, 265, 266]) {
+    assert.ok(debt.includes(`/issues/${n}`), `open debt table must link issue #${n}`);
+  }
+  // Closed rows keep their evidence instead of becoming stale claims.
+  assert.match(debt, /## Closed/);
+  assert.match(debt, /Last reconciled:\*\* 2026-12-14/);
+  // Removed stack names must not creep back as live references.
+  assert.doesNotMatch(debt, /newman/i);
+  assert.doesNotMatch(debt, /prometheus/i);
+  // The runtime console.* claim is checked against the tree, not asserted.
+  assert.match(debt, /console\.\*/);
+});
