@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { getStore, resetStore, Store, storeEnabled } from '../lib/store/index.js';
+import { getStore, resetStore, Store, storeEnabled, storageDriver } from '../lib/store/index.js';
 import { toPgPlaceholders } from '../lib/store/postgres.js';
 import { createSchema, skipWithoutDb } from './helpers/db.js';
 
@@ -62,6 +62,15 @@ test('toPgPlaceholders numbers every placeholder from one', () => {
     'SELECT * FROM ledger WHERE org_id = $1 AND request_id = $2'
   );
   assert.equal(toPgPlaceholders('SELECT 1'), 'SELECT 1');
+});
+
+test('#294 storageDriver reports the effective driver without touching the singleton', () => {
+  assert.equal(storageDriver({}), 'off');
+  assert.equal(storageDriver({ GPLAY_STORE: 'off', DATABASE_URL: 'postgres://x' }), 'off');
+  assert.equal(storageDriver({ GPLAY_STORE: 'none' }), 'off');
+  assert.equal(storageDriver({ DATABASE_URL: 'postgres://x' }), 'postgres');
+  assert.equal(storageDriver({ GPLAY_STORE: 'PG' }), 'postgres');
+  assert.equal(storageDriver({ GPLAY_STORE: 'postgres' }), 'postgres');
 });
 
 test('GPLAY_STORE=off disables the substrate instead of half-configuring it', () => {

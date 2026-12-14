@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Pricing &amp; credits — PlayPulse</title>
-  <meta name="description" content="Per-call credit costs, plan allowances (Free, Pro, Scale), anonymous limits, and billing behavior for the v2 API. Credit pricing updates soon." />
+  <meta name="description" content="PlayPulse plans (Free, Pro, Scale), weekly credit allowances, and honest beta top-up pricing for the v2 API." />
   <link rel="stylesheet" href="/docs/css/style.css" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3530'/%3E%3Cpolyline points='8,36 22,36 28,20 36,48 42,36 56,36' fill='none' stroke='%2335b08f' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link rel="alternate" type="text/plain" href="/llms.txt" title="PlayPulse agent guide" />
@@ -35,59 +35,87 @@
 
   <main>
     <h1>Pricing &amp; credits</h1>
-    <p class="lead">Every <code>/v2/</code> call draws from a per-key credit
-      wallet. Each plan pairs a weekly credit allowance with a
-      requests-per-minute ceiling.</p>
+    <p class="lead">Three plans, paid in weekly credits. Every successful
+      <code>/v2/</code> call draws from your credit wallet, and each plan pairs
+      a weekly allowance with a requests-per-minute ceiling.</p>
 
-    <div class="notice">
-      <strong>Credit pricing updates soon.</strong> The per-call costs and
-      paid-plan allowances below are today's live rates and will be revised
-      shortly — updated pricing will be published here before it takes effect.
-      This is the enforced model: deployments run with
-      <code>GPLAY_AUTH_MODE=optional</code> by default, every successful call
-      is metered against the ledger, and free accounts receive their weekly
-      grant automatically (see <a href="/docs/auth.html">Auth</a>).
+    <div class="card-grid">
+      <div class="card">
+        <h3>Free</h3>
+        <p class="plan-price">5,000 credits / week</p>
+        <p>10 requests / minute &middot; 2 API keys</p>
+        <p>Self-serve: sign up and your weekly grant arrives automatically.</p>
+      </div>
+      <div class="card featured">
+        <h3>Pro</h3>
+        <p class="plan-price">50,000 credits / week</p>
+        <p>60 requests / minute &middot; 10 API keys</p>
+        <p>Arranged with the operator while self-serve checkout is being built.</p>
+      </div>
+      <div class="card">
+        <h3>Scale</h3>
+        <p class="plan-price">500,000 credits / week</p>
+        <p>300 requests / minute &middot; 50 API keys</p>
+        <p>Arranged with the operator while self-serve checkout is being built.</p>
+      </div>
     </div>
 
-    <h2>Credit costs</h2>
-    <table>
-      <tr><th>Endpoint</th><th>Credits</th></tr>
-      <tr><td>Search</td><td>1</td></tr>
-      <tr><td>Suggest</td><td>1</td></tr>
-      <tr><td>App details</td><td>1</td></tr>
-      <tr><td>Similar apps</td><td>1</td></tr>
-      <tr><td>Permissions</td><td>1</td></tr>
-      <tr><td>Data safety</td><td>1</td></tr>
-      <tr><td>Reviews (per page)</td><td>1</td></tr>
-      <tr><td>Country availability</td><td>1</td></tr>
-      <tr><td>Batch app details</td><td>1 per requested app (minimum 1)</td></tr>
-      <tr><td>Reviews export</td><td>5</td></tr>
-      <tr><td>Lists</td><td>1</td></tr>
-      <tr><td>Developer apps</td><td>1</td></tr>
-      <tr><td>History and change detection</td><td>0</td></tr>
-      <tr><td>Categories, collections, health</td><td>0</td></tr>
-    </table>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="/auth/login">Sign up free</a>
+      <a class="btn btn-ghost" href="/docs/billing.html">How top-ups work</a>
+    </div>
 
-    <h2>Plans</h2>
-    <table>
-      <tr><th>Plan</th><th>Requests / minute</th><th>Credits / week</th><th>API keys</th></tr>
-      <tr><td>Free</td><td>10</td><td>5,000</td><td>2</td></tr>
-      <tr><td>Pro</td><td>60</td><td>50,000</td><td>10</td></tr>
-      <tr><td>Scale</td><td>300</td><td>500,000</td><td>50</td></tr>
-    </table>
+    <p>Free is self-serve. Pro and Scale are arranged with the operator while
+      self-serve checkout is being built &mdash; there is no in-app upgrade
+      checkout yet. Paid top-ups add credits to your current plan.</p>
 
-    <h2>How billing behaves</h2>
-    <ul>
-      <li>A credit is deducted once per successful request, after the upstream
-        call succeeds.</li>
-      <li><code>5xx</code> responses are never charged.</li>
-      <li><code>4xx</code> validation errors are not charged.</li>
-      <li>When the wallet is empty the API returns
-        <code>402 Payment Required</code> with
-        <code>Content-Type: application/problem+json</code> and a
-        <code>type</code> ending in
-        <code>about:blank#INSUFFICIENT_CREDITS</code>; anonymous callers get <code>about:blank#ANONYMOUS_QUOTA_EXHAUSTED</code>.</li>
-    </ul>
+    <p class="cta-note"><strong>Beta pricing:</strong> paid top-ups run on
+      Stellar XLM at a beta placeholder rate of 2 XLM per 1,000 credits. This
+      rate is subject to change before general availability and is not a
+      settled production price.</p>
+
+    <details>
+      <summary>Credit costs by endpoint</summary>
+      <p>Most calls cost 1 credit. A credit is deducted once per successful
+        request, after the upstream call succeeds.</p>
+      <table>
+        <tr><th>Endpoint</th><th>Credits</th></tr>
+        <tr><td>Search</td><td>1</td></tr>
+        <tr><td>Suggest</td><td>1</td></tr>
+        <tr><td>App details</td><td>1</td></tr>
+        <tr><td>Similar apps</td><td>1</td></tr>
+        <tr><td>Permissions</td><td>1</td></tr>
+        <tr><td>Data safety</td><td>1</td></tr>
+        <tr><td>Reviews (per page)</td><td>1</td></tr>
+        <tr><td>Country availability</td><td>1</td></tr>
+        <tr><td>Batch app details</td><td>1 per requested app (minimum 1)</td></tr>
+        <tr><td>Reviews export</td><td>5</td></tr>
+        <tr><td>Lists</td><td>1</td></tr>
+        <tr><td>Developer apps</td><td>1</td></tr>
+        <tr><td>GraphQL query</td><td>max(2, expensive root fields) &mdash; max 20 per query</td></tr>
+        <tr><td>History and change detection</td><td>0</td></tr>
+        <tr><td>Categories, collections, health</td><td>0</td></tr>
+      </table>
+      <p>GraphQL charges per expensive root-field occurrence (aliases and
+        fragment spreads count separately), with a floor of 2 credits and a
+        hard cap of 20 per query. Nested selections on an already-fetched
+        object are free.</p>
+    </details>
+
+    <details>
+      <summary>How billing behaves</summary>
+      <ul>
+        <li>A credit is deducted once per successful request, after the upstream
+          call succeeds.</li>
+        <li><code>5xx</code> responses are never charged.</li>
+        <li><code>4xx</code> validation errors are not charged.</li>
+        <li>When the wallet is empty the API returns
+          <code>402 Payment Required</code> with
+          <code>Content-Type: application/problem+json</code> and a
+          <code>type</code> ending in
+          <code>about:blank#INSUFFICIENT_CREDITS</code>; anonymous callers get
+          <code>about:blank#ANONYMOUS_QUOTA_EXHAUSTED</code>.</li>
+      </ul>
 <pre><code>HTTP/1.1 402 Payment Required
 Content-Type: application/problem+json
 
@@ -98,26 +126,33 @@ Content-Type: application/problem+json
   "code": "INSUFFICIENT_CREDITS",
   "detail": "This request costs 1 credits; the org balance is 0."
 }</code></pre>
+    </details>
 
-    <h2>Response headers</h2>
-    <table>
-      <tr><th>Header</th><th>Meaning</th></tr>
-      <tr><td><code>X-Credits-Charged</code></td><td>Credits actually deducted for this response: the endpoint cost on success, <code>0</code> on errors and 304s.</td></tr>
-      <tr><td><code>X-RateLimit-Plan</code></td><td>Plan whose per-minute ceiling applies to the key.</td></tr>
-      <tr><td><code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code>, <code>RateLimit-Reset</code></td><td>Standard rate-limit headers from the limiter (RFC 9239 draft-7 field names).</td></tr>
-    </table>
+    <details>
+      <summary>Response headers</summary>
+      <table>
+        <tr><th>Header</th><th>Meaning</th></tr>
+        <tr><td><code>X-Credits-Charged</code></td><td>Credits actually deducted for this response: the endpoint cost on success, <code>0</code> on errors and 304s.</td></tr>
+        <tr><td><code>X-RateLimit-Plan</code></td><td>Plan whose per-minute ceiling applies to the key.</td></tr>
+        <tr><td><code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code>, <code>RateLimit-Reset</code></td><td>Standard rate-limit headers from the limiter (RFC 9239 draft-7 field names).</td></tr>
+      </table>
+    </details>
 
-    <h2>Anonymous access</h2>
-    <p>With <code>GPLAY_AUTH_MODE=optional</code> (the default), callers
-      without a key get <strong>100 credits/day per IP</strong>, keyed by a
-      hash of the client IP. Create a key for a larger weekly allowance.</p>
+    <details>
+      <summary>Anonymous access</summary>
+      <p>With <code>GPLAY_AUTH_MODE=optional</code> (the default), callers
+        without a key get <strong>100 credits/day per IP</strong>, keyed by a
+        hash of the client IP. Create a key for a larger weekly allowance.</p>
+    </details>
 
-    <h2>Status</h2>
-    <p>The dashboard (<code>/dashboard</code>) and weekly free grants ship
-      today, and paid top-ups run over Stellar/XLM — see
-      <a href="/docs/billing.html">Top-ups</a>. Card checkout via Stripe is
-      not yet available; operators can also grant credits with
-      <code>scripts/apikey.mjs grant</code>.</p>
+    <details>
+      <summary>Status notes</summary>
+      <p>The dashboard (<code>/dashboard</code>) and weekly free grants ship
+        today, and paid top-ups run over Stellar/XLM &mdash; see
+        <a href="/docs/billing.html">Top-ups</a>. Card checkout via Stripe is
+        not yet available; operators can also grant credits with
+        <code>scripts/apikey.mjs grant</code>.</p>
+    </details>
   </main>
 
   <footer class="site-footer">
