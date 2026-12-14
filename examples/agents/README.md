@@ -38,6 +38,18 @@ every attempt is appended to `examples/showcase/telemetry.jsonl`
 (path, status, latency, credits from `X-Credits-Charged` — no keys or
 reviewer identity anywhere).
 
+## Demo set 2 (`set2/`)
+
+Bigger-budget follow-ups, each with its own repo + Muse Ember session + Pages showcase (see `/docs/demo.html`):
+
+| Demo customer (org) | Agent | Repo / showcase |
+|---|---|---|
+| `orbital-market-intelligence` | `set2/orbital-market-map.mjs` | [orbital-market-intelligence-agent](https://github.com/srikanthlogic/orbital-market-intelligence-agent) · [Pages](https://srikanthlogic.github.io/orbital-market-intelligence-agent/) |
+| `sentinel-devstudio` | `set2/sentinel-release-watch.mjs` | [sentinel-devstudio-agent](https://github.com/srikanthlogic/sentinel-devstudio-agent) · [Pages](https://srikanthlogic.github.io/sentinel-devstudio-agent/) |
+| `trustlens-compliance` | `set2/trustlens-compliance.mjs` | [trustlens-compliance-agent](https://github.com/srikanthlogic/trustlens-compliance-agent) · [Pages](https://srikanthlogic.github.io/trustlens-compliance-agent/) |
+
+Sessions: `ses_d8d83a867ffeVm55z1U6q8CBxK` (Orbital), `ses_d8d83a85dffeUbIwC7w111LYyJ` (Sentinel), `ses_d8d83a85afferilIIan8mWg2HX` (TrustLens) — all Muse Ember 1.1 Free, all dry-run verified.
+
 ## Outputs
 
 `examples/showcase/` holds the committed run artifacts:

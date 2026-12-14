@@ -27,14 +27,14 @@ const telemetryFile = join(showcaseDir, 'telemetry.jsonl');
 
 const COUNTRIES = ['IN', 'US', 'GB', 'DE', 'JP', 'BR', 'AU', 'CA'];
 const LIST_COMBOS = [
-  ['TOP_FREE', 'FINANCE'], ['TOP_FREE', 'SHOPPING'], ['TRENDING', 'FINANCE'], ['TOP_FREE', 'ENTERTAINMENT']
+  ['TOP_FREE', 'FINANCE'], ['TOP_FREE', 'SHOPPING']
 ];
-const DETAILS_CAP = Number(process.env.ORBITAL_DETAILS_CAP || 600);
+const DETAILS_CAP = Number(process.env.ORBITAL_DETAILS_CAP || 150);
 const SIMILAR_SEED = 20;
-const SIMILAR_DETAILS_CAP = 250;
-const EXPORT_TOP = 30;
-const PAGING_TOP = 20;
-const PAGING_PAGES_EACH = 25;
+const SIMILAR_DETAILS_CAP = 100;
+const EXPORT_TOP = 12;
+const PAGING_TOP = 8;
+const PAGING_PAGES_EACH = 10;
 
 async function pool(items, concurrency, fn) {
   const results = new Array(items.length);
@@ -108,11 +108,20 @@ async function main() {
     out(`Balance before: ${before.balance} (plan ${before.plan})`);
     out('');
 
-    // 1) chart lists across countries/combos -> appearance counts
+    // 1) chart lists across countries/combos -> appearance counts.
+    // Per-combo failures are tolerated (upstream lists are flaky under
+    // load): a missing combo skews appearances slightly, a dead run doesn't.
+    const listFailures = [];
     for (const country of COUNTRIES) {
       for (const [collection, category] of LIST_COMBOS) {
-        for (const start of [0, 100]) {
-          const body = await client.get('/apps', { collection, category, num: 100, start, country, lang: 'en' });
+        for (const start of [0]) {
+          let body;
+          try {
+            body = await client.get('/apps', { collection, category, num: 100, start, country, lang: 'en' });
+          } catch (err) {
+            listFailures.push(`${collection}/${category}/${country}@${start}: ${err.status || err.name}`);
+            continue;
+          }
           for (const item of body.results || []) {
             if (!item.appId) continue;
             const cur = apps.get(item.appId) || { appId: item.appId, title: item.title, appearances: 0, countries: new Set(), score: item.score, installs: item.installs };
@@ -123,10 +132,12 @@ async function main() {
         }
       }
     }
+    client.flushTelemetry(telemetryFile);
     const ranked = [...apps.values()].sort((a, b) => b.appearances - a.appearances || parseInstalls(b.installs) - parseInstalls(a.installs));
     out('## Discovery');
     out('');
     out(`Unique apps across ${COUNTRIES.length} countries × ${LIST_COMBOS.length} chart combos: **${ranked.length}**.`);
+    if (listFailures.length) out(`List fetches failed (tolerated): ${listFailures.length} — ${listFailures.slice(0, 6).join('; ')}${listFailures.length > 6 ? '…' : ''}`);
     out('');
 
     // 2) details for the top slice (concurrent)
@@ -137,6 +148,7 @@ async function main() {
         return { ...seed, title: app.title, score: app.score, ratings: app.ratings, installs: app.installs, developerId: app.developerId || app.developer?.devId, genre: app.genre, histogram: app.histogram };
       } catch { return { ...seed, error: true }; }
     });
+    client.flushTelemetry(telemetryFile);
     const good = details.filter((d) => !d.error);
     out(`Details fetched: ${good.length} (cap ${DETAILS_CAP}).`);
     out('');
@@ -173,6 +185,7 @@ async function main() {
         rows.push(row);
         if (Number(row.score) <= 2) low.push(row);
       });
+      client.flushTelemetry(telemetryFile);
       exports.push({ appId: app.appId, title: app.title, n, stats: scoreStats(rows), themes: keywordThemes(low) });
     }
     out(`## Export distributions — biggest apps by ratings (newest ${EXPORT_TOP} exports)`);

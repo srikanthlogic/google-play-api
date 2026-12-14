@@ -44,6 +44,7 @@ export class PlayPulseClient {
     this.baseUrl = (baseUrl || process.env.PLAYPULSE_BASE_URL || 'https://gplayapiv2.fly.dev/v2').replace(/\/+$/, '');
     this.maxRetries = maxRetries;
     this.telemetry = [];
+    this._flushed = 0;
   }
 
   record(entry) {
@@ -51,10 +52,13 @@ export class PlayPulseClient {
   }
 
   flushTelemetry(file) {
-    if (!file || this.telemetry.length === 0) return;
+    // Incremental: appends only rows since the last flush, so long agents
+    // can flush periodically and a killed run never loses its telemetry.
+    if (!file || this.telemetry.length <= this._flushed) return;
     mkdirSync(dirname(file), { recursive: true });
-    const lines = this.telemetry.map((row) => JSON.stringify(row)).join('\n') + '\n';
+    const lines = this.telemetry.slice(this._flushed).map((row) => JSON.stringify(row)).join('\n') + '\n';
     appendFileSync(file, lines);
+    this._flushed = this.telemetry.length;
   }
 
   summary() {
