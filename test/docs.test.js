@@ -72,3 +72,28 @@ test('#225 API docs scope validators and exempt streaming export', () => {
   assert.match(text, /streams\s+NDJSON\/CSV/i);
   assert.match(text, /\bexempt\b/i);
 });
+// ─── #259: log retention decision + triage runbook ───────────────────────────
+
+test('#259 deployment docs record the log sink, retention and triage queries', () => {
+  const html = readDoc('deployment.html');
+  const match = html.match(/<h2[^>]*id="logs"[^>]*>[\s\S]*?(?=<h2\b|$)/i);
+  assert.ok(match, 'deployment.html must have a Logs retention & triage section (#259)');
+  const text = asText(match[0]);
+
+  // Decision: sink, retention floor and cost basis are recorded.
+  assert.match(text, /Axiom/i);
+  assert.match(text, /30 days/);
+  assert.match(text, /\$0\/month at current volume/);
+  // Drain is reproducible from the runbook; credentials stay in Fly secrets.
+  assert.match(text, /fly-log-shipper/);
+  assert.match(text, /AXIOM_TOKEN/);
+  assert.match(text, /Fly secrets/);
+  // Triage: correlate by requestId, then org/key/status/upstreamMs.
+  for (const field of ['requestId', 'orgId', 'keyId', 'statusCode', 'upstreamMs']) {
+    assert.ok(text.includes(field), `triage runbook must query by ${field}`);
+  }
+  // Redaction is pinned to the logger config + test, and the live synthetic-504
+  // check is explicitly operator-only (not silently skipped).
+  assert.match(text, /REDACT_PATHS/);
+  assert.match(text, /operator-only/i);
+});
