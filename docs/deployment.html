@@ -93,7 +93,35 @@
       <tr><td><code>HISTORY_DIR</code></td><td><code>.data/history</code></td><td>Only used when storage is off (<code>GPLAY_STORE=off</code>); Postgres is used otherwise.</td></tr>
       <tr><td><code>LANG_OF_QUERY</code></td><td><code>en</code></td><td>Default language for queries (BCP-47), paired with <code>COUNTRY_OF_QUERY</code>.</td></tr>
       <tr><td><code>BREAKER_DISABLED</code> / <code>CACHE_DISABLED</code> / <code>COALESCE_DISABLED</code> / <code>RETRY_DISABLED</code></td><td>— (unset)</td><td>Operator kill-switches for the resilience layers (cache, coalescing, retry, circuit breaker). Escape hatches only — production runs with all layers on.</td></tr>
+      <tr><td colspan="2">Reliability &amp; alerts (since 0.0.2, #266)</td><td></td></tr>
+      <tr><td><code>EGRESS_PROXY_URLS</code></td><td>— (unset)</td><td>Comma-separated HTTP(S) proxy URLs for the scraper egress pool. Unset = direct egress. Enable per <a href="#egress-pool">below</a>; verify via <code>/v2/health</code> (<code>egress.proxyEnabled</code>, <code>egress.blockRate</code>).</td></tr>
+      <tr><td><code>ALERT_WEBHOOK_URL</code></td><td>— (unset)</td><td>Incoming-webhook URL (Slack/Discord/custom relay) receiving critical integrity alerts (schema drift, breaker open) as JSON. Throttled to one alert per kind per 10 minutes across all channels.</td></tr>
+      <tr><td><code>TELEGRAM_BOT_TOKEN</code> / <code>TELEGRAM_CHAT_ID</code></td><td>— (unset)</td><td>Legacy Telegram alert channel; may be combined with <code>ALERT_WEBHOOK_URL</code>.</td></tr>
+      <tr><td><code>CORS_ALLOWED_ORIGINS</code></td><td>— (unset)</td><td>Extra browser origins allowed to read authenticated surfaces (<code>/v2/me/*</code>, <code>/v2/admin/*</code>) cross-origin, comma-separated. Unset = same-origin only there; the public surface stays wildcard.</td></tr>
     </table>
+
+    <h3 id="egress-pool">Enabling the egress proxy pool (C3)</h3>
+    <p>
+      The pool is code-complete and measured-first (<code>docs/egress-proxy-memo.md</code>):
+      set the secret, restart is automatic on deploy, and confirm
+      <code>egress.proxyEnabled: true</code> plus the pool size on
+      <code>GET /v2/health</code>. Record <code>blockRate</code> before/after;
+      a malformed entry disables the pool (logged) instead of failing boot.
+    </p>
+    <pre><code>flyctl secrets set EGRESS_PROXY_URLS="http://proxy1:8080,http://proxy2:8080" -a gplayapiv2
+curl -s https://gplayapiv2.fly.dev/v2/health | jq .egress</code></pre>
+
+    <h3>Drift alert channel (C5)</h3>
+    <p>
+      Point <code>ALERT_WEBHOOK_URL</code> at a channel a human reads
+      (Slack/Discord incoming webhook or any JSON-expecting relay) and
+      critical integrity events — schema drift and breaker-open — arrive as
+      JSON <code>{ text, kind, detail, endpoint, at }</code>, throttled to
+      one alert per kind per 10 minutes. The Telegram channel
+      (<code>TELEGRAM_BOT_TOKEN</code>/<code>TELEGRAM_CHAT_ID</code>) still
+      works and can be combined with the webhook.
+    </p>
+    <pre><code>flyctl secrets set ALERT_WEBHOOK_URL="https://hooks.slack.com/services/…" -a gplayapiv2</code></pre>
 
     <h2 id="operator-console">Operator console</h2>
     <p>

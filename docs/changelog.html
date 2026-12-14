@@ -61,6 +61,8 @@
       <li><strong>History cold-start seeding (#258)</strong> — the first <code>history</code>/<code>changes</code> read for an app+locale with no snapshots seeds one baseline through the shared resilience path; v2 responses now carry <code>coverage</code> (<code>baselineAt</code>/<code>snapshots</code>/<code>firstObservation</code>/<code>lastObservation</code>) so "never observed" is distinguishable from "observed, unchanged". <code>?seed=false</code> opts out. Bulk backfill: <code>npm run history:seed</code>.</li>
       <li><strong>Secrets inventory &amp; rotation runbook (#155)</strong> — every Fly secret in <code>docs/deployment.html</code> with cadence, blast radius and per-class recipes. Verified end-to-end by rotating <code>GPLAY_IP_SALT</code> on staging <code>gplayapidev</code> (digest changed; <code>/healthz</code> + <code>/v2/readyz</code> green after the roll).</li>
       <li><strong>Log retention decision + triage runbook (#259)</strong> — Fly Log Shipper → Axiom, 30-day retention, $0/month at current volume; APL queries by <code>requestId</code>/<code>orgId</code>/<code>keyId</code>/<code>statusCode</code>/<code>upstreamMs</code>. Redaction pinned by <code>test/logger.test.js</code>; the synthetic-504 live check is operator-only until the sink account exists.</li>
+      <li><strong>Generic drift-alert webhook (#266)</strong> — critical integrity events (schema drift, breaker open) now POST as JSON to <code>ALERT_WEBHOOK_URL</code> (any incoming-webhook channel a human reads) alongside the legacy Telegram channel, under the same one-alert-per-kind throttle.</li>
+      <li><strong>Egress pool production runbook (#266)</strong> — <code>EGRESS_PROXY_URLS</code> enablement documented end-to-end (Fly secret, <code>/v2/health</code> verification of <code>proxyEnabled</code>/<code>blockRate</code>); decision thresholds unchanged.</li>
     </ul>
     <h3>Changed</h3>
     <ul>
@@ -68,6 +70,7 @@
       <li><strong>Admin console usage drilldown (#229)</strong> — opening an org renders a per-day calls/credits panel from <code>GET /v2/admin/usage?org=…&amp;groupBy=day</code>.</li>
       <li><strong>HTTP 0.0.x release line documented (#261)</strong> — roadmap rewritten around the shipped SaaS rungs (R0–R3) with 0.0.2 active; deployment env table completed for the since-0.0.1 vars (XLM, WorkOS, refill scheduler, log drain) plus the Neon backup/restore procedure; <code>generatechangelog --check</code> wired into both CI gates.</li>
       <li><strong><code>TECHNICAL_DEBT.md</code> is a live index (#260)</strong> — open debt links to live issues (#263–#266); closed rows keep their resolving issue/commit. The 2026-02-11 prose draft is superseded.</li>
+      <li><strong>CORS narrowed on authenticated surfaces (#266)</strong> — <code>/v2/me/*</code> and <code>/v2/admin/*</code> reflect only same-origin or <code>CORS_ALLOWED_ORIGINS</code> origins; the public surface (incl. <code>/v2/graphql</code>) keeps the wildcard. Non-browser callers and bearer auth are unaffected.</li>
     </ul>
     <h3>Fixed</h3>
     <ul>
