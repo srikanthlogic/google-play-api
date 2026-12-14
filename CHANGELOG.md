@@ -29,6 +29,13 @@ live verification against `gplayapiv2` is recorded on
   `requestId`/`orgId`/`keyId`/`statusCode`/`upstreamMs`. Redaction pinned by
   `test/logger.test.js`; the synthetic-504 live check is operator-only until
   the sink account exists.
+- **Generic drift-alert webhook (#266)** — critical integrity events
+  (schema drift, breaker open) now POST as JSON to `ALERT_WEBHOOK_URL`
+  (any incoming-webhook channel a human reads) alongside the legacy
+  Telegram channel, under the same one-alert-per-kind throttle.
+- **Egress pool production runbook (#266)** — `EGRESS_PROXY_URLS`
+  enablement documented end-to-end (Fly secret, `/v2/health` verification
+  of `proxyEnabled`/`blockRate`); decision thresholds unchanged.
 
 ### Changed
 
@@ -46,6 +53,10 @@ live verification against `gplayapiv2` is recorded on
 - **`TECHNICAL_DEBT.md` is a live index (#260)** — open debt links to live
   issues (#263–#266); closed rows keep their resolving issue/commit. The
   2026-02-11 prose draft is superseded.
+- **CORS narrowed on authenticated surfaces (#266)** — `/v2/me/*` and
+  `/v2/admin/*` reflect only same-origin or `CORS_ALLOWED_ORIGINS` origins;
+  the public surface (incl. `/v2/graphql`) keeps the wildcard. Non-browser
+  callers and bearer auth are unaffected.
 
 ### Fixed
 

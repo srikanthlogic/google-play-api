@@ -14,7 +14,7 @@ import rateLimit from 'express-rate-limit';
 
 import { authenticate, ipSaltIssue } from './lib/middleware/auth.js';
 import { chargeCredits } from './lib/middleware/credits.js';
-import { corsOptions } from './lib/cors.js';
+import { corsOptionsForRequest } from './lib/cors.js';
 import { getStore } from './lib/store/index.js';
 import { startRefillScheduler } from './lib/refillScheduler.js';
 import { createAuthRouter, createWebhookRouter, dashboardSession } from './lib/workosRoutes.js';
@@ -38,7 +38,9 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(cors(corsOptions));
+// G2 (#266): wildcard on the public surface, narrowed origins on the
+// authenticated surfaces (/v2/me, /v2/admin) — see lib/cors.js.
+app.use((req, res, next) => cors(corsOptionsForRequest(req))(req, res, next));
 
 // Compression default-on after live A/B (exports +14% rows/s, neutral
 // elsewhere — see docs/throttling Performance). Opt out with
