@@ -1,6 +1,6 @@
 # Technical debt — live index
 
-**Last reconciled:** 2026-12-14 (rewrite, [#260](https://github.com/srikanthlogic/PlayPulse/issues/260)).
+**Last reconciled:** 2026-12-14 (rewrite, [#260](https://github.com/srikanthlogic/PlayPulse/issues/260); 0.0.2 release pass — #263–#266 closed).
 This file is an **index, not an essay**. Open rows link to the live issue that
 owns them; closed rows keep the resolving issue/commit so the archaeology is one
 click away. If a row here and the issue disagree, the issue wins — fix this
@@ -17,10 +17,6 @@ and the never-adopted metrics-endpoint idea must not come back as prose.
 
 | Item | Issue | Why it is debt | Next step |
 | --- | --- | --- | --- |
-| Dependency majors: **express 5**, **express-rate-limit 8**, **eslint 10** (pins: `express ^4.22.1`, `express-rate-limit ^7.4.1`, `eslint ^9.17.0`) | [#263](https://github.com/srikanthlogic/PlayPulse/issues/263) | Each major lands breaking behaviour; staying behind lets the gap widen until the jump is unreviewable. | One bump at a time behind the full gate (`npx eslint .`, `npm audit --omit=dev --audit-level=high`, `npm test`, `npm run generateoas`), with a behaviour-diff note per bump. |
-| Split **`lib/index.js`** (838 lines, every REST route + shared helpers) | [#264](https://github.com/srikanthlogic/PlayPulse/issues/264) | One file owns both mounts (`/api`, `/v2`), validation order, error semantics and the `req.baseUrl` branching — blast radius for any route change. | Extract per-resource handlers to `lib/routes/*.js`; paths, validation order and problem+json output unchanged; contract tests untouched. |
-| Test-coverage gaps: modules with no dedicated unit suite (`apiKeyGen`, `gplayClient`, `health` direct, `plans`, `provision`, `refillScheduler`, `reviewUtils`, `workosRoutes`, `graphql/{cost,depthLimit,ide}`, `store/postgres`, `middleware/etag`) | [#265](https://github.com/srikanthlogic/PlayPulse/issues/265) | These are covered only indirectly (or via E2E), so refactors there are riskier than elsewhere. | Add unit suites module by module; trend `npm run test:coverage` (c8) per PR. |
-| R4 leftovers (SAAS-LADDER): **C3 egress pool in production**, **C5 drift alerts to a human-read channel**, **G2 CORS narrowed** for authenticated surfaces | [#266](https://github.com/srikanthlogic/PlayPulse/issues/266) | R4 gate (30d breaker stale-serve <1%, flat p95) cannot be proven with the current single-egress, log-only alerter. | Land behind the R4 gate; G3 secrets ([#155](https://github.com/srikanthlogic/PlayPulse/issues/155)), G4 status page ([#153](https://github.com/srikanthlogic/PlayPulse/issues/153)) and F3 ETag ([#218](https://github.com/srikanthlogic/PlayPulse/issues/218)) already shipped. |
 | `scripts/*` still use `console.*` for CLI output | — (by design) | Human-facing CLI tools; runtime code (`lib/`, `server.js`) is pino-only and grep-clean. Listed here so nobody "fixes" it blindly. | If scripts ever run as services, route them through `lib/logger.js` then. |
 
 ## Closed (2026-02-11 draft → resolved)
@@ -41,4 +37,8 @@ and the never-adopted metrics-endpoint idea must not come back as prose.
 | Metrics-endpoint idea | Dropped. Health is `GET /v2/health` (operator) + `GET /status` (public, [#153](https://github.com/srikanthlogic/PlayPulse/issues/153)); no metrics library. |
 | Hardcoded configuration | Env-driven (`server.js`, `lib/constants.js`); `.env.sample` placeholders enforced by test ([#155](https://github.com/srikanthlogic/PlayPulse/issues/155)) |
 | Async/await "modernization" | Moot: route handlers deliberately use the uniform `.then(...)` pipeline (`toList` → validate → `res.json`); rewriting for style alone is churn, not debt |
+| Dependency majors: express 5, express-rate-limit 8, eslint 10 | [#263](https://github.com/srikanthlogic/PlayPulse/issues/263) via [#278](https://github.com/srikanthlogic/PlayPulse/pull/278) (0.0.2) — one gated bump at a time; req.query/IPv6-keygen/ESLint-10 behaviour diffs fixed at call sites |
+| Split `lib/index.js` (838 lines) into `lib/routes/*.js` | [#264](https://github.com/srikanthlogic/PlayPulse/issues/264) via [#277](https://github.com/srikanthlogic/PlayPulse/pull/277) (0.0.2) — 135-line assembler, contract tests untouched, OAS semantically identical |
+| Test-coverage gaps (no dedicated suites for 11 lib modules) | [#265](https://github.com/srikanthlogic/PlayPulse/issues/265) via [#276](https://github.com/srikanthlogic/PlayPulse/pull/276) (0.0.2) — suites added module by module; CI 70% line-coverage floor in `validate.yml` |
+| R4 leftovers: C3 egress prod enablement, C5 drift-alert channel, G2 CORS narrowing | [#266](https://github.com/srikanthlogic/PlayPulse/issues/266) via [#279](https://github.com/srikanthlogic/PlayPulse/pull/279) (0.0.2) — `ALERT_WEBHOOK_URL` channel, authed-surface CORS narrowing, egress runbook; 30-day R4 gate still accruing |
 | R0 gate itself | Green: audit-high exits 0, flat ESLint, standalone `npm test` (see `validate.yml`) |

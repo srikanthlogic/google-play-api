@@ -2,10 +2,11 @@
 
 ## PlayPulse v0.0.2 — operability & trust (2026-12-14)
 
-No new product surface: 0.0.2 makes what is already live observable and
-honest. Every entry below is traceable to the milestone issue that shipped it;
-live verification against `gplayapiv2` is recorded on
-[#262](https://github.com/srikanthlogic/PlayPulse/issues/262) at deploy time.
+0.0.2 makes what is already live observable and honest, and folds in the
+late scraper-param exposure (#280). Every entry below is traceable to the
+milestone issue that shipped it; live verification against `gplayapiv2` is
+recorded on [#262](https://github.com/srikanthlogic/PlayPulse/issues/262) at
+deploy time.
 
 ### Added
 
@@ -36,6 +37,11 @@ live verification against `gplayapiv2` is recorded on
 - **Egress pool production runbook (#266)** — `EGRESS_PROXY_URLS`
   enablement documented end-to-end (Fly secret, `/v2/health` verification
   of `proxyEnabled`/`blockRate`); decision thresholds unchanged.
+- **Dedicated unit suites + coverage gate (#265)** — module-by-module suites
+  for previously indirect-only code (`apiKeyGen`, `plans`, `reviewUtils`,
+  `health`, `gplayClient`, `provision`, `refillScheduler`, `workosRoutes`,
+  GraphQL cost/depth/IDE, `store/postgres`, ETag middleware); CI fails below
+  a 70% line-coverage floor (76.8% at release).
 - **Scraper 1.6 search params (#280)** — `price` filter (`all|free|paid`)
   on REST + cursor search and GraphQL `search(price:)`; `fullDetail` on
   list/developer/similar/search (REST + GraphQL), typed booleans only;
@@ -62,6 +68,16 @@ live verification against `gplayapiv2` is recorded on
   `/v2/admin/*` reflect only same-origin or `CORS_ALLOWED_ORIGINS` origins;
   the public surface (incl. `/v2/graphql`) keeps the wildcard. Non-browser
   callers and bearer auth are unaffected.
+- **Dependency majors (#263)** — express 5.3, express-rate-limit 8.7,
+  eslint 10 (one gated bump at a time). Behaviour diffs fixed at the call
+  sites: Express 5 `req.query` getter (normalized query materialized in the
+  defaults middleware), rate-limit v8 IPv6 key generation
+  (`ipKeyGenerator`), ESLint 10 dead-assignment findings. Four unused ESLint
+  plugins removed (none were referenced by the flat config).
+- **`lib/index.js` split (#264)** — 838-line router monolith is now a
+  135-line assembler over per-resource routers in `lib/routes/`; paths,
+  validation order, dual-mount behaviour and problem+json output unchanged
+  (generated OpenAPI verified semantically identical).
 
 ### Fixed
 
