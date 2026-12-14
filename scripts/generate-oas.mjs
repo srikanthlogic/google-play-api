@@ -124,20 +124,26 @@ const RESPONSES = {
 
 // ─── route inventory (introspected) ──────────────────────────────────────────
 
-function inventory () {
-  const routes = [];
-  for (const layer of router.stack) {
-    if (!layer.route) continue;
-    const methods = Object.keys(layer.route.methods).filter(m => layer.route.methods[m]);
-    routes.push({ path: layer.route.path, methods });
+// Flatten a router stack, recursing into sub-routers mounted without a path
+// prefix via router.use(subRouter) (#264 split lib/index.js into
+// lib/routes/*.js). Prefix-less mounts contribute no path segment.
+function collectRoutes (stack, prefix, routes) {
+  for (const layer of stack) {
+    if (layer.route) {
+      const methods = Object.keys(layer.route.methods).filter(m => layer.route.methods[m]);
+      routes.push({ path: prefix + layer.route.path, methods });
+    } else if (layer.handle && Array.isArray(layer.handle.stack)) {
+      collectRoutes(layer.handle.stack, prefix, routes);
+    }
   }
+  return routes;
+}
+
+function inventory () {
+  const routes = collectRoutes(router.stack, '', []);
   // E5: the admin router is mounted at /v2/admin in server.js; the spec keeps
   // the /admin prefix so every path resolves against the /v2 server entry.
-  for (const layer of adminRouter.stack) {
-    if (!layer.route) continue;
-    const methods = Object.keys(layer.route.methods).filter(m => layer.route.methods[m]);
-    routes.push({ path: `/admin${layer.route.path}`, methods });
-  }
+  collectRoutes(adminRouter.stack, '/admin', routes);
   return routes;
 }
 
