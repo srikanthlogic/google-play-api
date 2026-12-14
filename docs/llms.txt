@@ -54,8 +54,11 @@ duration on JSON responses.
 Plans (per-minute ceiling `X-RateLimit-Plan` / `RateLimit-*` headers):
 Free 5,000 credits/week (balance cap 20,000), 10 req/min, 2 keys;
 Pro 50,000/week, 60/min, 10 keys; Scale 500,000/week, 300/min, 50 keys.
-Balance never expires; the free grant refills weekly. Credit pricing is
-being revised — the live table is at /docs/pricing.html.
+Balance never expires; the free grant refills weekly. Plans and credit
+costs live at /docs/pricing.html. Paid top-ups run on Stellar XLM at a beta
+placeholder rate of 2 XLM per 1,000 credits, subject to change before general
+availability; it is not a settled production price. Free is self-serve; Pro
+and Scale are arranged with the operator while self-serve checkout is built.
 
 ## Errors and recovery — read this before looping
 

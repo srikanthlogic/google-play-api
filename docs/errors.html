@@ -79,7 +79,7 @@ Content-Type: application/problem+json
       <li><code>code</code> — machine-readable code (e.g. <code>VALIDATION_ERROR</code>).</li>
       <li><code>instance</code> — the path of the offending request.</li>
       <li><code>requestId</code> — correlation id, also returned as the <code>X-Request-Id</code> response header (yours is honoured when sent).</li>
-      <li><code>links</code> — optional recovery paths on 402 responses (signup, top-up, dashboard, billing).</li>
+      <li><code>links</code> — optional recovery paths on 402 responses (signup, top-up, dashboard, billing) and on the signup-cap 429 (<code>support</code>, <code>docs</code>).</li>
     </ul>
 
     <h2>Auth and quota errors on <code>/v2/</code></h2>
@@ -118,6 +118,17 @@ Content-Type: application/problem+json
         <tr><td>429</td><td><code>RATE_LIMITED</code></td><td>The plan's requests-per-minute ceiling was hit. <code>Retry-After</code> is set in seconds.</td></tr>
       </tbody>
     </table>
+    <p>
+      The WorkOS signup surface (<code>/auth/callback</code> and the dashboard
+      session middleware) can also return <code>429 SIGNUP_CAP_EXCEEDED</code>
+      when too many accounts were created from one network in a day — shared or
+      corporate IPs can hit this even for a single signup. The problem body
+      carries <code>links.support</code>
+      (<code>https://github.com/srikanthlogic/PlayPulse/issues</code>) and
+      <code>links.docs</code> (<code>/docs/auth.html</code>); browser
+      navigations that prefer <code>text/html</code> receive the same recovery
+      message as a branded HTML page.
+    </p>
 
     <h2>Unknown query parameters (v2)</h2>
     <p>
