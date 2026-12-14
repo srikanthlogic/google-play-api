@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>v2 Roadmap — PlayPulse</title>
-  <meta name="description" content="v2 milestones and what's next after M0 ships." />
+  <title>Roadmap — PlayPulse</title>
+  <meta name="description" content="Release milestones, the shipped SaaS rungs R0–R3, and the active 0.0.2 operability milestone." />
   <link rel="stylesheet" href="/docs/css/style.css" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3530'/%3E%3Cpolyline points='8,36 22,36 28,20 36,48 42,36 56,36' fill='none' stroke='%2335b08f' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link rel="alternate" type="text/plain" href="/llms.txt" title="PlayPulse agent guide" />
@@ -36,56 +36,83 @@
   </header>
 
   <main>
-    <h1>v2 Roadmap</h1>
+    <h1>Roadmap</h1>
     <p class="lead">
-      All v2 work integrates through the <code>v2dev</code> coordinating
-      branch. Individual features merge to <code>v2dev</code>; milestones
-      are tracked as GitHub issues.
+      PlayPulse ships on a fresh <strong>0.0.x</strong> line under AGPL
+      (v0.0.1, 2026-12-13). Work is planned one GitHub milestone per release;
+      every issue that ships closes with evidence (PR + live check), not on
+      merge alone. The engineering ladder behind these releases lives in
+      <code>v2-plan/SAAS-LADDER.md</code>.
+    </p>
+    <p class="lead">
+      Branch flow: <code>v2/&lt;feature&gt;</code> &rarr; <code>v2dev</code>
+      (verify) &rarr; <code>dev</code> (CI) &rarr; <code>main</code>
+      (production).
     </p>
 
-    <h2>M0 — Foundation &amp; Deployment <span class="tag">current</span></h2>
-    <p>Implemented: v2 routing and RFC 9457 problem responses. v1 remains available during the documented sunset window.</p>
+    <h2>Shipped</h2>
+
+    <h3>R0 — Debt floor <span class="tag">shipped</span></h3>
+    <p>ESLint flat config, npm audit gate (npm 11), zod ≥ 4.6.7, 4xx logged at <code>warn</code>, Node 26 base image. <code>TECHNICAL_DEBT.md</code> is being rewritten as a live index in 0.0.2.</p>
+
+    <h3>R1 — Substrate: identity, credits, quota <span class="tag">shipped</span> <time datetime="2026-12-02">2026-12-02</time></h3>
     <ul>
-      <li><code>v2dev</code> coordinating branch + contribution flow</li>
-      <li><code>gplayapiv2</code> Fly.io verification deployment (no throttling)</li>
-      <li><code>/docs</code> documentation microsite shipped in the Docker image</li>
-      <li>API versioning: v2 under <code>/v2/</code> prefix, v1 frozen with <code>Sunset</code> header</li>
-      <li>RFC 9457 standardized error shape</li>
-      <li>OpenAPI 3.1 generated from zod schemas (drop Postman-generated spec)</li>
-      <li>Response schema validation at the API boundary</li>
-      <li>npm audit debt cleanup (body-parser, lodash via newman, jose)</li>
-      <li>Country/lang defaults consistency fix</li>
+      <li>PostgreSQL (Neon) as the only engine; advisory-locked migrations in <code>lib/store/migrations/</code></li>
+      <li>Append-only credit ledger; balance is <code>SUM(delta)</code> under a row lock; <code>request_id</code> makes retries idempotent</li>
+      <li><code>gpa_&lt;prefix&gt;_&lt;secret&gt;</code> API keys (scrypt hash only), plan rpm, per-key IP allowlist, rotation with a grace window</li>
+      <li>Structured usage rows and daily rollups; <code>/v2/readyz</code> degrades honestly when storage is off</li>
     </ul>
 
-    <h2>M1 — New Endpoints</h2>
+    <h3>R2 — Accounts and self-serve keys <span class="tag">shipped</span></h3>
     <ul>
-      <li>Batch app details endpoint</li>
-      <li>Country availability endpoint</li>
-      <li>Promote <code>suggest</code> to <code>GET /api/suggest</code></li>
-      <li>Field selection / sparse responses (<code>?fields=</code>)</li>
-      <li>List pagination via iterators; honest 200-cap</li>
-      <li>Streaming/bulk reviews export (NDJSON/CSV)</li>
-      <li>Search/developer iterators exposed (cursor pagination)</li>
+      <li>Free self-signup via WorkOS AuthKit (<code>/auth/login</code> + <code>/auth/callback</code>), JIT org provisioning and the first weekly grant</li>
+      <li><code>/dashboard</code>: balance, usage and key management</li>
+      <li><code>/v2/me/credits</code>, <code>/v2/me/usage</code>, <code>/v2/me/keys</code> — free, org-scoped reads</li>
+      <li>Signature-verified <code>POST /webhooks/workos</code> (deletion / last-member removal suspends keys)</li>
     </ul>
 
-    <h2>M2 — Reliability</h2>
+    <h3>R3 — Money: XLM top-ups <span class="tag">shipped</span></h3>
     <ul>
-      <li>Response cache with per-endpoint TTLs</li>
-      <li>Request coalescing</li>
-      <li>Circuit breaker / stale-on-error degradation</li>
-      <li>Upstream health probe / drift alerting</li>
-      <li>Retry/backoff at API layer</li>
-      <li>Request timeout budget</li>
+      <li><code>POST /v2/me/topup</code> (free, idempotent) and <code>GET /v2/me/invoices</code>; one <code>XLM_ADDRESS</code>, one memo per invoice</li>
+      <li><code>scripts/xlm-watch.mjs</code> reconciles Horizon payments, crediting once per transaction hash; amounts are stroops end to end</li>
+      <li><code>503 TOPUPS_NOT_CONFIGURED</code> when the rail is absent, never a mystery 500</li>
+    </ul>
+
+    <h3>API surface <span class="tag">shipped</span></h3>
+    <ul>
+      <li><code>/v2/</code> SemVer surface; <code>/api/</code> frozen behind <code>Deprecation</code> + <code>Sunset: 16 Aug 2027</code></li>
+      <li>Batch details, country availability, <code>GET /suggest</code>, <code>?fields=</code> projection, cursor iterators, NDJSON/CSV reviews export</li>
+      <li>App history snapshots and field-level change detection</li>
+      <li>GraphQL at <code>POST /v2/graphql</code> with GraphiQL and error extensions mirroring the REST taxonomy</li>
+      <li>OpenAPI 3.1 generated from the zod schemas; every v2 response validated</li>
+      <li>Changelog page generated from <code>CHANGELOG.md</code></li>
       <li><span class="tag">shipped</span> ETag / conditional requests — <time datetime="2026-12-10">2026-12-10</time></li>
     </ul>
 
-    <h2>Later — M3/M4/M5</h2>
+    <h2 id="active-0-0-2">Active — 0.0.2 Operability &amp; trust <span class="tag">current</span></h2>
+    <p>Due <time datetime="2026-12-28">2026-12-28</time>. No new product surface — make what is already live observable and honest.</p>
+    <ul>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/258">#258</a> History cold-start: seed a baseline and report coverage</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/153">#153</a> Public status page backed by <code>/v2/health</code> (G4)</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/259">#259</a> Operator log retention: sink decision + triage runbook</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/229">#229</a> Admin console usage panel, usage-param validation, breaker health probe</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/155">#155</a> Secrets inventory + rotation runbook (G3)</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/260">#260</a> <code>TECHNICAL_DEBT.md</code> rewrite as a live index</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/261">#261</a> Docs truth-up to the shipped SaaS surface</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/262">#262</a> Release v0.0.2: bump, changelog, tag, verified deploy</li>
+    </ul>
+
+    <h2>Next — parked for after 0.0.2 <span class="tag">later</span></h2>
+    <ul>
+      <li>R4 reliability at scale: log aggregation beyond the 0.0.2 sink, egress pool in production, 30-day breaker/latency proof</li>
+      <li>Stripe subscriptions and card invoices (crypto already covers top-ups)</li>
+      <li>Abuse controls, legal positioning memo, TypeScript SDK generated from OpenAPI, and watch webhooks on top of history snapshots</li>
+    </ul>
     <p>
-      Auth &amp; credits (API keys, credit ledger, per-key quotas, usage
-      dashboard), monetization (Stripe credit packs, admin surface, status
-      page), DX &amp; growth (TypeScript/Python SDKs, watch webhooks). Tracked
-      in the
-      <a href="https://github.com/srikanthlogic/PlayPulse/blob/v2dev/v2-plan/DEFICIENCIES.md">deficiency log</a>.
+      The shipped API surface is documented in
+      <a href="/docs/endpoints.html">Endpoints</a>; operational detail in
+      <a href="/docs/deployment.html">Deployment</a>; live health at
+      <a href="/status">/status</a>.
     </p>
   </main>
 

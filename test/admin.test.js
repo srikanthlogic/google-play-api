@@ -26,6 +26,7 @@ import {
 } from '../lib/schemas.js';
 import router, { errorHandler } from '../lib/index.js';
 import adminRouter, { adminPageHandler } from '../lib/admin.js';
+import { breakerConfig, recordFailure, resetBreaker } from '../lib/breaker.js';
 
 const ADMIN_TOKEN = 'test-admin-token-0123456789';
 const SCRYPT_KEYLEN = 32;
@@ -641,6 +642,30 @@ test('admin health with GPLAY_STORE=off reports db:false and degrades when the l
   assert.equal(appProbe.mock.callCount(), 1);
 });
 
+test('#229: admin health degrades when the upstream breaker is open, even if the probe succeeds', async (t) => {
+  const ctx = await setup(t);
+  if (!ctx) return;
+  const { base } = ctx;
+
+  resetBreaker();
+  const upstreamError = Object.assign(new Error('upstream 503'), { statusCode: 503 });
+  for (let i = 0; i < breakerConfig.failureThreshold; i += 1) recordFailure(upstreamError);
+  try {
+    // The probe bypasses the breaker on purpose; it must not mask the trip.
+    t.mock.method(gplay, 'app', async (opts) => ({ appId: opts.appId }));
+
+    const health = await request(base, '/v2/admin/health', { adminToken: ADMIN_TOKEN });
+    assert.equal(health.status, 200);
+    assert.equal(AdminHealthSchema.safeParse(health.body).success, true);
+    assert.equal(health.body.breaker.state, 'open');
+    assert.deepEqual(health.body.probe, { ok: true });
+    assert.equal(health.body.status, 'degraded',
+      'status must not read ok while the upstream breaker is open');
+  } finally {
+    resetBreaker();
+  }
+});
+
 test('generated OpenAPI restricts every admin operation to the v2 server', (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gplay-oas-'));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -712,6 +737,33 @@ test('/admin serves a token-entry console without embedding the token', async (t
   assert.match(page.text, /Admin token/);
   assert.match(page.text, /sessionStorage/);
   assert.equal(page.text.includes(ADMIN_TOKEN), false);
+});
+
+test('#229: console org detail renders a per-day usage drilldown from the admin usage endpoint', async (t) => {
+  const ctx = await setup(t);
+  if (!ctx) return;
+  const { base } = ctx;
+
+  const page = await withoutToken(base, '/admin');
+  assert.equal(page.status, 200);
+  // The panel and its data source, wired into the org detail view.
+  assert.match(page.text, /id="usageRows"/);
+  assert.match(page.text, /id="usageSummary"/);
+  assert.match(page.text, /renderOrgUsage/);
+  assert.match(page.text, /\/v2\/admin\/usage\?org=/);
+  assert.match(page.text, /groupBy=day/);
+});
+
+test('#229: admin usage rejects a repeated (array) org selector instead of aggregating every org', async (t) => {
+  const ctx = await setup(t);
+  if (!ctx) return;
+  const { base } = ctx;
+
+  for (const query of ['org=org_a&org=org_b', 'org[]=org_a&org[]=org_b']) {
+    const res = await request(base, `/v2/admin/usage?${query}`, { adminToken: ADMIN_TOKEN });
+    assert.equal(res.status, 400, query);
+    assert.equal(res.body.code, 'VALIDATION_ERROR', query);
+  }
 });
 
 // --- SaaS governance: overview, bulk grant, CSV, balance clamp -------------
