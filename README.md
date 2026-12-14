@@ -27,6 +27,22 @@ The API is served under two base paths:
 - **RESTful API**: Clean, consistent REST endpoints with JSON responses
 - **Interactive Documentation**: Built-in API documentation for easy exploration
 
+## Release & roadmap
+
+Current release: **v0.0.2** — operability & trust, 2026-12-14. Previous: **v0.0.1** — first AGPL release, 2026-12-13. Tracked in [milestone 0.0.2](https://github.com/srikanthlogic/PlayPulse/milestone/5); release verification is recorded on [#262](https://github.com/srikanthlogic/PlayPulse/issues/262).
+
+0.0.2 ships no new product surface. It makes what is already live observable and honest:
+
+- History cold-start: seed a baseline on first read and report coverage instead of a misleading empty timeline ([#258](https://github.com/srikanthlogic/PlayPulse/issues/258))
+- Public status page backed by `/v2/health` ([#153](https://github.com/srikanthlogic/PlayPulse/issues/153))
+- Operator log retention + triage runbook ([#259](https://github.com/srikanthlogic/PlayPulse/issues/259))
+- Secrets rotation runbook ([#155](https://github.com/srikanthlogic/PlayPulse/issues/155))
+- `TECHNICAL_DEBT.md` rewrite as a live index ([#260](https://github.com/srikanthlogic/PlayPulse/issues/260))
+- Docs/roadmap truth-up ([#261](https://github.com/srikanthlogic/PlayPulse/issues/261))
+- Verified v0.0.2 release ([#262](https://github.com/srikanthlogic/PlayPulse/issues/262))
+
+The shipped milestones (M0–M2) and SaaS rungs (auth, credits, dashboard, XLM top-ups) are recorded in [docs/roadmap.html](docs/roadmap.html) and `v2-plan/SAAS-LADDER.md`. `/api/` stays frozen behind the `Deprecation`/`Sunset` headers.
+
 ## Quick Start
 
 ### Installation
