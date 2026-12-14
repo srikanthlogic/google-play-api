@@ -23,18 +23,23 @@ v2/<feature>  →  v2dev  →  dev  →  main
 
 PlayPulse runs a fresh **0.0.x** line under AGPL (v0.0.1 was the first, 2026-12-13). One GitHub milestone per release; every issue that ships is assigned to it, and shipped issues close with **evidence** (PR + live check), not on merge alone.
 
-**Active milestone:** [0.0.2 — Operability & trust](https://github.com/srikanthlogic/PlayPulse/milestone/5), due 2026-12-28.
+**Active milestone:** [0.0.3 — Customer journey](https://github.com/srikanthlogic/PlayPulse/milestone/7), due 2026-12-28.
 
 | Issue | Scope |
 | --- | --- |
-| [#258](https://github.com/srikanthlogic/PlayPulse/issues/258) | History cold-start: seed a baseline, report coverage, bulk seeder + playbook |
-| [#153](https://github.com/srikanthlogic/PlayPulse/issues/153) | Public status page backed by `/v2/health` (G4) |
-| [#259](https://github.com/srikanthlogic/PlayPulse/issues/259) | Operator log retention: sink decision + triage runbook (#238.5) |
-| [#229](https://github.com/srikanthlogic/PlayPulse/issues/229) | E5 follow-ups: console usage panel, param validation, breaker health probe |
-| [#155](https://github.com/srikanthlogic/PlayPulse/issues/155) | Secrets inventory + rotation runbook (G3) |
-| [#260](https://github.com/srikanthlogic/PlayPulse/issues/260) | `TECHNICAL_DEBT.md` rewrite as a live index (R0 leftover) |
-| [#261](https://github.com/srikanthlogic/PlayPulse/issues/261) | Docs/roadmap truth-up to the shipped SaaS surface |
-| [#262](https://github.com/srikanthlogic/PlayPulse/issues/262) | Release v0.0.2: bump, changelog, tag, verified deploy |
+| [#285](https://github.com/srikanthlogic/PlayPulse/issues/285) | Brand tagline "Pulse of apps": retire the sentiment subtitle, sweep docs/package/labels |
+| [#286](https://github.com/srikanthlogic/PlayPulse/issues/286) | Dashboard branding: styled shell, favicon, nav, no unauthenticated flash |
+| [#287](https://github.com/srikanthlogic/PlayPulse/issues/287) | Pricing page: plans + CTA first, credit-cost detail below, beta pricing labeled |
+| [#288](https://github.com/srikanthlogic/PlayPulse/issues/288) | Signup funnel: branded WorkOS fallback, recoverable signup cap, live <2-min check |
+| [#289](https://github.com/srikanthlogic/PlayPulse/issues/289) | Self-serve key lifecycle: revoke/rotate API + dashboard actions |
+| [#290](https://github.com/srikanthlogic/PlayPulse/issues/290) | Dashboard top-up form + invoice list, remove stub copy |
+| [#291](https://github.com/srikanthlogic/PlayPulse/issues/291) | 402 recovery: signup/top-up links in problem bodies |
+| [#292](https://github.com/srikanthlogic/PlayPulse/issues/292) | Customer docs truth-up: `/v2/me` surface, weekly spend, CLI flags, billing split |
+| [#293](https://github.com/srikanthlogic/PlayPulse/issues/293) | Configure auth in prod: pin `GPLAY_AUTH_MODE` + per-app secrets runbook |
+| [#294](https://github.com/srikanthlogic/PlayPulse/issues/294) | Auth-state visibility in health/status; fail-closed config checks |
+| [#295](https://github.com/srikanthlogic/PlayPulse/issues/295) | Release v0.0.3: bump, changelog, tag, verified deploy |
+
+Shipped earlier: [0.0.2 — Operability & trust](https://github.com/srikanthlogic/PlayPulse/milestone/5) (#153, #155, #229, #258–#262).
 
 Parked for later in the [Later — parked (post-0.0.2) milestone](https://github.com/srikanthlogic/PlayPulse/milestone/6): background jobs (#148), Stripe (#149), abuse controls (#150), legal memo (#154), TypeScript SDK (#157), watch webhooks (#161), and cross-machine log aggregation beyond the sink chosen in #259.
 
