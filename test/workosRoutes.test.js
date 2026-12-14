@@ -50,14 +50,80 @@ function fakeReq(overrides = {}) {
   };
 }
 
-test('dashboardPageHandler serves HTML with a hash-based CSP and no inline event handlers loosened', () => {
+test('dashboardPageHandler serves branded anonymous HTML with a hash-based CSP and no account surface', () => {
   const res = fakeRes();
   dashboardPageHandler(fakeReq(), res);
   const csp = res.getHeader('content-security-policy');
   assert.match(csp, /default-src 'none'/);
   assert.match(csp, /script-src 'sha256-/);
+  assert.match(csp, /style-src 'sha256-/);
+  assert.match(csp, /img-src 'self' data:/);
   assert.match(csp, /connect-src 'self'/);
+  assert.match(csp, /base-uri 'none'/);
+  assert.match(csp, /form-action 'self'/);
+  assert.match(csp, /frame-ancestors 'none'/);
   assert.match(res.body, /<!DOCTYPE html>/i);
+  assert.match(res.body, /<title>Dashboard — PlayPulse<\/title>/);
+  assert.match(res.body, /Play<span class="accent">Pulse<\/span>/);
+  assert.match(res.body, /Pulse of apps/);
+  assert.match(res.body, /rel="icon" href="data:image\/svg\+xml,/);
+  assert.doesNotMatch(res.body, /id="createKey"/);
+  assert.doesNotMatch(res.body, /id="usageRows"/);
+  assert.doesNotMatch(res.body, /id="keyRows"/);
+  assert.match(res.body, /Sign-in is not configured on this deployment\./);
+  assert.match(res.body, /href="\/docs\/"/);
+  assert.match(res.body, /href="\/api-docs"/);
+  assert.doesNotMatch(res.body, /\/auth\/login/);
+});
+
+test('dashboardPageHandler anonymous state links to /auth/login when WorkOS is configured', () => {
+  process.env.WORKOS_API_KEY = 'sk_test_123';
+  process.env.WORKOS_CLIENT_ID = 'client_123';
+  process.env.WORKOS_COOKIE_PASSWORD = 'x'.repeat(32);
+  const res = fakeRes();
+  dashboardPageHandler(fakeReq(), res);
+  assert.match(res.body, /href="\/auth\/login"/);
+  assert.doesNotMatch(res.body, /Sign-in is not configured/);
+  assert.doesNotMatch(res.body, /id="createKey"/);
+});
+
+test('dashboardPageHandler renders the account shell only for a session identity', () => {
+  const res = fakeRes();
+  dashboardPageHandler(fakeReq({ auth: { kind: 'session', plan: 'free', planLimits: {} } }), res);
+  const csp = res.getHeader('content-security-policy');
+  assert.match(csp, /default-src 'none'/);
+  assert.match(csp, /script-src 'sha256-/);
+  assert.match(csp, /img-src 'self' data:/);
+  assert.match(res.body, /<title>Dashboard — PlayPulse<\/title>/);
+  assert.match(res.body, /Play<span class="accent">Pulse<\/span>/);
+  assert.match(res.body, /Pulse of apps/);
+  assert.match(res.body, /id="summary"/);
+  assert.match(res.body, /id="createKey"/);
+  assert.match(res.body, /id="usageRows"/);
+  assert.match(res.body, /id="keyRows"/);
+  assert.match(res.body, /href="\/auth\/logout"/);
+  assert.match(res.body, /\/v2\/me\/credits/);
+  assert.match(res.body, /\/v2\/me\/usage/);
+  assert.match(res.body, /\/v2\/me\/keys/);
+  assert.match(res.body, /id="accountBody" hidden/);
+});
+
+test('auth router serves the branded anonymous dashboard at /dashboard', async () => {
+  const app = Express();
+  app.use(createAuthRouter());
+  let server;
+  await new Promise((resolve) => { server = app.listen(0, '127.0.0.1', resolve); });
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const res = await fetch(`${base}/dashboard`, { redirect: 'manual' });
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-security-policy'), /default-src 'none'/);
+    const body = await res.text();
+    assert.match(body, /Pulse of apps/);
+    assert.doesNotMatch(body, /id="createKey"/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 });
 
 test('dashboardSession passes through anonymously when WorkOS is unconfigured', async () => {
