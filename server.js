@@ -5,6 +5,8 @@ import router from './lib/index.js';
 import adminRouter, { adminPageHandler } from './lib/admin.js';
 import graphqlEndpoint from './lib/graphql/index.js';
 import swaggerUi from 'swagger-ui-express';
+import compression from 'compression';
+import crypto from 'node:crypto';
 import fs from 'fs';
 import morgan from 'morgan';
 import cors from 'cors';
@@ -24,7 +26,25 @@ const port = process.env.PORT || 3000;
 
 app.set('trust proxy', 1);
 
+// Request correlation (#238): honour a sane inbound X-Request-Id, else mint
+// one. Echoed on every response and carried into problem bodies + logs so
+// client telemetry can be joined to server logs by a stable id.
+const REQUEST_ID_RE = /^[A-Za-z0-9-]{1,64}$/;
+app.use((req, res, next) => {
+  const incoming = req.get('x-request-id');
+  req.id = incoming && REQUEST_ID_RE.test(incoming) ? incoming : crypto.randomUUID();
+  res.setHeader('X-Request-Id', req.id);
+  next();
+});
+
 app.use(cors(corsOptions));
+
+// Compression default-on after live A/B (exports +14% rows/s, neutral
+// elsewhere — see docs/throttling Performance). Opt out with
+// PERF_COMPRESSION=off on CPU-starved deployments.
+if (process.env.PERF_COMPRESSION !== 'off') {
+  app.use(compression());
+}
 
 const windowMs = parseInt(process.env.RATE_LIMIT_WINDOW_MS || '900000', 10);
 const maxRequests = parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '100', 10);

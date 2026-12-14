@@ -6,7 +6,7 @@ app = "gplayapidev"
 primary_region = "sin"
 
 [build]
-  image = "ghcr.io/srikanthlogic/google-play-api:dev"
+  image = "ghcr.io/srikanthlogic/playpulse:dev"
 
 [http_service]
   protocol = "tcp"

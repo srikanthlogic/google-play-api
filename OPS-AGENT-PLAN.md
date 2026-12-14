@@ -11,7 +11,7 @@ Automated ops watchdog for the Fly.io deployments. Implementation:
 | Severity floor | HIGH + MEDIUM only |
 | Apps watched | `gplayapiv2` only; add `googleplayapi` when v2 hits prod |
 | Run summaries | Piped to Discord `#incidents` (LogicPlay guild) |
-| Ticket store | GitHub issues on `srikanthlogic/google-play-api`, label `ops` |
+| Ticket store | GitHub issues on `srikanthlogic/PlayPulse`, label `ops` |
 
 ## Pipeline
 

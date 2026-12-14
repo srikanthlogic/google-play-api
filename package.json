@@ -1,7 +1,8 @@
 {
-  "name": "google-play-api",
-  "version": "1.6.1",
-  "description": "turn google play scraper into a RESTful API",
+  "name": "playpulse",
+  "version": "0.0.1",
+  "private": true,
+  "description": "PlayPulse — Google Play sentiment API: reviews, ratings and listings as REST + GraphQL",
   "main": "server.js",
   "type": "module",
   "scripts": {
@@ -9,6 +10,7 @@
     "apikey": "node scripts/apikey.mjs",
     "db:migrate": "node scripts/db-migrate.mjs",
     "generateoas": "node scripts/generate-oas.mjs",
+    "generatechangelog": "node scripts/generate-changelog.mjs",
     "start": "node server.js",
     "dev": "nodemon server.js",
     "prepare": "husky || true",
@@ -21,16 +23,17 @@
     "topup": "node scripts/xlm-invoice.mjs",
     "watch:xlm": "node scripts/xlm-watch.mjs"
   },
-  "author": "Facundo Olano",
-  "license": "ISC",
+  "author": "PlayPulse contributors",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
-    "url": "https://github.com/srikanthlogic/google-play-api.git"
+    "url": "https://github.com/srikanthlogic/PlayPulse.git"
   },
   "dependencies": {
     "@graphql-tools/schema": "^10.1.0",
     "@mradex77/google-play-scraper": "^1.6.0",
     "@workos-inc/node": "^12.5.0",
+    "compression": "^1.8.2",
     "cors": "^2.8.5",
     "express": "^4.22.1",
     "express-rate-limit": "^7.4.1",

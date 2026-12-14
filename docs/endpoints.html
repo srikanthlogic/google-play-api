@@ -64,7 +64,7 @@
       <tr><td>GET</td><td><code>/api/apps/:appId/availability?countries=IN,US</code></td><td>Country availability (max 30 codes).</td></tr>
       <tr><td>POST</td><td><code>/api/apps/batch</code> (body: <code>{"appIds": [...], "concurrency": 1-20}</code>)</td><td>Batch app details (max 20 apps, per-app settled results).</td></tr>
       <tr><td>GET</td><td><code>/api/suggest?q=</code></td><td>Search autocomplete (promoted from <code>/apps/?suggest=</code>).</td></tr>
-      <tr><td>GET</td><td><code>/api/apps/:appId/reviews?sort=&amp;num=&amp;score=&amp;device=&amp;lang=</code></td><td>App reviews (paginated; use the v2 cursor or <code>/v2/apps/:appId/reviews/export</code> for streaming). Every review carries <code>scoreText</code> and <code>url</code>. The export endpoint accepts the same <code>score</code>/<code>device</code> filters and honors <code>sort</code> (previously validated but ignored).</td></tr>
+      <tr><td>GET</td><td><code>/api/apps/:appId/reviews?sort=&amp;num=&amp;score=&amp;device=&amp;lang=</code></td><td>App reviews (paginated; use the v2 cursor or <code>/v2/apps/:appId/reviews/export</code> for streaming). Every review carries <code>scoreText</code> and <code>url</code>. The export endpoint accepts the same <code>score</code>/<code>device</code> filters and honors <code>sort</code> (previously validated but ignored). Identity fields (<code>userName</code>/<code>userImage</code>) are stripped unless <code>?userdata=true</code> — the same opt-in as paged reviews.</td></tr>
     </table>
 
     <h2>Browse</h2>
@@ -145,6 +145,46 @@
       </tr>
     </table>
 
+    <h2>Conditional requests (ETag)</h2>
+    <p>
+      Buffered, successful <code>GET</code> and <code>HEAD</code> responses on
+      the shared <code>/api/</code> and <code>/v2/</code> router (2xx except
+      <code>204</code>/<code>205</code>) carry a <strong>strong body-hash</strong>
+      <code>ETag</code>: a quoted 64-character lowercase SHA-256 hex digest of
+      the exact serialized response-body bytes. Identical bytes reuse the same
+      validator; changed bytes produce a different one — the digest comes from
+      the body, not the URL or cache key.
+    </p>
+    <p>
+      Send the value back in <code>If-None-Match</code>. A current validator
+      yields <code>304 Not Modified</code> with an empty body; the
+      <code>ETag</code> and any existing cache metadata are retained. A stale
+      or non-matching value returns the normal <code>200</code> response with
+      the full body.
+    </p>
+<pre><code># Capture the strong validator
+curl -i "https://gplayapiv2.fly.dev/v2/apps/com.phonepe.app?country=IN"
+# ETag: "&lt;64 lowercase hex characters&gt;"
+
+# Revalidate — a current validator yields 304 with no body
+curl -i -H 'If-None-Match: "&lt;64 lowercase hex characters&gt;"' \
+  "https://gplayapiv2.fly.dev/v2/apps/com.phonepe.app?country=IN"</code></pre>
+    <p>
+      Scope and edge cases: conditional handling applies to <code>GET</code>
+      and <code>HEAD</code> only; <code>POST</code> responses are unaffected.
+      Error responses keep their status and problem body — they are never
+      converted to 304. Weak validators in a comma-separated
+      <code>If-None-Match</code> list and the wildcard <code>*</code> can
+      match, but digest comparison is case-sensitive (an uppercased digest
+      does not match). A request-side <code>Cache-Control: no-cache</code>
+      forces a normal <code>200</code> response.
+    </p>
+    <p>
+      <strong>Exception:</strong> <code>GET /v2/apps/:appId/reviews/export</code>
+      streams NDJSON/CSV directly to the response and is exempt from this
+      buffered-body <code>ETag</code>/304 handling.
+    </p>
+
     <h2>Examples</h2>
 <pre><code>curl "https://gplayapiv2.fly.dev/api/apps/com.phonepe.app?country=IN"
 curl "https://gplayapiv2.fly.dev/api/apps?q=upi&num=5"
@@ -160,6 +200,7 @@ curl "https://gplayapiv2.fly.dev/api/lists?category=GAME&collection=TOP_FREE&num
             <li><a href="/">What it does</a></li>
             <li><a href="/docs/business.html">For business</a></li>
             <li><a href="/docs/pricing.html">Pricing</a></li>
+            <li><a href="/docs/demo.html">Demo showcase</a></li>
             <li><a href="/auth/login">Sign up free</a></li>
           </ul>
         </div>
@@ -179,6 +220,7 @@ curl "https://gplayapiv2.fly.dev/api/lists?category=GAME&collection=TOP_FREE&num
             <li><a href="/docs/">All documentation</a></li>
             <li><a href="/docs/deployment.html">Deployment</a></li>
             <li><a href="/docs/roadmap.html">Roadmap</a></li>
+            <li><a href="/docs/changelog.html">Changelog</a></li>
             <li><a href="/dashboard">Dashboard</a></li>
           </ul>
         </div>
@@ -192,7 +234,7 @@ curl "https://gplayapiv2.fly.dev/api/lists?category=GAME&collection=TOP_FREE&num
       </div>
       <div class="footer-base">
         <p>PlayPulse &mdash; Google Play reviews, ratings and listings as an API. Hear every review.</p>
-        <p>Independent project; not affiliated with Google. <a href="https://github.com/srikanthlogic/google-play-api">github.com/srikanthlogic/google-play-api</a></p>
+        <p>Independent project; not affiliated with Google. <a href="https://github.com/srikanthlogic/PlayPulse">github.com/srikanthlogic/PlayPulse</a></p>
       </div>
     </div>
   </footer>

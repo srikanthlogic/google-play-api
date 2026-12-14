@@ -404,6 +404,8 @@ test('reviews strips reviewer identity by default and trims dates', async () => 
   assert.equal(body.data.reviews.nextCursor, '');
   assert.equal(captured.sort, SORT_NEWEST);
   assert.equal(captured.num, 100);
+  assert.equal(captured.paginate, true);
+  assert.equal(captured.pageSize, 100);
   fake.reviews = async () => ({ data: [makeReview()], nextPaginationToken: null });
 });
 

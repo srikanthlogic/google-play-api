@@ -55,6 +55,16 @@ test('ndjson stream drains all reviews with trailing newline', async () => {
   const out = await drain(buildExportStream(fakeIterator(5), 'ndjson'));
   const lines = out.trimEnd().split('\n');
   assert.equal(lines.length, 5);
+  // Default export scrubs reviewer identity (paged-review parity, #238).
+  lines.forEach((line, i) => {
+    const { userName: _u, userImage: _ui, ...expected } = makeReview(i);
+    assert.deepEqual(JSON.parse(line), expected);
+  });
+});
+
+test('includeIdentity preserves userName/userImage when explicitly opted in', async () => {
+  const out = await drain(buildExportStream(fakeIterator(2), 'ndjson', { includeIdentity: true }));
+  const lines = out.trimEnd().split('\n');
   lines.forEach((line, i) => assert.deepEqual(JSON.parse(line), makeReview(i)));
 });
 

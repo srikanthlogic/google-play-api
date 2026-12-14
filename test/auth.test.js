@@ -7,7 +7,7 @@ import { EventEmitter } from 'node:events';
 
 import { getStore, resetStore } from '../lib/store/index.js';
 import { createSchema, skipWithoutDb } from './helpers/db.js';
-import { authenticate, isMeteredPath, today } from '../lib/middleware/auth.js';
+import { authenticate, isMeteredPath, today, clearKeyVerifyCache } from '../lib/middleware/auth.js';
 import { chargeCredits } from '../lib/middleware/credits.js';
 import { grantCredits } from '../lib/ledger.js';
 
@@ -21,6 +21,7 @@ function hashSecret(secret) {
 
 async function freshStore(t) {
   if (skipWithoutDb(t)) return undefined;
+  clearKeyVerifyCache();
   const schema = await createSchema('auth');
   const saved = process.env.DATABASE_URL;
   process.env.DATABASE_URL = schema.url;
@@ -58,6 +59,15 @@ function fakeRes() {
     body: undefined,
     set(name, value) {
       this.headers[name] = value;
+      return this;
+    },
+    setHeader(name, value) {
+      this.headers[name] = value;
+      return this;
+    },
+    writeHead(status) {
+      this.statusCode = status;
+      this.headersSent = true;
       return this;
     },
     status(code) {
@@ -215,6 +225,8 @@ test('a successful call debits the ledger and records usage', async (t) => {
 
   const { res, nextCalled } = await run(chargeCredits(), req);
   assert.equal(nextCalled, true);
+  // Header is stamped at writeHead from the actual outcome (#238).
+  res.writeHead(200);
   assert.equal(res.headers['X-Credits-Charged'], '1');
 
   // The debit is written when the response finishes, not when it starts.
@@ -228,4 +240,25 @@ test('a successful call debits the ledger and records usage', async (t) => {
   }
   const debit = await store.one('SELECT SUM(delta) AS d FROM ledger WHERE org_id = ?', ['org_a']);
   assert.equal(Number(debit.d), 9);
+});
+
+test('error responses stamp X-Credits-Charged 0 and never debit (#238)', async (t) => {
+  const store = await freshStore(t);
+  if (!store) return;
+  await grantCredits({ orgId: 'org_a', credits: 10 });
+
+  const req = fakeReq();
+  req.auth = { kind: 'key', keyId: 'k1', orgId: 'org_a', plan: 'free', planLimits: { rpm: 10 } };
+  req.path = '/v2/apps/com.example/reviews';
+
+  const { res, nextCalled } = await run(chargeCredits(), req);
+  assert.equal(nextCalled, true);
+  // Downstream handler fails: header must reflect the actual 0 charge.
+  res.writeHead(404);
+  assert.equal(res.headers['X-Credits-Charged'], '0');
+
+  res.emit('finish');
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const debit = await store.one('SELECT SUM(delta) AS d FROM ledger WHERE org_id = ?', ['org_a']);
+  assert.equal(Number(debit.d), 10);
 });

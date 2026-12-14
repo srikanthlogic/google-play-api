@@ -78,6 +78,7 @@ Content-Type: application/problem+json
       <li><code>detail</code> — endpoint-specific explanation.</li>
       <li><code>code</code> — machine-readable code (e.g. <code>VALIDATION_ERROR</code>).</li>
       <li><code>instance</code> — the path of the offending request.</li>
+      <li><code>requestId</code> — correlation id, also returned as the <code>X-Request-Id</code> response header (yours is honoured when sent).</li>
     </ul>
 
     <h2>Auth and quota errors on <code>/v2/</code></h2>
@@ -108,7 +109,7 @@ Content-Type: application/problem+json
       forwarded upstream — string query values cannot satisfy upstream schema
       types like booleans (<code>paginate</code> on
       <code>/apps/:appId/reviews</code> was the motivating case,
-      <a href="https://github.com/srikanthlogic/google-play-api/issues/192">#192</a>).
+      <a href="https://github.com/srikanthlogic/PlayPulse/issues/192">#192</a>).
       The frozen <code>/api/</code> v1 surface stays lenient and ignores
       unknown parameters for backwards compatibility.
     </p>
@@ -168,6 +169,7 @@ Sunset: Wed, 01 Jan 2026 00:00:00 GMT
             <li><a href="/">What it does</a></li>
             <li><a href="/docs/business.html">For business</a></li>
             <li><a href="/docs/pricing.html">Pricing</a></li>
+            <li><a href="/docs/demo.html">Demo showcase</a></li>
             <li><a href="/auth/login">Sign up free</a></li>
           </ul>
         </div>
@@ -187,6 +189,7 @@ Sunset: Wed, 01 Jan 2026 00:00:00 GMT
             <li><a href="/docs/">All documentation</a></li>
             <li><a href="/docs/deployment.html">Deployment</a></li>
             <li><a href="/docs/roadmap.html">Roadmap</a></li>
+            <li><a href="/docs/changelog.html">Changelog</a></li>
             <li><a href="/dashboard">Dashboard</a></li>
           </ul>
         </div>
@@ -200,7 +203,7 @@ Sunset: Wed, 01 Jan 2026 00:00:00 GMT
       </div>
       <div class="footer-base">
         <p>PlayPulse &mdash; Google Play reviews, ratings and listings as an API. Hear every review.</p>
-        <p>Independent project; not affiliated with Google. <a href="https://github.com/srikanthlogic/google-play-api">github.com/srikanthlogic/google-play-api</a></p>
+        <p>Independent project; not affiliated with Google. <a href="https://github.com/srikanthlogic/PlayPulse">github.com/srikanthlogic/PlayPulse</a></p>
       </div>
     </div>
   </footer>

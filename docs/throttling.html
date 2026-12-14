@@ -127,6 +127,17 @@ Content-Type: application/problem+json
   "detail": "The upstream service did not respond within the timeout budget"
 }</code></pre>
 
+    <h2>Performance</h2>
+    <p>Measured against the v2 verification deployment (256MB shared CPU; full tables in the repo's perf probe output):</p>
+    <ul>
+      <li>Cache-warm detail/review calls: ~330&ndash;370ms end-to-end; cold misses mostly 500&ndash;1000ms (one 7.2s upstream outlier observed). Cache TTLs: app 15m, reviews 5m, lists/search/similar 30m (<code>CACHE_TTL_*_MS</code> env).</li>
+      <li>Streaming export: ~640 rows/s at the scraper's default 150-row fetch size; TTFB ~0.5s. <code>EXPORT_PAGE_SIZE</code> (default 500) trades upstream round trips against per-page memory — raise it for bulk jobs, lower it on constrained boxes.</li>
+      <li>Auth: scrypt verification runs async off the event loop, and successful verifications are cached per machine (default 30s, <code>GPLAY_KEY_VERIFY_CACHE_TTL_MS</code>) so keyed traffic doesn't pay KDF + DB lookup per request.</li>
+      <li>Compression measured live: +14% export throughput (974 → 1,114 rows/s), neutral elsewhere — now on by default (<code>PERF_COMPRESSION=off</code> to opt out on CPU-starved boxes).</li>
+      <li>Every JSON response carries <code>Server-Timing</code> (cache outcome HIT/MISS/STALE plus upstream fetch duration on misses), and request logs include the same breakdown — use them to tell CDN-style cache wins from upstream latency before tuning anything. Measured live: warm HITs are ~4ms server-side (client-observed ~300ms is WAN/TLS), misses are upstream-dominated (~400ms), and availability (10 parallel probes) ~1.2s. Export page-size A/B: 500 rows/fetch beat 1,500 (773 vs 725 rows/s, better TTFB) — 500 stays the default.</li>
+      <li>Every response carries <code>X-Request-Id</code>; with <code>LOGGING</code> on, request logs include duration, actual credits charged, and caller org/key ids for joining client telemetry to server logs.</li>
+    </ul>
+
     <h2>Operational notes</h2>
     <ul>
       <li>Limits are per-IP. Behind the Fly.io proxy the app trusts the proxy (<code>trust proxy</code>), so the client IP is used.</li>
@@ -144,6 +155,7 @@ Content-Type: application/problem+json
             <li><a href="/">What it does</a></li>
             <li><a href="/docs/business.html">For business</a></li>
             <li><a href="/docs/pricing.html">Pricing</a></li>
+            <li><a href="/docs/demo.html">Demo showcase</a></li>
             <li><a href="/auth/login">Sign up free</a></li>
           </ul>
         </div>
@@ -163,6 +175,7 @@ Content-Type: application/problem+json
             <li><a href="/docs/">All documentation</a></li>
             <li><a href="/docs/deployment.html">Deployment</a></li>
             <li><a href="/docs/roadmap.html">Roadmap</a></li>
+            <li><a href="/docs/changelog.html">Changelog</a></li>
             <li><a href="/dashboard">Dashboard</a></li>
           </ul>
         </div>
@@ -176,7 +189,7 @@ Content-Type: application/problem+json
       </div>
       <div class="footer-base">
         <p>PlayPulse &mdash; Google Play reviews, ratings and listings as an API. Hear every review.</p>
-        <p>Independent project; not affiliated with Google. <a href="https://github.com/srikanthlogic/google-play-api">github.com/srikanthlogic/google-play-api</a></p>
+        <p>Independent project; not affiliated with Google. <a href="https://github.com/srikanthlogic/PlayPulse">github.com/srikanthlogic/PlayPulse</a></p>
       </div>
     </div>
   </footer>
