@@ -72,6 +72,74 @@ test('#225 API docs scope validators and exempt streaming export', () => {
   assert.match(text, /streams\s+NDJSON\/CSV/i);
   assert.match(text, /\bexempt\b/i);
 });
+
+// ─── #155: secrets inventory + rotation runbook ──────────────────────────────
+
+const secretsSection = (html) => {
+  const match = html.match(/<h2[^>]*id="secrets"[^>]*>[\s\S]*?(?=<h2\b|$)/i);
+  assert.ok(match, 'deployment.html must have a "Secrets inventory & rotation" section (#155)');
+  return match[0];
+};
+
+test('#155 secrets inventory names every deployment secret and how it rotates', () => {
+  const text = asText(secretsSection(readDoc('deployment.html')));
+
+  for (const secret of [
+    'DATABASE_URL', 'GPLAY_ADMIN_TOKEN', 'GPLAY_IP_SALT',
+    'WORKOS_API_KEY', 'WORKOS_CLIENT_ID', 'WORKOS_COOKIE_PASSWORD',
+    'WORKOS_WEBHOOK_SECRET', 'XLM_ADDRESS'
+  ]) {
+    assert.ok(text.includes(secret), `secrets inventory must list ${secret}`);
+  }
+  // Secrets live in Fly secrets, never the repo; .env.sample is placeholders only.
+  assert.match(text, /flyctl secrets/i);
+  assert.match(text, /never in the repository/i);
+  assert.match(text, /flyctl secrets set/);
+  // Blast radius is part of the contract, not an afterthought.
+  assert.match(text, /What breaks during rotation/i);
+});
+
+test('#155 .env.sample carries placeholders only for secret-named keys', () => {
+  const sample = readFileSync(new URL('../.env.sample', import.meta.url), 'utf8');
+  const secretKey = /(TOKEN|SALT|PASSWORD|SECRET|API_KEY|DATABASE_URL|XLM_ADDRESS)/;
+  let seen = 0;
+  for (const line of sample.split('\n')) {
+    const match = line.match(/^(?:export\s+)?([A-Z_0-9]+)=(.*)$/);
+    if (!match || !secretKey.test(match[1])) continue;
+    seen += 1;
+    const value = match[2].trim().replace(/^["']|["']$/g, '');
+    const placeholder = value === '' || value === 'change-me' || value.includes('user:password');
+    assert.ok(placeholder, `.env.sample must not embed a real value for ${match[1]}: ${value}`);
+  }
+  assert.ok(seen >= 6, 'expected the sample to declare the secret keys as placeholders');
+});
+
+// ─── #259: log retention decision + triage runbook ───────────────────────────
+
+test('#259 deployment docs record the log sink, retention and triage queries', () => {
+  const html = readDoc('deployment.html');
+  const match = html.match(/<h2[^>]*id="logs"[^>]*>[\s\S]*?(?=<h2\b|$)/i);
+  assert.ok(match, 'deployment.html must have a Logs retention & triage section (#259)');
+  const text = asText(match[0]);
+
+  // Decision: sink, retention floor and cost basis are recorded.
+  assert.match(text, /Axiom/i);
+  assert.match(text, /30 days/);
+  assert.match(text, /\$0\/month at current volume/);
+  // Drain is reproducible from the runbook; credentials stay in Fly secrets.
+  assert.match(text, /fly-log-shipper/);
+  assert.match(text, /AXIOM_TOKEN/);
+  assert.match(text, /Fly secrets/);
+  // Triage: correlate by requestId, then org/key/status/upstreamMs.
+  for (const field of ['requestId', 'orgId', 'keyId', 'statusCode', 'upstreamMs']) {
+    assert.ok(text.includes(field), `triage runbook must query by ${field}`);
+  }
+  // Redaction is pinned to the logger config + test, and the live synthetic-504
+  // check is explicitly operator-only (not silently skipped).
+  assert.match(text, /REDACT_PATHS/);
+  assert.match(text, /operator-only/i);
+});
+
 // ─── #260: TECHNICAL_DEBT.md is a live index, not prose archaeology ──────────
 
 test('#260 TECHNICAL_DEBT.md indexes open debt by live issue and stays grep-clean', () => {
