@@ -140,6 +140,60 @@ test('#155 .env.sample carries placeholders only for secret-named keys', () => {
   assert.ok(seen >= 6, 'expected the sample to declare the secret keys as placeholders');
 });
 
+// ─── #293: pinned auth/storage per Fly app + secrets runbook ────────────────
+
+const readRepoFile = (name) => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
+const tomlPin = (text, key, value) => new RegExp(`^\\s*${key}\\s*=\\s*"${value}"\\s*$`, 'm').test(text);
+
+test('#293 every Fly config pins non-secret storage and auth mode', () => {
+  for (const file of ['fly.production.toml', 'fly.staging.toml']) {
+    const toml = readRepoFile(file);
+    assert.ok(tomlPin(toml, 'GPLAY_STORE', 'postgres'), `${file} must pin GPLAY_STORE = "postgres"`);
+    assert.ok(tomlPin(toml, 'GPLAY_AUTH_MODE', 'required'), `${file} must pin GPLAY_AUTH_MODE = "required"`);
+  }
+
+  // The v2 verification instance keeps the anonymous trial (rate limit disabled).
+  const v2 = readRepoFile('fly.v2dev.toml');
+  assert.ok(tomlPin(v2, 'GPLAY_STORE', 'postgres'), 'fly.v2dev.toml must pin GPLAY_STORE = "postgres"');
+  assert.ok(tomlPin(v2, 'GPLAY_AUTH_MODE', 'optional'), 'fly.v2dev.toml must pin GPLAY_AUTH_MODE = "optional"');
+
+  // Bare fly.toml (manual dev deploy to gplayapidev) stays consistent with staging.
+  const dev = readRepoFile('fly.toml');
+  assert.ok(tomlPin(dev, 'GPLAY_STORE', 'postgres'), 'fly.toml must pin GPLAY_STORE = "postgres"');
+  assert.ok(tomlPin(dev, 'GPLAY_AUTH_MODE', 'required'), 'fly.toml must pin GPLAY_AUTH_MODE = "required"');
+});
+
+test('#293 .env.sample declares the admin token placeholder', () => {
+  const sample = readRepoFile('.env.sample');
+  assert.match(sample, /^export\s+GPLAY_ADMIN_TOKEN=\s*$/m, '.env.sample must declare GPLAY_ADMIN_TOKEN as an empty placeholder');
+});
+
+test('#293 deployment docs carry per-app secrets recipes and live verification checklist', () => {
+  const html = readDoc('deployment.html');
+  const section = html.match(/<h3[^>]*id="per-app-auth"[^>]*>[\s\S]*?(?=<h3[^>]*id="egress-pool")/i);
+  assert.ok(section, 'deployment.html must have a Per-app auth configuration section');
+  const text = asText(section[0]);
+
+  for (const app of ['googleplayapi', 'gplayapidev', 'gplayapiv2']) {
+    assert.ok(text.includes(app), `per-app auth section must cover ${app}`);
+  }
+  assert.match(text, /flyctl secrets set -a googleplayapi/);
+  assert.match(text, /flyctl secrets list/);
+  assert.match(text, /\/v2\/readyz/);
+  assert.match(text, /\b401\b/);
+  assert.match(text, /\brequired\b/);
+  assert.match(text, /\boptional\b/);
+  for (const secret of [
+    'DATABASE_URL', 'GPLAY_IP_SALT', 'WORKOS_API_KEY', 'WORKOS_CLIENT_ID',
+    'WORKOS_COOKIE_PASSWORD', 'WORKOS_WEBHOOK_SECRET', 'GPLAY_ADMIN_TOKEN', 'XLM_ADDRESS'
+  ]) {
+    assert.ok(text.includes(secret), `per-app auth section must list secret ${secret}`);
+  }
+  assert.match(text, /operator-only/i, 'live verification must be marked operator-only until executed');
+  assert.match(text, /auth\/login/, 'checklist must verify the WorkOS login redirect');
+  assert.match(text, /\/v2\/admin\/health/, 'checklist must verify the admin gate');
+});
+
 // ─── #259: log retention decision + triage runbook ───────────────────────────
 
 test('#259 deployment docs record the log sink, retention and triage queries', () => {
