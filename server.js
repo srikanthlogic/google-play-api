@@ -10,16 +10,17 @@ import crypto from 'node:crypto';
 import fs from 'fs';
 import morgan from 'morgan';
 import cors from 'cors';
-import rateLimit from 'express-rate-limit';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 
 import { authenticate, ipSaltIssue } from './lib/middleware/auth.js';
 import { chargeCredits } from './lib/middleware/credits.js';
-import { corsOptions } from './lib/cors.js';
+import { corsOptionsForRequest } from './lib/cors.js';
 import { getStore } from './lib/store/index.js';
 import { startRefillScheduler } from './lib/refillScheduler.js';
 import { createAuthRouter, createWebhookRouter, dashboardSession } from './lib/workosRoutes.js';
 import logger from './lib/logger.js';
 import { getErrorStatusCode, problemDetails } from './lib/errors.js';
+import { statusJsonHandler, statusPageHandler } from './lib/status.js';
 
 const app = Express();
 const port = process.env.PORT || 3000;
@@ -37,7 +38,9 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(cors(corsOptions));
+// G2 (#266): wildcard on the public surface, narrowed origins on the
+// authenticated surfaces (/v2/me, /v2/admin) — see lib/cors.js.
+app.use((req, res, next) => cors(corsOptionsForRequest(req))(req, res, next));
 
 // Compression default-on after live A/B (exports +14% rows/s, neutral
 // elsewhere — see docs/throttling Performance). Opt out with
@@ -154,6 +157,12 @@ app.get('/v2/readyz', async function (req, res, _next) {
   }
 });
 
+// G4 (#153): public status surface, backed by the C5 upstream probe. Mounted
+// before customer auth/metering on purpose — a status page must answer while
+// the rest of the system is degraded.
+app.get('/status', statusPageHandler);
+app.get('/status.json', statusJsonHandler);
+
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument, options));
 app.use('/api/', (req, res, next) => {
   res.set('Deprecation', 'true');
@@ -166,7 +175,9 @@ const v2Limiter = rateLimit({
   limit: (req) => (req.auth?.planLimits?.rpm || 60),
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  keyGenerator: (req) => (req.auth?.keyId ? `key:${req.auth.keyId}` : `ip:${req.ip}`),
+  // express-rate-limit v8: fall back through ipKeyGenerator so IPv6
+  // clients are bucketed by subnet, not full address (ERR_ERL_KEY_GEN_IPV6).
+  keyGenerator: (req) => (req.auth?.keyId ? `key:${req.auth.keyId}` : `ip:${ipKeyGenerator(req)}`),
   handler: (req, res) => {
     const reset = req.rateLimit?.resetTime ? Math.ceil((req.rateLimit.resetTime - Date.now()) / 1000) : 60;
     res.set('Retry-After', String(Math.max(reset, 1)));
