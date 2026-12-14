@@ -1,389 +1,44 @@
-# Technical Debt Assessment & Remediation Plan
-
-## Executive Summary
-
-This document identifies technical debt in the Google Play API project and provides a prioritized plan to address it. The debt spans security vulnerabilities, outdated dependencies, code quality issues, and architectural concerns.
-
-**Last Updated:** 2026-02-11  
-**Status:** Phase 1 partially completed - Critical bugs fixed, security audit pending
-
----
-
-## Current Status Overview
-
-| Category | Items | Completed | Pending |
-|----------|-------|-----------|---------|
-| Critical Bugs | 2 | 2 | 0 |
-| Security | 4 | 0 | 4 |
-| Code Quality | 6 | 1 | 5 |
-| Architecture | 4 | 0 | 4 |
-| Testing | 3 | 2 | 1 |
-| **Total** | **19** | **5** | **14** |
-
----
-
-## 1. Critical Debt (Address Immediately)
-
-### 1.0 Critical Bugs Fixed (2026-02-11)
-**Status: COMPLETED**
-
-#### Bug 1: Privacy Filter Not Working
-**Issue:** `userImage` field was not being filtered when `userdata=false` query parameter was used in reviews endpoint.
-
-**Root Cause:** Code used `_userImage` (with underscore) in destructuring pattern, but actual field from google-play-scraper is `userImage` (no underscore).
-
-**Fix:** Changed line 198 in `lib/index.js`:
-```javascript
-// Before (broken):
-const { userName, _userImage, replyText, _url, ...rest } = review;
-
-// After (fixed):
-const { userName, userImage, replyText, _url, ...rest } = review;
-```
-
-**Impact:** Privacy mode now correctly filters user images as intended.
-
-#### Bug 2: Test Runner ECONNREFUSED
-**Issue:** Tests failed with `connect ECONNREFUSED 127.0.0.1:3000` because server was not running.
-
-**Fix:** Modified `test.js` to:
-- Automatically start server before tests
-- Wait for server to be ready (health check)
-- Run Newman collections
-- Shut down server after tests complete
-
-**Impact:** Tests can now run standalone with `npm test`.
-
-### 1.1 Security Vulnerabilities
-**Severity: HIGH | Effort: LOW | Status: RESOLVED (2026-08-16)**
-
-| Package | Severity | Issue | Resolution |
-|---------|----------|-------|------------|
-| body-parser | HIGH | qs vulnerability | Fixed via Express 4.22.1+ (body-parser 1.20.6) |
-| newman | HIGH | Via lodash dependency | Removed — replaced by @usebruno/cli |
-| lodash | MODERATE | Prototype pollution | Transitive via bruno/express-validator; no direct dep |
-| jose | MODERATE | Resource exhaustion | Removed with newman |
-
-**Production audit:** `npm audit --omit=dev --audit-level=high` → 0 vulnerabilities.
-**CI gate:** `deploy-v2dev.yml` runs `npm audit --omit=dev --audit-level=high` on every PR and push.
-**Dev-only findings:** @usebruno/cli transitive deps (axios, nanoid, uuid) — not shipped in Docker image (`npm ci --only=production`).
-
-### 1.2 Missing Input Validation
-**Severity: HIGH | Effort: MEDIUM | Status: PARTIALLY COMPLETED**
-
-✅ **Completed (2026-02-11):**
-- Added basic express-validator validation for query parameters in `lib/index.js`
-- Validation for `q`, `num`, `start`, `suggest`, `appId`, `sort`, `userdata`, `replies`, `category`, `collection` parameters
-- Centralized error handling with `handleValidationErrors` middleware
-
-**Remaining:**
-- More comprehensive validation rules
-- Custom validation error messages
-- Sanitization of inputs
-
-**Risks:**
-- Injection attacks
-- Unexpected errors
-- Invalid data passing to google-play-scraper
-
-**Solution:** Continue enhancing express-validator rules
-
----
-
-## 2. High Priority Debt (Address Within 2 Weeks)
-
-### 2.1 Outdated Core Dependencies
-**Severity: HIGH | Effort: MEDIUM**
-
-| Package | Current | Latest | Breaking Changes |
-|---------|---------|--------|------------------|
-| express | 4.22.1 | 5.2.1 | Yes - requires testing |
-| express-rate-limit | 7.5.1 | 8.2.1 | Yes - new API |
-| eslint | 9.17.0 | 10.0.0 | Yes - flat config |
-
-**Migration Path:**
-1. Update express-rate-limit (check middleware API changes)
-2. Test thoroughly with current test suite
-3. Update eslint configuration to flat config format
-
-### 2.2 Console Logging vs Structured Logging
-**Severity: MEDIUM | Effort: LOW**
-
-Found 6 console.log/error statements across the codebase:
-- `server.js:60, 86, 97`
-- `lib/index.js:18`
-- `test.js:24, 26`
-
-**Solution:** Replace with structured logger (pino/winston)
-```javascript
-// Instead of:
-console.log('Logging is enabled');
-
-// Use:
-logger.info('Server configuration', { logging: true });
-```
-
-### 2.3 Monolithic Route Handler
-**Severity: MEDIUM | Effort: MEDIUM**
-
-`lib/index.js` is 269 lines with all routes in one file. No separation of:
-- Route definitions
-- Business logic (controllers)
-- Data transformation
-
-**Recommended Structure:**
-```
-lib/
-├── routes/
-│   ├── apps.js
-│   ├── developers.js
-│   ├── categories.js
-│   └── collections.js
-├── controllers/
-│   ├── appController.js
-│   └── developerController.js
-├── middleware/
-│   ├── errorHandler.js
-│   ├── validator.js
-│   └── logger.js
-└── utils/
-    ├── urlBuilder.js
-    └── transformers.js
-```
-
----
-
-## 3. Medium Priority Debt (Address Within 1 Month)
-
-### 3.1 Async/Await Modernization
-**Severity: MEDIUM | Effort: MEDIUM**
-
-Current pattern uses `.then().catch()` chains:
-```javascript
-// Current (harder to read, error-prone)
-gplay.search(opts)
-  .then((apps) => apps.map(cleanUrls(req)))
-  .then(toList)
-  .then(res.json.bind(res))
-  .catch(next);
-```
-
-**Modernize to:**
-```javascript
-// Modern (cleaner, better error handling)
-try {
-  const apps = await gplay.search(opts);
-  const cleanedApps = apps.map(cleanUrls(req));
-  res.json(toList(cleanedApps));
-} catch (error) {
-  next(error);
-}
-```
-
-### 3.2 ESLint Configuration Legacy Format
-**Severity: MEDIUM | Effort: LOW**
-
-Current `.eslintrc` uses deprecated format. ESLint 9+ uses flat config (`eslint.config.js`).
-
-**Migration:**
-```javascript
-// eslint.config.js
-import js from '@eslint/js';
-import semistandard from 'eslint-config-semistandard';
-
-export default [
-  js.configs.recommended,
-  semistandard,
-  {
-    rules: {
-      'no-unused-vars': ['error', { vars: 'all', args: 'after-used' }]
-    }
-  }
-];
-```
-
-### 3.3 Inconsistent Code Style
-**Severity: LOW | Effort: LOW**
-
-Mixed patterns found:
-- Function declarations vs arrow functions
-- Double quotes in some strings (should be single)
-- Missing trailing commas
-
-**Solution:** Add pre-commit hooks (husky + lint-staged)
-
-### 3.4 Error Handling Improvements
-**Severity: MEDIUM | Effort: LOW**
-
-Current error handler in `lib/index.js`:
-```javascript
-function errorHandler (err, req, res, next) {
-  if (!res.headersSent) {
-    const status = err.message === "App not found (404)" ? 404 : 400;
-    res.status(status).json({ error: status === 404 ? "App not found" : "Bad Request", message: err.message, url: req.url });
-  }
-  next(err);
-}
-```
-
-**Issues:**
-- String comparison for error types is brittle
-- No error categorization
-- Missing request ID for tracing
-
----
-
-## 4. Low Priority Debt (Address When Convenient)
-
-### 4.1 Missing Development Tooling
-**Severity: LOW | Effort: LOW**
-
-Add to devDependencies:
-- `nodemon` - Auto-restart on changes
-- `eslint-plugin-security` - Security linting
-- `@types/express` - TypeScript definitions (even for JS projects)
-
-### 4.2 Test Coverage Gap
-**Severity: MEDIUM | Effort: HIGH | Status: PARTIALLY COMPLETED**
-
-✅ **Completed (2026-02-11):**
-- Fixed all 5 failing assertions (3 privacy-related + 2 DataSafety data changes)
-- All 99 assertions now passing (100% success rate)
-- Test runner now auto-starts/stops server
-- Updated Postman collection for current Google Play data format
-
-**Current Test Coverage:**
-| Suite | Requests | Assertions | Pass Rate |
-|-------|----------|------------|-----------|
-| GPlayAPIUnitTests | 5 | 28 | 100% |
-| GooglePlayAPI | 12 | 71 | 100% |
-| **Total** | **17** | **99** | **100%** |
-
-**Remaining:**
-- Add Jest unit tests for:
-  - URL builder functions (`lib/urlUtils.js`)
-  - Data transformers
-  - Error handlers
-  - Input validators
-- Add mocking for google-play-scraper
-- Add code coverage reporting (nyc/istanbul)
-
-### 4.3 Missing Documentation
-**Severity: LOW | Effort: MEDIUM**
-
-- No JSDoc comments on functions
-- No architecture decision records (ADRs)
-- No API versioning strategy
-
-### 4.4 Hardcoded Configuration
-**Severity: LOW | Effort: LOW**
-
-Found in code:
-```javascript
-const num = parseInt(req.query.num || '60');  // Magic number
-const start = parseInt(req.query.start || '0');
-if (start + num <= 500) {  // Magic number
-```
-
-**Solution:** Move to config/constants file
-
----
-
-## Remediation Schedule
-
-### Phase 1: Security & Stability (Week 1) - IN PROGRESS
-- [x] ~~Fix critical privacy bug (userImage filtering)~~ ✅ 2026-02-11
-- [x] ~~Fix test runner (auto-start/stop server)~~ ✅ 2026-02-11
-- [x] ~~Add basic request validation middleware~~ ✅ 2026-02-11
-- [ ] Run `npm audit fix` to address vulnerabilities
-- [ ] Update newman to 6.2.2
-- [ ] Add structured logging (pino implemented, needs cleanup)
-
-### Phase 2: Modernization (Weeks 2-3)
-- [ ] Migrate to ESLint flat config
-- [ ] Update express-rate-limit with API changes
-- [ ] Add pre-commit hooks (husky + lint-staged)
-- [ ] Refactor: Extract URL builder utilities
-
-### Phase 3: Architecture Improvements (Weeks 4-6)
-- [ ] Split routes into separate files
-- [ ] Create controller layer
-- [ ] Add error categorization
-- [ ] Add request ID middleware
-
-### Phase 4: Testing & Documentation (Weeks 7-8)
-- [x] ~~Fix all failing tests~~ ✅ 2026-02-11
-- [x] ~~Update test documentation~~ ✅ 2026-02-11
-- [ ] Add Jest testing framework
-- [ ] Write unit tests for utilities
-- [ ] Add JSDoc comments
-- [ ] Document API versioning strategy
-
----
-
-## Quick Wins (Can be done today)
-
-1. **Fix security vulnerabilities:**
-   ```bash
-   npm audit fix
-   ```
-
-2. **Update patch versions:**
-   ```bash
-   npm update
-   ```
-
-3. **Add nodemon for development:**
-   ```bash
-   npm install --save-dev nodemon
-   ```
-   Add to package.json scripts:
-   ```json
-   "dev": "nodemon server.js"
-   ```
-
-4. **Add .nvmrc file:**
-   ```
-   22
-   ```
-
----
-
-## Success Metrics
-
-### Current Progress (2026-02-11)
-- [x] **All tests passing** - 99/99 assertions (100%)
-- [x] **Critical bugs fixed** - Privacy filter + test runner
-- [x] **Basic input validation** - express-validator implemented
-- [ ] Zero high/critical security vulnerabilities (`npm audit`)
-- [ ] All dependencies within 1 major version of latest
-- [ ] ESLint passes with zero warnings
-- [ ] Code coverage > 70%
-- [ ] Routes organized by domain
-- [ ] Structured logging in place
-
-### Target State
-After full debt remediation:
-- [ ] Zero high/critical security vulnerabilities (`npm audit`)
-- [ ] All dependencies within 1 major version of latest
-- [ ] ESLint passes with zero warnings
-- [ ] Code coverage > 70%
-- [ ] Routes organized by domain
-- [ ] Structured logging in place
-
----
-
-## Risks & Mitigation
-
-| Risk | Impact | Mitigation |
-|------|--------|------------|
-| Breaking changes in express 5 | HIGH | Test thoroughly in staging |
-| google-play-scraper API changes | MEDIUM | Pin version, test before update |
-| Time investment | MEDIUM | Prioritize by severity, do incrementally |
-| Test suite gaps | HIGH | Add tests before major refactoring |
-
----
-
-*Assessment completed: 2026-02-10*  
-*Last updated: 2026-02-11*  
-*Next review: After Phase 1 completion*
+# Technical debt — live index
+
+**Last reconciled:** 2026-12-14 (rewrite, [#260](https://github.com/srikanthlogic/PlayPulse/issues/260)).
+This file is an **index, not an essay**. Open rows link to the live issue that
+owns them; closed rows keep the resolving issue/commit so the archaeology is one
+click away. If a row here and the issue disagree, the issue wins — fix this
+file in the same PR.
+
+Cross-checked against [`v2-plan/SAAS-LADDER.md`](v2-plan/SAAS-LADDER.md): R0's
+gate requires this index to stay true, and R4's leftovers live in the open table
+below. The previous version (2026-02-11) is superseded; its 14 "pending"
+items are resolved in the closed table or moved to live issues. Keep
+`git grep` for removed package names clean — the old Postman-based E2E runner
+and the never-adopted metrics-endpoint idea must not come back as prose.
+
+## Open
+
+| Item | Issue | Why it is debt | Next step |
+| --- | --- | --- | --- |
+| Dependency majors: **express 5**, **express-rate-limit 8**, **eslint 10** (pins: `express ^4.22.1`, `express-rate-limit ^7.4.1`, `eslint ^9.17.0`) | [#263](https://github.com/srikanthlogic/PlayPulse/issues/263) | Each major lands breaking behaviour; staying behind lets the gap widen until the jump is unreviewable. | One bump at a time behind the full gate (`npx eslint .`, `npm audit --omit=dev --audit-level=high`, `npm test`, `npm run generateoas`), with a behaviour-diff note per bump. |
+| Split **`lib/index.js`** (838 lines, every REST route + shared helpers) | [#264](https://github.com/srikanthlogic/PlayPulse/issues/264) | One file owns both mounts (`/api`, `/v2`), validation order, error semantics and the `req.baseUrl` branching — blast radius for any route change. | Extract per-resource handlers to `lib/routes/*.js`; paths, validation order and problem+json output unchanged; contract tests untouched. |
+| Test-coverage gaps: modules with no dedicated unit suite (`apiKeyGen`, `gplayClient`, `health` direct, `plans`, `provision`, `refillScheduler`, `reviewUtils`, `workosRoutes`, `graphql/{cost,depthLimit,ide}`, `store/postgres`, `middleware/etag`) | [#265](https://github.com/srikanthlogic/PlayPulse/issues/265) | These are covered only indirectly (or via E2E), so refactors there are riskier than elsewhere. | Add unit suites module by module; trend `npm run test:coverage` (c8) per PR. |
+| R4 leftovers (SAAS-LADDER): **C3 egress pool in production**, **C5 drift alerts to a human-read channel**, **G2 CORS narrowed** for authenticated surfaces | [#266](https://github.com/srikanthlogic/PlayPulse/issues/266) | R4 gate (30d breaker stale-serve <1%, flat p95) cannot be proven with the current single-egress, log-only alerter. | Land behind the R4 gate; G3 secrets ([#155](https://github.com/srikanthlogic/PlayPulse/issues/155)), G4 status page ([#153](https://github.com/srikanthlogic/PlayPulse/issues/153)) and F3 ETag ([#218](https://github.com/srikanthlogic/PlayPulse/issues/218)) already shipped. |
+| `scripts/*` still use `console.*` for CLI output | — (by design) | Human-facing CLI tools; runtime code (`lib/`, `server.js`) is pino-only and grep-clean. Listed here so nobody "fixes" it blindly. | If scripts ever run as services, route them through `lib/logger.js` then. |
+
+## Closed (2026-02-11 draft → resolved)
+
+| Was | Resolved by |
+| --- | --- |
+| Privacy filter broken (`_userImage` typo let `userImage` through) | [#40](https://github.com/srikanthlogic/PlayPulse/pull/40) — identity fields stripped unless `?userdata=true` (`lib/reviewUtils.js`) |
+| ESLint legacy (`.eslintrc`) config | Flat config `eslint.config.js`; `npx eslint .` is the CI gate |
+| Tests could not run standalone; E2E via the old Postman runner | `npm test` = unit suites (`node --test`, module-mocked) + Bruno collections (`bruno/`); CI `validate.yml` runs both from a clean checkout |
+| Ad-hoc `console.*` logging, no redaction | Pino structured JSON (`lib/logger.js`) with `REDACT_PATHS` censoring `authorization`/`x-api-key`/`cookie`; pinned by `test/logger.test.js` ([#259](https://github.com/srikanthlogic/PlayPulse/issues/259)) |
+| Missing input validation | express-validator chains + `/v2` query whitelist (400 problem+json) + zod response validation (`lib/schemas.js`, `lib/fields.js`) |
+| Inconsistent error shapes | RFC 9457 `application/problem+json` everywhere (`lib/errors.js`); v1 keeps its legacy shape behind `Deprecation`/`Sunset` |
+| `npm audit` gate broken (retired registry endpoint under npm ≤10) | npm 11 installed before the audit step ([R0](v2-plan/SAAS-LADDER.md), [#203](https://github.com/srikanthlogic/PlayPulse/issues/203)) |
+| `zod` < 4.6.6 (memory-exhaustion DoS advisory) | `zod ^4.6.7` (R0 status 2026-12-02) |
+| 4xx logged at `error` level (false HIGH 5xx incidents) | 4xx at `warn`, 5xx at `error` ([#211](https://github.com/srikanthlogic/PlayPulse/issues/211)) |
+| Node 22 base image | Node 26 base image ([#144](https://github.com/srikanthlogic/PlayPulse/issues/144), R0) |
+| HTTP-client debt / native `fetch` question | No HTTP-client dependency in runtime deps; server calls go through SDKs (`@workos-inc/node`), `pg`, and the scraper. Scripts use native `fetch` (e.g. Horizon in `scripts/xlm-watch.mjs`). |
+| Metrics-endpoint idea | Dropped. Health is `GET /v2/health` (operator) + `GET /status` (public, [#153](https://github.com/srikanthlogic/PlayPulse/issues/153)); no metrics library. |
+| Hardcoded configuration | Env-driven (`server.js`, `lib/constants.js`); `.env.sample` placeholders enforced by test ([#155](https://github.com/srikanthlogic/PlayPulse/issues/155)) |
+| Async/await "modernization" | Moot: route handlers deliberately use the uniform `.then(...)` pipeline (`toList` → validate → `res.json`); rewriting for style alone is churn, not debt |
+| R0 gate itself | Green: audit-high exits 0, flat ESLint, standalone `npm test` (see `validate.yml`) |

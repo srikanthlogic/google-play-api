@@ -21,6 +21,7 @@ The API is served under two base paths:
 - **Categories & Collections**: Browse apps by category or collection (top free, trending, etc.)
 - **Data Safety & Permissions**: Access app data safety information and required permissions
 - **Similar Apps**: Discover apps similar to a specific application
+- **Accounts & credits**: WorkOS signup, dashboard, API keys with rotation and expiry, weekly free credits, usage/usage-CSV, and XLM top-ups — all scoped per org, with the ledger as the source of truth
 - **v2 capabilities**: Cursor-based pagination, streaming reviews export (NDJSON/CSV), app history snapshots with field-level change detection, batch details, and a live upstream health endpoint
 - **GraphQL**: the full v2 read surface at `POST /v2/graphql` with a built-in GraphiQL IDE, exact field selection, and error extensions mirroring the REST problem taxonomy
 - **Contract-tested responses**: Every v2 response is validated against zod schemas; OpenAPI 3.1 spec is generated from those same schemas
