@@ -77,6 +77,9 @@ test('dashboardPageHandler serves branded anonymous HTML with a hash-based CSP a
   assert.doesNotMatch(res.body, /id="createKey"/);
   assert.doesNotMatch(res.body, /id="usageRows"/);
   assert.doesNotMatch(res.body, /id="keyRows"/);
+  assert.doesNotMatch(res.body, /id="topupForm"/);
+  assert.doesNotMatch(res.body, /id="invoiceRows"/);
+  assert.doesNotMatch(res.body, /id="topupNotice"/);
   assert.match(res.body, /Sign-in is not configured on this deployment\./);
   assert.match(res.body, /href="\/docs\/"/);
   assert.match(res.body, /href="\/api-docs"/);
@@ -92,6 +95,7 @@ test('dashboardPageHandler anonymous state links to /auth/login when WorkOS is c
   assert.match(res.body, /href="\/auth\/login"/);
   assert.doesNotMatch(res.body, /Sign-in is not configured/);
   assert.doesNotMatch(res.body, /id="createKey"/);
+  assert.doesNotMatch(res.body, /id="topupForm"/);
 });
 
 test('dashboardPageHandler renders the account shell only for a session identity', () => {
@@ -113,6 +117,20 @@ test('dashboardPageHandler renders the account shell only for a session identity
   assert.match(res.body, /\/v2\/me\/usage/);
   assert.match(res.body, /\/v2\/me\/keys/);
   assert.match(res.body, /id="accountBody" hidden/);
+  assert.match(res.body, /id="topupForm"/);
+  assert.match(res.body, /id="topupCredits" type="number" min="1" step="1" value="5000"/);
+  assert.match(res.body, /id="invoiceRows"/);
+  assert.match(res.body, /id="topupNotice"/);
+  assert.match(res.body, /id="topupResult"/);
+  assert.match(res.body, /Create invoice/);
+  assert.match(res.body, /\/v2\/me\/topup/);
+  assert.match(res.body, /\/v2\/me\/invoices/);
+  assert.match(res.body, /navigator\.clipboard\.writeText/);
+  assert.match(res.body, /\/docs\/billing\.html/);
+  assert.match(res.body, /memo type 1/);
+  assert.match(res.body, /TOPUPS_NOT_CONFIGURED/);
+  assert.doesNotMatch(res.body, /Paid top-ups are not available yet/);
+  assert.doesNotMatch(res.body, /onclick=/i);
 });
 
 test('auth router serves the branded anonymous dashboard at /dashboard', async () => {

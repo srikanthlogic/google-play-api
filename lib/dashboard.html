@@ -25,6 +25,7 @@
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
   body {
     font-family: var(--sans);
     background: var(--paper);
@@ -123,7 +124,7 @@
   .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
   form.key-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin: 4px 0 14px; }
   form.key-form label { display: flex; flex-direction: column; gap: 5px; font-size: 14px; font-weight: 500; flex: 1 1 240px; }
-  input[type="text"] {
+  input[type="text"], input[type="number"] {
     font-family: inherit;
     font-size: 15px;
     padding: 9px 11px;
@@ -133,8 +134,27 @@
     color: var(--ink);
     width: 100%;
   }
-  input[type="text"]:focus { outline: 2px solid var(--signal); outline-offset: 1px; border-color: var(--signal); }
+  input[type="text"]:focus, input[type="number"]:focus { outline: 2px solid var(--signal); outline-offset: 1px; border-color: var(--signal); }
   .secret-wrap { background: var(--signal-soft); border: 1px solid var(--signal); border-radius: var(--radius); padding: 14px 16px; margin: 10px 0 16px; font-size: 14.5px; }
+  .small { font-size: 13.5px; }
+  .card h3 { font-size: 16px; margin: 16px 0 8px; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0 4px; flex-wrap: wrap; }
+  .section-head h3 { margin: 0; }
+  .callout { border-radius: var(--radius); padding: 14px 16px; margin: 12px 0; font-size: 14.5px; border: 1px solid var(--line); background: var(--card); }
+  .callout.warn { border-color: #b9870e; background: #f7efda; }
+  .callout strong { display: block; margin-bottom: 4px; }
+  .callout p { margin: 6px 0 0; }
+  .invoice-result { background: var(--signal-soft); border: 1px solid var(--signal); border-radius: var(--radius); padding: 14px 16px; margin: 12px 0; }
+  .invoice-result h3 { margin: 0 0 8px; }
+  .detail-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .detail-row:last-child { border-bottom: none; }
+  .detail-label { flex: 0 0 88px; font-weight: 600; font-size: 13.5px; color: var(--muted); }
+  .detail-value { flex: 1 1 220px; }
+  .status-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600; border: 1px solid var(--line); background: var(--paper-2); color: var(--ink); }
+  .status-paid { background: var(--signal-soft); border-color: var(--signal); color: var(--signal-deep); }
+  .status-pending { background: #f7efda; border-color: #b9870e; color: #6d4f06; }
+  .status-expired { background: var(--paper-2); color: var(--muted); }
+  .copy-proxy { position: fixed; top: -1000px; left: -1000px; opacity: 0; }
   .site-footer { border-top: 1px solid var(--line); margin-top: 56px; background: var(--paper-2); }
   .footer-inner { max-width: 1080px; margin: 0 auto; padding: 24px; color: var(--muted); font-size: 13.5px; display: flex; gap: 8px 24px; flex-wrap: wrap; justify-content: space-between; }
   .footer-inner p { margin: 0; }
@@ -197,10 +217,39 @@
       </table>
     </section>
 
-    <section class="card">
+    <section class="card" id="topupSection">
       <h2>Top up</h2>
-      <p class="muted">Paid top-ups are not available yet. Free accounts receive
-      5,000 credits every week (balance cap 20,000).</p>
+      <div id="topupNotice" class="callout warn" role="status" hidden>
+        <strong>Top-ups are not configured on this deployment yet.</strong>
+        <p>Free accounts still receive 5,000 credits every week (balance cap 20,000).
+        Read the <a href="/docs/billing.html">XLM top-up guide</a> for how paid top-ups work when the rail is enabled.</p>
+      </div>
+      <div id="topupFormWrap">
+        <p class="muted">Buy API credits with Stellar XLM. Requesting an invoice is free — it tells you exactly how much to send, where, and which memo to attach.</p>
+        <form id="topupForm" class="key-form">
+          <label>Credits to buy <input id="topupCredits" type="number" min="1" step="1" value="5000" inputmode="numeric" required></label>
+          <button type="submit" class="btn btn-primary">Create invoice</button>
+        </form>
+        <p class="muted small">An invoice is reused for 15 minutes and expires after 30 minutes. Payments are matched by memo, so include the memo as a <strong>text memo (memo type 1)</strong>.</p>
+      </div>
+      <div id="topupResult" class="invoice-result" hidden>
+        <h3>Payment details</h3>
+        <div id="invoiceDetails"></div>
+        <p id="invoiceReused" class="muted small" hidden></p>
+        <div class="callout warn">
+          <strong>Send the exact amount and include the memo as a text memo (memo type 1).</strong>
+          <p>Send exactly the amount of native XLM shown above to the receiving address with the memo attached. Exchanges often strip memos on withdrawal — send from a wallet you control. A partial payment is credited once the total clears. See the <a href="/docs/billing.html">XLM top-up guide</a> for overpayments, refunds and other rules.</p>
+        </div>
+      </div>
+      <div class="section-head">
+        <h3>Recent invoices</h3>
+        <button type="button" id="refreshInvoices" class="btn btn-ghost btn-small">Refresh</button>
+      </div>
+      <table>
+        <thead><tr><th>Created</th><th>Credits</th><th>Amount XLM</th><th>Status</th><th>Memo</th><th>Tx hash</th></tr></thead>
+        <tbody id="invoiceRows"></tbody>
+      </table>
+      <p id="invoiceEmpty" class="muted" hidden>No invoices yet — create one above.</p>
     </section>
   </div>
 </main>
@@ -224,7 +273,12 @@
     var res = await fetch(path, Object.assign({ credentials: 'same-origin' }, options || {}));
     if (res.status === 401) { window.location.href = '/auth/login'; throw new Error('redirecting'); }
     var body = await res.json().catch(function () { return {}; });
-    if (!res.ok) throw new Error(body.detail || ('Request failed (' + res.status + ')'));
+    if (!res.ok) {
+      var err = new Error(body.detail || ('Request failed (' + res.status + ')'));
+      err.status = res.status;
+      err.code = body.code || null;
+      throw err;
+    }
     return body;
   }
 
@@ -239,6 +293,154 @@
     button.textContent = label;
     button.addEventListener('click', handler);
     return button;
+  }
+
+  function isTopupUnconfigured(err) {
+    return !!err && (err.code === 'TOPUPS_NOT_CONFIGURED' || err.status === 503);
+  }
+
+  function showTopupUnavailable() {
+    document.getElementById('topupNotice').hidden = false;
+    document.getElementById('topupFormWrap').hidden = true;
+    document.getElementById('topupResult').hidden = true;
+  }
+
+  function formatTime(value) {
+    if (!value) return '—';
+    var date = new Date(value);
+    return Number.isNaN(date.getTime()) ? text(value) : date.toLocaleString();
+  }
+
+  function safeClass(value) {
+    return text(value).toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'unknown';
+  }
+
+  function copyText(value, button) {
+    function flash(message) {
+      var original = button.textContent;
+      button.textContent = message;
+      window.setTimeout(function () { button.textContent = original; }, 1800);
+    }
+    function fallback() {
+      var area = document.createElement('textarea');
+      area.className = 'copy-proxy';
+      area.value = value;
+      area.setAttribute('readonly', '');
+      document.body.appendChild(area);
+      area.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+      document.body.removeChild(area);
+      if (ok) {
+        flash('Copied');
+      } else {
+        window.prompt('Copy this value:', value);
+      }
+    }
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(value).then(function () { flash('Copied'); }, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  function copyButton(value, label) {
+    var button = actionButton('Copy', function () { copyText(value, button); });
+    button.setAttribute('aria-label', 'Copy ' + label);
+    return button;
+  }
+
+  function detailRow(label, display, copyValue) {
+    var row = document.createElement('div');
+    row.className = 'detail-row';
+    var labelEl = document.createElement('span');
+    labelEl.className = 'detail-label';
+    labelEl.textContent = label;
+    var valueEl = document.createElement('code');
+    valueEl.className = 'detail-value';
+    valueEl.textContent = display;
+    row.appendChild(labelEl);
+    row.appendChild(valueEl);
+    if (copyValue !== undefined && copyValue !== null) {
+      row.appendChild(copyButton(copyValue, label.toLowerCase()));
+    }
+    return row;
+  }
+
+  function renderInvoice(invoice) {
+    var payTo = invoice.payTo || {};
+    var amountXlm = text(payTo.amountXlm || invoice.amountXlm);
+    var asset = text(payTo.asset || invoice.asset || 'XLM');
+    var address = text(payTo.address || invoice.address);
+    var memo = text(payTo.memo || invoice.memo);
+    var details = document.getElementById('invoiceDetails');
+    details.replaceChildren(
+      detailRow('Amount', amountXlm + ' ' + asset, amountXlm),
+      detailRow('Asset', asset),
+      detailRow('Address', address, address),
+      detailRow('Memo', memo, memo),
+      detailRow('Expires', formatTime(invoice.expiresAt)),
+      detailRow('Invoice', text(invoice.id))
+    );
+    var reused = document.getElementById('invoiceReused');
+    if (invoice.reused) {
+      reused.textContent = 'Reused the invoice created in the last 15 minutes — same address, memo and amount.';
+      reused.hidden = false;
+    } else {
+      reused.hidden = true;
+    }
+    document.getElementById('topupResult').hidden = false;
+  }
+
+  function renderInvoices(invoices) {
+    var tbody = document.getElementById('invoiceRows');
+    tbody.replaceChildren.apply(tbody, invoices.map(function (invoice) {
+      var tr = document.createElement('tr');
+      var created = document.createElement('td');
+      created.textContent = formatTime(invoice.createdAt);
+      tr.appendChild(created);
+      var credits = document.createElement('td');
+      credits.textContent = text(invoice.credits);
+      tr.appendChild(credits);
+      var amount = document.createElement('td');
+      amount.textContent = text(invoice.amountXlm);
+      tr.appendChild(amount);
+      var status = document.createElement('td');
+      var pill = document.createElement('span');
+      pill.className = 'status-pill status-' + safeClass(invoice.status);
+      pill.textContent = text(invoice.status);
+      status.appendChild(pill);
+      tr.appendChild(status);
+      var memo = document.createElement('td');
+      var memoCode = document.createElement('code');
+      memoCode.textContent = text(invoice.memo);
+      memo.appendChild(memoCode);
+      tr.appendChild(memo);
+      var tx = document.createElement('td');
+      if (invoice.txHash) {
+        var txCode = document.createElement('code');
+        txCode.textContent = text(invoice.txHash);
+        tx.appendChild(txCode);
+      } else {
+        tx.textContent = '—';
+      }
+      tr.appendChild(tx);
+      return tr;
+    }));
+    document.getElementById('invoiceEmpty').hidden = invoices.length > 0;
+  }
+
+  async function loadInvoices() {
+    try {
+      var listed = await api('/v2/me/invoices');
+      renderInvoices(listed.invoices || []);
+    } catch (err) {
+      if (isTopupUnconfigured(err)) {
+        showTopupUnavailable();
+        return;
+      }
+      fail(err.message);
+    }
   }
 
   function showNewKey(secret, note) {
@@ -327,6 +529,7 @@
     renderUsage((await api('/v2/me/usage')).rows);
     renderKeys((await api('/v2/me/keys')).keys);
     accountBody.hidden = false;
+    await loadInvoices();
   }
 
   document.getElementById('createKey').addEventListener('submit', async function (event) {
@@ -340,6 +543,41 @@
       showNewKey(created.key, 'Copy this secret now — it is shown once:');
       await load();
     } catch (err) { fail(err.message); }
+  });
+
+  document.getElementById('topupForm').addEventListener('submit', async function (event) {
+    event.preventDefault();
+    errorBox.textContent = '';
+    var input = document.getElementById('topupCredits');
+    var credits = Number(input.value);
+    if (!Number.isInteger(credits) || credits <= 0) {
+      fail('Credits must be a positive whole number.');
+      return;
+    }
+    var button = this.querySelector('button[type="submit"]');
+    setBusy([button], true);
+    try {
+      var invoice = await api('/v2/me/topup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credits: credits })
+      });
+      renderInvoice(invoice);
+      await loadInvoices();
+    } catch (err) {
+      if (isTopupUnconfigured(err)) {
+        showTopupUnavailable();
+      } else {
+        fail(err.message);
+      }
+    } finally {
+      setBusy([button], false);
+    }
+  });
+
+  document.getElementById('refreshInvoices').addEventListener('click', function () {
+    errorBox.textContent = '';
+    loadInvoices();
   });
 
   load().catch(function (err) { if (err.message !== 'redirecting') fail(err.message); });
