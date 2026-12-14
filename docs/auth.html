@@ -135,6 +135,8 @@ X-API-Key: gpa_&lt;prefix&gt;_&lt;secret&gt;</code></pre>
       <li><code>POST /v2/me/keys</code> — create a key (body: optional <code>name</code>); the full secret is returned once. Subject to the plan key ceiling.</li>
       <li><code>DELETE /v2/me/keys/:prefix</code> — revoke one of the org's keys. Revocation takes effect on the next request (<code>403 KEY_REVOKED</code>) and frees a plan key slot. Unknown prefixes or another org's key return <code>404 KEY_NOT_FOUND</code>; an already-inactive key returns <code>409 KEY_NOT_ACTIVE</code>.</li>
       <li><code>POST /v2/me/keys/:prefix/rotate</code> — issue a replacement key while the old key keeps working through a grace window. Body is optional: <code>{"graceHours": 0..168}</code> (default 24). The replacement is named <code>&lt;old name&gt; (rotated)</code>, inherits the old key's IP allowlist, and its full secret is returned once. During grace the old key still authenticates with <code>Deprecation: true</code> / <code>Sunset</code> headers, then fails with <code>401 KEY_EXPIRED</code>. Rotating at the plan key ceiling returns <code>409 KEY_CEILING</code> without changing the old key.</li>
+      <li><code>POST /v2/me/topup</code> — free to request an XLM invoice for credits (body: positive integer <code>credits</code>); a repeated request may reuse the same pending invoice. Returns <code>503 TOPUPS_NOT_CONFIGURED</code> when <code>XLM_ADDRESS</code> is unset.</li>
+      <li><code>GET /v2/me/invoices</code> — the org's last 10 XLM invoices.</li>
     </ul>
     <p>These calls are always scoped to the caller's org server-side; the client
       cannot read or modify another org. Both a key and a dashboard session work
@@ -147,10 +149,11 @@ X-API-Key: gpa_&lt;prefix&gt;_&lt;secret&gt;</code></pre>
       still use the script:</p>
     <table>
       <tr><th>Command</th><th>Purpose</th></tr>
-      <tr><td><code>node scripts/apikey.mjs create --org acme --name ci --plan free</code></td><td>Create an org if needed, mint a key, and print the secret once.</td></tr>
-      <tr><td><code>node scripts/apikey.mjs list</code></td><td>List keys as prefix plus the last four characters.</td></tr>
-      <tr><td><code>node scripts/apikey.mjs revoke</code></td><td>Revoke a key immediately.</td></tr>
-      <tr><td><code>node scripts/apikey.mjs grant --org acme --credits 5000</code></td><td>Add credits to an org's ledger.</td></tr>
+      <tr><td><code>node scripts/apikey.mjs create --org &lt;name&gt; --name &lt;label&gt; [--plan free|pro|scale] [--credits &lt;n&gt;] [--allow-cidr &lt;cidr&gt;]...</code></td><td>Create the org if it does not exist (default plan <code>free</code>), mint a key, and print the full secret once. A new org gets its first weekly allowance unless an explicit <code>--credits</code> grant is passed; <code>--allow-cidr</code> is repeatable.</td></tr>
+      <tr><td><code>node scripts/apikey.mjs list --org &lt;name&gt;</code></td><td>List that org's keys as prefix, last four characters, status and plan.</td></tr>
+      <tr><td><code>node scripts/apikey.mjs revoke --prefix &lt;prefix&gt;</code></td><td>Revoke a key immediately.</td></tr>
+      <tr><td><code>node scripts/apikey.mjs rotate --prefix &lt;prefix&gt; [--grace-hours 0..168] [--allow-cidr &lt;cidr&gt;]...</code></td><td>Issue a replacement key and print the new secret once. The old key keeps working for the grace window (default 24 h); <code>--allow-cidr</code> overrides the inherited IP allowlist only when passed.</td></tr>
+      <tr><td><code>node scripts/apikey.mjs grant --org &lt;name&gt; --credits &lt;n&gt; [--note &lt;text&gt;]</code></td><td>Add credits to an org's ledger (audited; optional note).</td></tr>
     </table>
     <p>Paid top-ups run over Stellar/XLM (see
       <a href="/docs/billing.html">Billing</a>); card checkout via Stripe is
