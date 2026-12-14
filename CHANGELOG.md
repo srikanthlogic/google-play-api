@@ -1,5 +1,95 @@
 # Changelog
 
+## PlayPulse v0.0.2 — operability & trust (2026-12-14)
+
+0.0.2 makes what is already live observable and honest, and folds in the
+late scraper-param exposure (#280). Every entry below is traceable to the
+milestone issue that shipped it; live verification against `gplayapiv2` is
+recorded on [#262](https://github.com/srikanthlogic/PlayPulse/issues/262) at
+deploy time.
+
+### Added
+
+- **Public status page (#153)** — `GET /status` and `GET /status.json` render
+  the same live upstream probe the operator console uses: overall status,
+  API + upstream-scraper components, an optional `STATUS_INCIDENT` note.
+  200 operational / 503 degraded; probe memoised 15 s so the page cannot
+  become an upstream load generator. Mounted before auth/metering.
+- **History cold-start seeding (#258)** — the first `history`/`changes` read
+  for an app+locale with no snapshots seeds one baseline through the shared
+  resilience path; v2 responses now carry `coverage`
+  (`baselineAt`/`snapshots`/`firstObservation`/`lastObservation`) so
+  "never observed" is distinguishable from "observed, unchanged".
+  `?seed=false` opts out. Bulk backfill: `npm run history:seed`.
+- **Secrets inventory & rotation runbook (#155)** — every Fly secret in
+  `docs/deployment.html` with cadence, blast radius and per-class recipes.
+  Verified end-to-end by rotating `GPLAY_IP_SALT` on staging `gplayapidev`
+  (digest changed; `/healthz` + `/v2/readyz` green after the roll).
+- **Log retention decision + triage runbook (#259)** — Fly Log Shipper →
+  Axiom, 30-day retention, $0/month at current volume; APL queries by
+  `requestId`/`orgId`/`keyId`/`statusCode`/`upstreamMs`. Redaction pinned by
+  `test/logger.test.js`; the synthetic-504 live check is operator-only until
+  the sink account exists.
+- **Generic drift-alert webhook (#266)** — critical integrity events
+  (schema drift, breaker open) now POST as JSON to `ALERT_WEBHOOK_URL`
+  (any incoming-webhook channel a human reads) alongside the legacy
+  Telegram channel, under the same one-alert-per-kind throttle.
+- **Egress pool production runbook (#266)** — `EGRESS_PROXY_URLS`
+  enablement documented end-to-end (Fly secret, `/v2/health` verification
+  of `proxyEnabled`/`blockRate`); decision thresholds unchanged.
+- **Dedicated unit suites + coverage gate (#265)** — module-by-module suites
+  for previously indirect-only code (`apiKeyGen`, `plans`, `reviewUtils`,
+  `health`, `gplayClient`, `provision`, `refillScheduler`, `workosRoutes`,
+  GraphQL cost/depth/IDE, `store/postgres`, ETag middleware); CI fails below
+  a 70% line-coverage floor (76.8% at release).
+- **Scraper 1.6 search params (#280)** — `price` filter (`all|free|paid`)
+  on REST + cursor search and GraphQL `search(price:)`; `fullDetail` on
+  list/developer/similar/search (REST + GraphQL), typed booleans only;
+  suggest now forwards `country`/`lang`. Cursor `fullDetail` remains
+  accepted-but-stripped upstream (iterators don't support it).
+
+### Changed
+
+- **Admin health agrees with the breaker (#229)** — `/v2/admin/health`
+  reports `degraded` whenever the upstream breaker is open, even when the
+  live probe (which bypasses the breaker) succeeds. `status` and
+  `breaker.state` can no longer disagree.
+- **Admin console usage drilldown (#229)** — opening an org renders a per-day
+  calls/credits panel from `GET /v2/admin/usage?org=…&groupBy=day`.
+- **HTTP 0.0.x release line documented (#261)** — roadmap rewritten around
+  the shipped SaaS rungs (R0–R3) with 0.0.2 active; deployment env table
+  completed for the since-0.0.1 vars (XLM, WorkOS, refill scheduler, log
+  drain) plus the Neon backup/restore procedure; `generatechangelog
+  --check` wired into both CI gates.
+- **`TECHNICAL_DEBT.md` is a live index (#260)** — open debt links to live
+  issues (#263–#266); closed rows keep their resolving issue/commit. The
+  2026-02-11 prose draft is superseded.
+- **CORS narrowed on authenticated surfaces (#266)** — `/v2/me/*` and
+  `/v2/admin/*` reflect only same-origin or `CORS_ALLOWED_ORIGINS` origins;
+  the public surface (incl. `/v2/graphql`) keeps the wildcard. Non-browser
+  callers and bearer auth are unaffected.
+- **Dependency majors (#263)** — express 5.3, express-rate-limit 8.7,
+  eslint 10 (one gated bump at a time). Behaviour diffs fixed at the call
+  sites: Express 5 `req.query` getter (normalized query materialized in the
+  defaults middleware), rate-limit v8 IPv6 key generation
+  (`ipKeyGenerator`), ESLint 10 dead-assignment findings. Four unused ESLint
+  plugins removed (none were referenced by the flat config).
+- **`lib/index.js` split (#264)** — 838-line router monolith is now a
+  135-line assembler over per-resource routers in `lib/routes/`; paths,
+  validation order, dual-mount behaviour and problem+json output unchanged
+  (generated OpenAPI verified semantically identical).
+
+### Fixed
+
+- **Duplicate history/changes routes (#258)** — `/apps/:appId/history` and
+  `/changes` were registered twice, so the legacy handler shadowed the
+  schema-validated v2 one and `/v2` answered `{ results }`.
+- **Usage `org` selector fails closed (#229)** — a repeated/structured
+  `?org` (array/object) previously fell through to aggregate mode and
+  returned every org's rows; it now answers 400 `INVALID_ORG`.
+
+---
+
 ## PlayPulse v0.0.1 — first AGPL release (fresh version cycle)
 
 - **Rebrand:** `google-play-api` is now **PlayPulse** (Google Play

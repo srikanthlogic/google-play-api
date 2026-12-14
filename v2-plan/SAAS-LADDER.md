@@ -89,6 +89,8 @@ payment proving idempotence.
 
 `C3` egress pool in production (per-endpoint block-rate already measured) · `C5` drift alerts wired to a channel a human reads · `G4` status page backed by `/v2/health` · `F3` ETag/conditional requests · `G2` CORS narrowed for authenticated surfaces · `G3` secret inventory + rotation runbook · concurrency proof for the SQLite driver under Fly's single-volume constraint.
 
+**0.0.2 update (#266):** C3 production enablement documented (`EGRESS_PROXY_URLS` secret + `/v2/health` verification; thresholds unchanged) · C5 generic `ALERT_WEBHOOK_URL` channel shipped alongside Telegram · G2 CORS narrowed on `/v2/me/*` + `/v2/admin/*` (same-origin or `CORS_ALLOWED_ORIGINS`). G4/F3/G3 shipped earlier; the 30-day gate below still accrues.
+
 **Gate:** 30 days where the breaker's stale-serve rate stays under 1 % and p95 latency is flat; status page reflects a simulated upstream outage within 60 s; conditional requests return 304 and cost 0 credits.
 
 ## R5 — Distribution
