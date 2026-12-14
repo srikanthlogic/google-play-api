@@ -1,9 +1,9 @@
-# PlayPulse — Google Play sentiment API
+# PlayPulse — Pulse of apps
 
-> PlayPulse turns public Google Play data — app listings, star ratings and
-> user reviews — into structured JSON for product, support and research
-> agents. The API returns review text, scores, dates, devices and developer
-> replies; sentiment scoring itself is your job, not the API's.
+> PlayPulse turns public Google Play data — app listings, star ratings,
+> user reviews and change history — into structured JSON for product,
+> support and research agents. The API returns review text, scores, dates,
+> devices and developer replies; sentiment scoring itself is your job, not the API's.
 >
 > Canonical base path is `/v2/`. `/api/` is the frozen, deprecated v1 mount
 > of the same router (legacy error shape, Sunset Aug 2027). Agent code

@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 const readDoc = (name) => readFileSync(new URL('../docs/' + name, import.meta.url), 'utf8');
 
@@ -15,6 +15,32 @@ const asText = (html) => normalize(html
   .replace(/&lt;/g, '<')
   .replace(/&gt;/g, '>')
   .replace(/&amp;/g, '&'));
+
+test('#285 every top-level docs page carries the "Pulse of apps" header and footer brand', () => {
+  const pages = readdirSync(new URL('../docs', import.meta.url))
+    .filter((name) => name.endsWith('.html'))
+    .sort();
+  assert.equal(pages.length, 18, 'expected all 18 top-level docs pages');
+
+  for (const name of pages) {
+    const html = readDoc(name);
+    const brandSubs = [...html.matchAll(/<span class="brand-sub">([^<]*)<\/span>/g)].map((m) => m[1]);
+    assert.ok(brandSubs.length > 0, `${name} must have a header brand-sub`);
+    for (const sub of brandSubs) {
+      assert.match(sub, /Pulse of apps/, `${name} brand-sub must say "Pulse of apps"`);
+    }
+
+    const header = html.match(/<header\b[\s\S]*?<\/header>/i);
+    assert.ok(header, `${name} must have a header`);
+    assert.doesNotMatch(header[0], /Google Play\s+sentiment\s+API/, `${name} header must not carry the legacy sentiment subtitle`);
+
+    const footer = html.match(/<footer\b[\s\S]*?<\/footer>/i);
+    assert.ok(footer, `${name} must have a footer`);
+    assert.ok(footer[0].includes('<p>PlayPulse &mdash; Pulse of apps. Google Play reviews, ratings, listings and change history as an API.</p>'),
+      `${name} footer must carry the PlayPulse tagline`);
+    assert.doesNotMatch(footer[0], /Google Play\s+sentiment\s+API/, `${name} footer must not carry the legacy sentiment subtitle`);
+  }
+});
 
 test('#225 roadmap marks ETag conditional requests shipped on the implementation date', () => {
   const roadmap = readDoc('roadmap.html');
