@@ -3,6 +3,20 @@ primary_region = "sin"
 
 [build]
 
+# Manual dev deploy to gplayapidev (CI copies fly.staging.toml over this file
+# for staging deploys). Non-secret pins mirror staging (#293); secrets live in
+# Fly secrets (`flyctl secrets set ... -a gplayapidev`), never in this file.
+[env]
+  GPLAY_STORE = "postgres"
+  GPLAY_AUTH_MODE = "required"
+  COUNTRY_OF_QUERY = "IN"
+  LOGGING = true
+  RATE_LIMIT_WINDOW_MS = 900000
+  RATE_LIMIT_MAX_REQUESTS = 100
+  RATE_LIMIT_DISABLED = false
+  RATE_LIMIT_SKIP_SUCCESSFUL_REQUESTS = false
+  RATE_LIMIT_SKIP_FAILED_REQUESTS = false
+
 [http_service]
   internal_port = 3000
   force_https = true

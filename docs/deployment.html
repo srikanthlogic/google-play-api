@@ -68,8 +68,8 @@
       <tr><td colspan="2">Throttling</td><td>See <a href="/docs/throttling.html">Throttling</a></td></tr>
       <tr><td colspan="2">Auth &amp; credits</td><td>See <a href="/docs/auth.html">Auth</a> and <a href="/docs/pricing.html">Pricing</a></td></tr>
       <tr><td><code>DATABASE_URL</code></td><td>—</td><td>PostgreSQL DSN for orgs, keys and the credit ledger (Neon in production). Unset means <code>GPLAY_STORE=off</code>.</td></tr>
-      <tr><td><code>GPLAY_STORE</code></td><td><code>postgres</code> when <code>DATABASE_URL</code> is set</td><td><code>postgres</code> or <code>off</code> (no auth, no metering).</td></tr>
-      <tr><td><code>GPLAY_AUTH_MODE</code></td><td><code>optional</code></td><td><code>optional</code>, <code>required</code> or <code>off</code> on <code>/v2/</code>.</td></tr>
+      <tr><td><code>GPLAY_STORE</code></td><td><code>postgres</code> when <code>DATABASE_URL</code> is set</td><td><code>postgres</code> or <code>off</code> (no auth, no metering). Every Fly app pins <code>postgres</code>; see <a href="#per-app-auth">Per-app auth configuration</a>.</td></tr>
+      <tr><td><code>GPLAY_AUTH_MODE</code></td><td><code>optional</code></td><td><code>optional</code>, <code>required</code> or <code>off</code> on <code>/v2/</code>. Production and staging Fly configs pin <code>required</code>; <code>gplayapiv2</code> pins <code>optional</code>.</td></tr>
       <tr><td><code>GPLAY_ANON_DAILY_CREDITS</code></td><td><code>100</code></td><td>Daily credit allowance per hashed client IP for keyless callers.</td></tr>
       <tr><td><code>GPLAY_IP_SALT</code></td><td>—</td><td>HMAC key for the anonymous IP bucket. Set a random value in production.</td></tr>
       <tr><td><code>GPLAY_ADMIN_TOKEN</code></td><td>— (unset)</td><td>Operator bearer token for the <code>/v2/admin</code> routes and the <code>/admin</code> console. Unset disables the admin API with <code>503</code>; see <a href="#operator-console">Operator console</a>.</td></tr>
@@ -99,6 +99,110 @@
       <tr><td><code>TELEGRAM_BOT_TOKEN</code> / <code>TELEGRAM_CHAT_ID</code></td><td>— (unset)</td><td>Legacy Telegram alert channel; may be combined with <code>ALERT_WEBHOOK_URL</code>.</td></tr>
       <tr><td><code>CORS_ALLOWED_ORIGINS</code></td><td>— (unset)</td><td>Extra browser origins allowed to read authenticated surfaces (<code>/v2/me/*</code>, <code>/v2/admin/*</code>) cross-origin, comma-separated. Unset = same-origin only there; the public surface stays wildcard.</td></tr>
     </table>
+
+    <h3 id="per-app-auth">Per-app auth configuration (#293)</h3>
+    <p>
+      Each Fly app pins its non-secret storage and auth mode in the repository's
+      <code>fly*.toml</code> config so missing database or secret config fails
+      closed at boot (#294) instead of silently serving unauthenticated traffic.
+      Deployment secrets never live in the repository or in a
+      <code>fly.*.toml</code> <code>[env]</code> block — set them with
+      <code>flyctl secrets set</code>. Values are write-only; verify only the
+      <em>names</em> with <code>flyctl secrets list -a &lt;app&gt;</code>.
+      Every recipe below uses placeholders only, never real values.
+    </p>
+    <table>
+      <tr><th>App</th><th>Config</th><th>Pinned <code>[env]</code></th><th>Required Fly secrets</th></tr>
+      <tr>
+        <td><code>googleplayapi</code> (production)</td>
+        <td><code>fly.production.toml</code></td>
+        <td><code>GPLAY_STORE = "postgres"</code><br /><code>GPLAY_AUTH_MODE = "required"</code></td>
+        <td><code>DATABASE_URL</code>, <code>GPLAY_IP_SALT</code>, <code>WORKOS_API_KEY</code>, <code>WORKOS_CLIENT_ID</code>, <code>WORKOS_COOKIE_PASSWORD</code>, <code>WORKOS_WEBHOOK_SECRET</code>, <code>GPLAY_ADMIN_TOKEN</code>; <code>XLM_ADDRESS</code> when top-ups go live</td>
+      </tr>
+      <tr>
+        <td><code>gplayapidev</code> (staging)</td>
+        <td><code>fly.staging.toml</code> (and bare <code>fly.toml</code> for manual dev deploys)</td>
+        <td><code>GPLAY_STORE = "postgres"</code><br /><code>GPLAY_AUTH_MODE = "required"</code></td>
+        <td><code>DATABASE_URL</code>, <code>GPLAY_IP_SALT</code>, <code>WORKOS_API_KEY</code>, <code>WORKOS_CLIENT_ID</code>, <code>WORKOS_COOKIE_PASSWORD</code>, <code>WORKOS_WEBHOOK_SECRET</code>, <code>GPLAY_ADMIN_TOKEN</code>; <code>XLM_ADDRESS</code> when top-ups go live</td>
+      </tr>
+      <tr>
+        <td><code>gplayapiv2</code> (v2 verification)</td>
+        <td><code>fly.v2dev.toml</code></td>
+        <td><code>GPLAY_STORE = "postgres"</code><br /><code>GPLAY_AUTH_MODE = "optional"</code></td>
+        <td><code>DATABASE_URL</code>, <code>GPLAY_IP_SALT</code>, the WorkOS set, <code>GPLAY_ADMIN_TOKEN</code>; <code>XLM_ADDRESS</code> when top-ups go live</td>
+      </tr>
+    </table>
+    <p>
+      <strong>Decision:</strong> production and staging enforce
+      <code>GPLAY_AUTH_MODE=required</code> (no anonymous <code>/v2</code>
+      traffic). Only the v2 verification instance <code>gplayapiv2</code> keeps
+      <code>optional</code>, so anonymous trial metering remains exercisable
+      alongside <code>RATE_LIMIT_DISABLED=true</code>.
+      <code>SIGNUP_IP_DAILY_CAP</code> intentionally keeps its default of 5
+      signups per client IP per UTC day on all apps.
+    </p>
+    <p>Set each app's secrets from the placeholder recipe for that app:</p>
+<pre><code># googleplayapi (production)
+flyctl secrets set -a googleplayapi DATABASE_URL="postgres://user:password@direct-host/dbname?sslmode=verify-full" GPLAY_IP_SALT="&lt;random-hex&gt;" WORKOS_API_KEY="&lt;workos-api-key&gt;" WORKOS_CLIENT_ID="&lt;workos-client-id&gt;" WORKOS_COOKIE_PASSWORD="&lt;random-32-plus-chars&gt;" WORKOS_WEBHOOK_SECRET="&lt;workos-webhook-secret&gt;" GPLAY_ADMIN_TOKEN="&lt;random-admin-token&gt;"
+
+# gplayapidev (staging)
+flyctl secrets set -a gplayapidev DATABASE_URL="postgres://user:password@direct-host/dbname?sslmode=verify-full" GPLAY_IP_SALT="&lt;random-hex&gt;" WORKOS_API_KEY="&lt;workos-api-key&gt;" WORKOS_CLIENT_ID="&lt;workos-client-id&gt;" WORKOS_COOKIE_PASSWORD="&lt;random-32-plus-chars&gt;" WORKOS_WEBHOOK_SECRET="&lt;workos-webhook-secret&gt;" GPLAY_ADMIN_TOKEN="&lt;random-admin-token&gt;"
+
+# gplayapiv2 (v2 verification)
+flyctl secrets set -a gplayapiv2 DATABASE_URL="postgres://user:password@direct-host/dbname?sslmode=verify-full" GPLAY_IP_SALT="&lt;random-hex&gt;" WORKOS_API_KEY="&lt;workos-api-key&gt;" WORKOS_CLIENT_ID="&lt;workos-client-id&gt;" WORKOS_COOKIE_PASSWORD="&lt;random-32-plus-chars&gt;" WORKOS_WEBHOOK_SECRET="&lt;workos-webhook-secret&gt;" GPLAY_ADMIN_TOKEN="&lt;random-admin-token&gt;"
+# Add XLM_ADDRESS="&lt;stellar-address&gt;" to an app once top-ups go live there.</code></pre>
+    <p>
+      Confirm the names are present (values are write-only):
+      <code>flyctl secrets list -a &lt;app&gt;</code>.
+    </p>
+
+    <h3 id="live-auth-verification">Live auth verification checklist (#293)</h3>
+    <p>
+      Operator-only: run after secrets are set and the app is deployed,
+      production first (<code>googleplayapi</code>, then
+      <code>gplayapidev</code>, then <code>gplayapiv2</code>). Record the URL
+      and timestamp for each app in the closing comment on #293.
+    </p>
+    <ol>
+      <li>
+        <strong>Secret names are present</strong> (names only; values cannot be
+        read back):
+<pre><code>flyctl secrets list -a googleplayapi
+flyctl secrets list -a gplayapidev
+flyctl secrets list -a gplayapiv2</code></pre>
+      </li>
+      <li>
+        <strong>Readiness reports the pinned storage and auth mode</strong> —
+        <code>storage</code> must be <code>"postgres"</code> and
+        <code>auth.mode</code> must match the pin (<code>required</code> for
+        <code>googleplayapi</code> and <code>gplayapidev</code>,
+        <code>optional</code> for <code>gplayapiv2</code>):
+<pre><code>for app in googleplayapi gplayapidev gplayapiv2; do
+  echo "$app: $(curl -fsS "https://$app.fly.dev/v2/readyz" | jq -c .)"
+done</code></pre>
+      </li>
+      <li>
+        <strong>Unauthenticated API call</strong> —
+        <code>401</code> on the <code>required</code> apps,
+        <code>200</code> (metered anonymous) on <code>optional</code>
+        <code>gplayapiv2</code>:
+<pre><code>curl -s -o /dev/null -w '%{http_code}\n' https://googleplayapi.fly.dev/v2/apps/&lt;known-app-id&gt;   # 401
+curl -s -o /dev/null -w '%{http_code}\n' https://gplayapidev.fly.dev/v2/apps/&lt;known-app-id&gt;      # 401
+curl -s -o /dev/null -w '%{http_code}\n' https://gplayapiv2.fly.dev/v2/apps/&lt;known-app-id&gt;        # 200</code></pre>
+      </li>
+      <li>
+        <strong>WorkOS login redirects</strong> — expect a 3xx redirect to
+        WorkOS AuthKit on configured apps, not <code>503
+        WORKOS_NOT_CONFIGURED</code> (or a fallback page):
+<pre><code>curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' https://googleplayapi.fly.dev/auth/login</code></pre>
+      </li>
+      <li>
+        <strong>Admin gate</strong> — <code>401</code> without a token
+        (documented <code>503</code> only if <code>GPLAY_ADMIN_TOKEN</code> is
+        intentionally left unset on that app):
+<pre><code>curl -s -o /dev/null -w '%{http_code}\n' https://googleplayapi.fly.dev/v2/admin/health   # 401</code></pre>
+      </li>
+    </ol>
 
     <h3 id="egress-pool">Enabling the egress proxy pool (C3)</h3>
     <p>
@@ -316,6 +420,18 @@ curl -fsS https://gplayapidev.fly.dev/v2/readyz | jq .storage   # "postgres"</co
       <code>flyctl secrets set</code> &rarr; roll &rarr; verify sequence, but
       have not yet been rehearsed against production — do that at the first
       scheduled rotation, not during an incident.
+    </p>
+    <p>
+      <strong>#293 status:</strong> the repository now pins
+      <code>GPLAY_STORE=postgres</code> on every Fly app and
+      <code>GPLAY_AUTH_MODE=required</code> on production
+      (<code>googleplayapi</code>) and staging (<code>gplayapidev</code>), with
+      <code>optional</code> retained on <code>gplayapiv2</code>; the per-app
+      secrets recipes and live checklist are above. The production/staging
+      secrets themselves and the live verification checklist are
+      <strong>operator-only</strong> and have not yet been executed/verified —
+      do not treat auth in production as proved until those commands are run
+      and their results are attached to #293.
     </p>
 
     <h2>Database</h2>

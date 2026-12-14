@@ -22,7 +22,16 @@ primary_region = "sin"
     soft_limit = 800
     hard_limit = 1000
 
+# Non-secret runtime configuration only. Deployment secrets (DATABASE_URL,
+# GPLAY_IP_SALT, the WorkOS credentials, GPLAY_ADMIN_TOKEN and, once top-ups
+# go live, XLM_ADDRESS) live in Fly secrets:
+#   flyctl secrets set ... -a gplayapidev
+# Never put secret values in this file. Staging mirrors production's fail-closed
+# pins (#293): GPLAY_STORE=postgres refuses to boot without a database/salt and
+# GPLAY_AUTH_MODE=required keeps /v2 key-only.
 [env]
+  GPLAY_STORE = "postgres"
+  GPLAY_AUTH_MODE = "required"
   COUNTRY_OF_QUERY = "IN"
   LOGGING = true
   RATE_LIMIT_WINDOW_MS = 900000

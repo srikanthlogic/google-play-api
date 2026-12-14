@@ -44,11 +44,16 @@
       no key.</p>
 
     <div class="notice">
-      <strong>Current status:</strong> API-key auth and the credit ledger run
-      behind <code>GPLAY_AUTH_MODE=optional</code> (the default), self-signup
-      via WorkOS AuthKit and the <a href="/dashboard">dashboard</a> are live
-      where WorkOS is configured, and keys can be managed from the dashboard
-      or with the operator script below.
+      <strong>Current status:</strong> deployments pin their mode in the Fly
+      configs: production (<code>googleplayapi</code>) and staging
+      (<code>gplayapidev</code>) run <code>GPLAY_AUTH_MODE=required</code>,
+      while the v2 verification app (<code>gplayapiv2</code>) keeps
+      <code>optional</code> so the anonymous trial remains testable; locally,
+      unset still defaults to <code>optional</code>. Self-signup via WorkOS
+      AuthKit and the <a href="/dashboard">dashboard</a> require the WorkOS
+      secrets to be configured on the app (otherwise <code>/auth/*</code>
+      answers <code>503 WORKOS_NOT_CONFIGURED</code>), and keys can be managed
+      from the dashboard or with the operator script below.
     </div>
 
     <h2>Sending a key</h2>
@@ -80,9 +85,13 @@ X-API-Key: gpa_&lt;prefix&gt;_&lt;secret&gt;</code></pre>
     <table>
       <tr><th>Mode</th><th>Behavior</th></tr>
       <tr><td><code>off</code></td><td>No authentication. Every caller is anonymous.</td></tr>
-      <tr><td><code>optional</code> (default)</td><td>A key is accepted when present. Anonymous callers keep working and share a small daily free pool keyed by a hash of the client IP (100 credits/day).</td></tr>
-      <tr><td><code>required</code></td><td>A valid key is mandatory. Requests without one get <code>401</code>.</td></tr>
+      <tr><td><code>optional</code> (default when unset)</td><td>A key is accepted when present. Anonymous callers keep working and share a small daily free pool keyed by a hash of the client IP (100 credits/day). Pinned on the <code>gplayapiv2</code> verification app only.</td></tr>
+      <tr><td><code>required</code></td><td>A valid key is mandatory. Requests without one get <code>401</code>. Pinned in production (<code>googleplayapi</code>) and staging (<code>gplayapidev</code>).</td></tr>
     </table>
+    <p>Deployments pin the mode in <code>fly.production.toml</code>,
+      <code>fly.staging.toml</code> and <code>fly.v2dev.toml</code>; see
+      <a href="/docs/deployment.html#per-app-auth">Deployment &rarr; Per-app auth
+      configuration</a>.</p>
 
     <h2>Status codes</h2>
     <table>
@@ -102,7 +111,11 @@ X-API-Key: gpa_&lt;prefix&gt;_&lt;secret&gt;</code></pre>
       the current week (5,000 every ISO week after that, balance cap 20,000).
       Create your first key from the dashboard; the full secret is shown
       exactly once. WorkOS owns the login session only — API keys remain the
-      machine credential everywhere else.</p>
+      machine credential everywhere else. Self-serve signup requires the
+      WorkOS secrets (<code>WORKOS_API_KEY</code>, <code>WORKOS_CLIENT_ID</code>,
+      <code>WORKOS_COOKIE_PASSWORD</code>, <code>WORKOS_WEBHOOK_SECRET</code>)
+      to be configured on the deployment; without them <code>/auth/login</code>
+      answers <code>503 WORKOS_NOT_CONFIGURED</code>.</p>
 
     <h2>Reading your own usage</h2>
     <p>A valid key — or a dashboard session, on these paths only — can read the
