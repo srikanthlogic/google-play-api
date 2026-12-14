@@ -1,5 +1,63 @@
 # Changelog
 
+## PlayPulse v0.0.2 — operability & trust (2026-12-14)
+
+No new product surface: 0.0.2 makes what is already live observable and
+honest. Every entry below is traceable to the milestone issue that shipped it;
+live verification against `gplayapiv2` is recorded on
+[#262](https://github.com/srikanthlogic/PlayPulse/issues/262) at deploy time.
+
+### Added
+
+- **Public status page (#153)** — `GET /status` and `GET /status.json` render
+  the same live upstream probe the operator console uses: overall status,
+  API + upstream-scraper components, an optional `STATUS_INCIDENT` note.
+  200 operational / 503 degraded; probe memoised 15 s so the page cannot
+  become an upstream load generator. Mounted before auth/metering.
+- **History cold-start seeding (#258)** — the first `history`/`changes` read
+  for an app+locale with no snapshots seeds one baseline through the shared
+  resilience path; v2 responses now carry `coverage`
+  (`baselineAt`/`snapshots`/`firstObservation`/`lastObservation`) so
+  "never observed" is distinguishable from "observed, unchanged".
+  `?seed=false` opts out. Bulk backfill: `npm run history:seed`.
+- **Secrets inventory & rotation runbook (#155)** — every Fly secret in
+  `docs/deployment.html` with cadence, blast radius and per-class recipes.
+  Verified end-to-end by rotating `GPLAY_IP_SALT` on staging `gplayapidev`
+  (digest changed; `/healthz` + `/v2/readyz` green after the roll).
+- **Log retention decision + triage runbook (#259)** — Fly Log Shipper →
+  Axiom, 30-day retention, $0/month at current volume; APL queries by
+  `requestId`/`orgId`/`keyId`/`statusCode`/`upstreamMs`. Redaction pinned by
+  `test/logger.test.js`; the synthetic-504 live check is operator-only until
+  the sink account exists.
+
+### Changed
+
+- **Admin health agrees with the breaker (#229)** — `/v2/admin/health`
+  reports `degraded` whenever the upstream breaker is open, even when the
+  live probe (which bypasses the breaker) succeeds. `status` and
+  `breaker.state` can no longer disagree.
+- **Admin console usage drilldown (#229)** — opening an org renders a per-day
+  calls/credits panel from `GET /v2/admin/usage?org=…&groupBy=day`.
+- **HTTP 0.0.x release line documented (#261)** — roadmap rewritten around
+  the shipped SaaS rungs (R0–R3) with 0.0.2 active; deployment env table
+  completed for the since-0.0.1 vars (XLM, WorkOS, refill scheduler, log
+  drain) plus the Neon backup/restore procedure; `generatechangelog
+  --check` wired into both CI gates.
+- **`TECHNICAL_DEBT.md` is a live index (#260)** — open debt links to live
+  issues (#263–#266); closed rows keep their resolving issue/commit. The
+  2026-02-11 prose draft is superseded.
+
+### Fixed
+
+- **Duplicate history/changes routes (#258)** — `/apps/:appId/history` and
+  `/changes` were registered twice, so the legacy handler shadowed the
+  schema-validated v2 one and `/v2` answered `{ results }`.
+- **Usage `org` selector fails closed (#229)** — a repeated/structured
+  `?org` (array/object) previously fell through to aggregate mode and
+  returned every org's rows; it now answers 400 `INVALID_ORG`.
+
+---
+
 ## PlayPulse v0.0.1 — first AGPL release (fresh version cycle)
 
 - **Rebrand:** `google-play-api` is now **PlayPulse** (Google Play

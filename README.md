@@ -30,7 +30,7 @@ The API is served under two base paths:
 
 ## Release & roadmap
 
-Current release: **v0.0.1** — first AGPL release, 2026-12-13. Next: **0.0.2 — Operability & trust** (due 2026-12-28), tracked in [milestone 0.0.2](https://github.com/srikanthlogic/PlayPulse/milestone/5).
+Current release: **v0.0.2** — operability & trust, 2026-12-14. Previous: **v0.0.1** — first AGPL release, 2026-12-13. Tracked in [milestone 0.0.2](https://github.com/srikanthlogic/PlayPulse/milestone/5); release verification is recorded on [#262](https://github.com/srikanthlogic/PlayPulse/issues/262).
 
 0.0.2 ships no new product surface. It makes what is already live observable and honest:
 
