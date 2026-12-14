@@ -82,6 +82,16 @@
       <tr><td><code>BATCH_DEFAULT_CONCURRENCY</code></td><td><code>5</code></td><td>Default concurrency for POST /apps/batch when the body omits it.</td></tr>
       <tr><td><code>PERF_COMPRESSION</code></td><td>on</td><td>Set <code>off</code> to disable gzip response compression (default on after live A/B; see Throttling).</td></tr>
       <tr><td><code>GPLAY_REFILL_SCHEDULER</code></td><td>(on)</td><td>Set <code>off</code> to run <code>scripts/weekly-refill.mjs</code> externally instead of in-process.</td></tr>
+      <tr><td colspan="2">XLM top-ups (since 0.0.1)</td><td>See <a href="/docs/billing.html">Billing</a> and <a href="#secrets">Secrets</a>.</td></tr>
+      <tr><td><code>XLM_PER_1000_CREDITS</code></td><td><code>2</code></td><td>Placeholder price: XLM charged per 1,000 credits. Invalid/unset falls back to 2.</td></tr>
+      <tr><td><code>HORIZON_URL</code></td><td><code>https://horizon.stellar.org</code></td><td>Stellar Horizon base URL for the watcher (<code>npm run watch:xlm</code>); point at testnet to rehearse.</td></tr>
+      <tr><td><code>XLM_WATCH_INTERVAL_MS</code></td><td>— (unset)</td><td>Opt-in in-process watcher interval (ms, positive). Unset keeps the watcher external (<code>npm run watch:xlm</code>).</td></tr>
+      <tr><td colspan="2">Identity &amp; logging (since 0.0.1)</td><td></td></tr>
+      <tr><td><code>WORKOS_REDIRECT_URI</code></td><td>— (unset)</td><td>Fixed OAuth callback URI; derived from the request host when unset. Register whichever form you deploy.</td></tr>
+      <tr><td><code>LOG_LEVEL</code></td><td><code>info</code></td><td>Pino level for structured logs (<code>debug|info|warn|error</code>). Request completion lines are <code>info</code>; see <a href="#logs">Logs</a>.</td></tr>
+      <tr><td><code>HISTORY_DIR</code></td><td><code>.data/history</code></td><td>Only used when storage is off (<code>GPLAY_STORE=off</code>); Postgres is used otherwise.</td></tr>
+      <tr><td><code>LANG_OF_QUERY</code></td><td><code>en</code></td><td>Default language for queries (BCP-47), paired with <code>COUNTRY_OF_QUERY</code>.</td></tr>
+      <tr><td><code>BREAKER_DISABLED</code> / <code>CACHE_DISABLED</code> / <code>COALESCE_DISABLED</code> / <code>RETRY_DISABLED</code></td><td>— (unset)</td><td>Operator kill-switches for the resilience layers (cache, coalescing, retry, circuit breaker). Escape hatches only — production runs with all layers on.</td></tr>
     </table>
 
     <h2 id="operator-console">Operator console</h2>
@@ -149,6 +159,35 @@ npm run db:migrate        # optional: the server also migrates on boot</code></p
       <code>-pooler</code> host is for serverless runtimes that cannot hold a
       connection pool. Keys and credit grants are managed with
       <code>npm run apikey -- create --org … --name …</code>.</p>
+
+    <h3 id="backup-restore">Backup &amp; restore (Neon)</h3>
+    <p>
+      The ledger is the source of truth for money, so backups are part of the
+      deploy contract, not an afterthought:
+    </p>
+    <ul>
+      <li><strong>Point-in-time restore</strong> — Neon keeps a continuous WAL
+        window per branch (<em>History retention</em> in project settings; 6&nbsp;hours
+        on the free plan, up to 30&nbsp;days on paid). Anything inside that window
+        is recoverable without a dump. Set it to at least
+        <strong>7&nbsp;days</strong> before taking paying customers.</li>
+      <li><strong>Nightly logical dump</strong> — independent of the provider
+        window, and the only artefact you can hand to another engine:
+<pre><code>pg_dump "$DATABASE_URL" --no-owner --no-privileges -Fc -f playpulse-$(date -u +%F).dump</code></pre>
+        Keep ≥ 14 dumps off-provider (object storage, encrypted) — a project-level
+        accident must not take the backups with it.</li>
+      <li><strong>Restore rehearsal</strong> — quarterly, into a scratch branch:
+<pre><code>createdb playpulse_restore
+pg_restore -d playpulse_restore --no-owner playpulse-2026-12-14.dump
+DATABASE_URL=postgres://…/playpulse_restore npm run db:migrate
+node -e "…"   # compare SUM(delta) per org against the production balances</code></pre>
+        A restore that has never been rehearsed is a hypothesis, not a backup.</li>
+      <li><strong>Migrations are forward-only</strong> and idempotent; rolling back
+        an image does not roll back the schema, so a restore is the rollback path
+        for a bad migration. Take a branch (or a dump) immediately before a
+        schema change that touches <code>ledger</code>, <code>invoices</code> or
+        <code>usage_daily</code>.</li>
+    </ul>
 
     <h2>Docker</h2>
 <pre><code>docker build -t google-play-api .

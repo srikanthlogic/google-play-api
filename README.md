@@ -21,11 +21,28 @@ The API is served under two base paths:
 - **Categories & Collections**: Browse apps by category or collection (top free, trending, etc.)
 - **Data Safety & Permissions**: Access app data safety information and required permissions
 - **Similar Apps**: Discover apps similar to a specific application
+- **Accounts & credits**: WorkOS signup, dashboard, API keys with rotation and expiry, weekly free credits, usage/usage-CSV, and XLM top-ups — all scoped per org, with the ledger as the source of truth
 - **v2 capabilities**: Cursor-based pagination, streaming reviews export (NDJSON/CSV), app history snapshots with field-level change detection, batch details, and a live upstream health endpoint
 - **GraphQL**: the full v2 read surface at `POST /v2/graphql` with a built-in GraphiQL IDE, exact field selection, and error extensions mirroring the REST problem taxonomy
 - **Contract-tested responses**: Every v2 response is validated against zod schemas; OpenAPI 3.1 spec is generated from those same schemas
 - **RESTful API**: Clean, consistent REST endpoints with JSON responses
 - **Interactive Documentation**: Built-in API documentation for easy exploration
+
+## Release & roadmap
+
+Current release: **v0.0.1** — first AGPL release, 2026-12-13. Next: **0.0.2 — Operability & trust** (due 2026-12-28), tracked in [milestone 0.0.2](https://github.com/srikanthlogic/PlayPulse/milestone/5).
+
+0.0.2 ships no new product surface. It makes what is already live observable and honest:
+
+- History cold-start: seed a baseline on first read and report coverage instead of a misleading empty timeline ([#258](https://github.com/srikanthlogic/PlayPulse/issues/258))
+- Public status page backed by `/v2/health` ([#153](https://github.com/srikanthlogic/PlayPulse/issues/153))
+- Operator log retention + triage runbook ([#259](https://github.com/srikanthlogic/PlayPulse/issues/259))
+- Secrets rotation runbook ([#155](https://github.com/srikanthlogic/PlayPulse/issues/155))
+- `TECHNICAL_DEBT.md` rewrite as a live index ([#260](https://github.com/srikanthlogic/PlayPulse/issues/260))
+- Docs/roadmap truth-up ([#261](https://github.com/srikanthlogic/PlayPulse/issues/261))
+- Verified v0.0.2 release ([#262](https://github.com/srikanthlogic/PlayPulse/issues/262))
+
+The shipped milestones (M0–M2) and SaaS rungs (auth, credits, dashboard, XLM top-ups) are recorded in [docs/roadmap.html](docs/roadmap.html) and `v2-plan/SAAS-LADDER.md`. `/api/` stays frozen behind the `Deprecation`/`Sunset` headers.
 
 ## Quick Start
 
