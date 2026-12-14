@@ -60,14 +60,14 @@ being revised — the live table is at /docs/pricing.html.
 ## Errors and recovery — read this before looping
 
 All errors are RFC 9457 `application/problem+json`:
-`{type, title, status, detail, code?, retryAfter?, requestId?}`.
+`{type, title, status, detail, code?, retryAfter?, requestId?, links?}`.
 
 | Status | Meaning | Agent behaviour |
 |---|---|---|
 | 400 `VALIDATION_ERROR` | Bad or unknown parameter | Fix the request against /openapi.json; do not retry unchanged |
 | 401 `UNAUTHORIZED` | Missing/invalid key | Stop. Check the key env var; a human may need to rotate it |
-| 402 `INSUFFICIENT_CREDITS` | Balance cannot cover this call | Stop and report the balance from `GET /v2/me/credits`. Do NOT retry until funded (weekly grant or top-up) |
-| 402 `ANONYMOUS_QUOTA_EXHAUSTED` | Keyless daily pool spent | Stop, or ask the human for a key |
+| 402 `INSUFFICIENT_CREDITS` | Balance cannot cover this call | Stop and report the balance from `GET /v2/me/credits`. Do NOT retry until funded. The body carries `links.topup` (`POST /v2/me/topup`), `links.dashboard` (`/dashboard`) and `links.billing` (`/docs/billing.html`); point the human at top-up or dashboard |
+| 402 `ANONYMOUS_QUOTA_EXHAUSTED` | Keyless daily pool spent | Stop. The body carries `links.signup` (`/auth/login`) and `links.pricing` (`/docs/pricing.html`); tell the human to create a free account for a weekly allowance, or ask for a key |
 | 403 `KEY_REVOKED` | Key revoked | Stop. A human must create a new key in the dashboard |
 | 404 | App not found, or geo-restricted to this storefront | Try another `country=` if localisation fits the task; otherwise report not-found |
 | 429 `RATE_LIMITED` | Plan req/min ceiling | Wait `Retry-After` seconds, backoff, retry |
