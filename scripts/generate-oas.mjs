@@ -35,6 +35,9 @@ import {
   MeUsageSchema,
   MeKeysSchema,
   MeCreatedKeySchema,
+  MeRevokedKeySchema,
+  RotateKeyRequestSchema,
+  MeRotatedKeySchema,
   CreateKeyRequestSchema,
   InvoiceSchema,
   MeInvoicesSchema,
@@ -103,6 +106,9 @@ const RESPONSES = {
   MeUsage: MeUsageSchema,
   MeKeys: MeKeysSchema,
   MeCreatedKey: MeCreatedKeySchema,
+  MeRevokedKey: MeRevokedKeySchema,
+  RotateKeyRequest: RotateKeyRequestSchema,
+  MeRotatedKey: MeRotatedKeySchema,
   CreateKeyRequest: CreateKeyRequestSchema,
   Invoice: InvoiceSchema,
   MeInvoices: MeInvoicesSchema,
@@ -241,6 +247,23 @@ const META = {
       body: 'CreateKeyRequest'
     }
   },
+  '/me/keys/:prefix': {
+    delete: {
+      summary: 'Revoke an API key belonging to the authenticated org (takes effect immediately)',
+      tags: ['me'],
+      ok: 'MeRevokedKey',
+      pathParams: ['prefix']
+    }
+  },
+  '/me/keys/:prefix/rotate': {
+    post: {
+      summary: 'Rotate an API key: issue a replacement and keep the old key for a grace window',
+      tags: ['me'],
+      ok: 'MeRotatedKey',
+      body: 'RotateKeyRequest',
+      pathParams: ['prefix']
+    }
+  },
   '/me/topup': {
     post: {
       summary: 'Buy credits with XLM — returns the invoice to pay (address, memo, amount)',
@@ -377,7 +400,11 @@ const PATH_PARAM = (name) => ({
   in: 'path',
   required: true,
   schema: { type: 'string' },
-  example: name === 'devId' ? 'Wikimedia Foundation' : 'com.spotify.music'
+  example: name === 'devId'
+    ? 'Wikimedia Foundation'
+    : name === 'prefix'
+      ? 'aaaaaaaaaa'
+      : 'com.spotify.music'
 });
 
 function buildOperation (method, meta) {
