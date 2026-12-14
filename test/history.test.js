@@ -72,3 +72,44 @@ test('B9: snapshot ignores apps without an id and tolerates missing optional fie
   const ok = await history.snapshotApp({ appId: 'com.example.min', title: 'Min' });
   assert.equal(ok, true);
 });
+
+// #258: coverage metadata + pure diffing.
+
+test('#258: coverageOf reports an empty timeline as no baseline', () => {
+  assert.deepEqual(history.coverageOf([]), {
+    baselineAt: null,
+    snapshots: 0,
+    firstObservation: null,
+    lastObservation: null
+  });
+});
+
+test('#258: coverageOf reports baseline, count and observations', async () => {
+  await history.snapshotApp(app({ version: '1.0.0' }));
+  await new Promise(r => setTimeout(r, 5));
+  await history.snapshotApp(app({ version: '1.1.0' }));
+  const snaps = await history.getHistory('com.example.hist');
+  const coverage = history.coverageOf(snaps);
+  assert.equal(coverage.snapshots, 2);
+  assert.equal(coverage.baselineAt, snaps[0].at);
+  assert.equal(coverage.firstObservation, snaps[0].at);
+  assert.equal(coverage.lastObservation, snaps[1].at);
+});
+
+test('#258: diffSnapshots is pure over a timeline and honours since', async () => {
+  await history.snapshotApp(app({ version: '1.0.0', score: 4 }));
+  const mid = new Date(Date.now() + 1).toISOString();
+  await new Promise(r => setTimeout(r, 5));
+  await history.snapshotApp(app({ version: '2.0.0', score: 4 }));
+  const snaps = await history.getHistory('com.example.hist');
+
+  const all = history.diffSnapshots(snaps, null);
+  assert.equal(all.length, 1);
+  assert.equal(all[0].to, '2.0.0');
+
+  // Pure: does not mutate the input.
+  assert.equal(snaps.length, 2);
+  assert.deepEqual(history.diffSnapshots(snaps, new Date(Date.now() + 60_000).toISOString()), []);
+  // `mid` is between the two snapshots, so the later change is still included.
+  assert.equal(history.diffSnapshots(snaps, mid).length, 1);
+});
