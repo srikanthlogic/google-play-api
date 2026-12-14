@@ -63,6 +63,7 @@
       <li><strong>Log retention decision + triage runbook (#259)</strong> — Fly Log Shipper → Axiom, 30-day retention, $0/month at current volume; APL queries by <code>requestId</code>/<code>orgId</code>/<code>keyId</code>/<code>statusCode</code>/<code>upstreamMs</code>. Redaction pinned by <code>test/logger.test.js</code>; the synthetic-504 live check is operator-only until the sink account exists.</li>
       <li><strong>Generic drift-alert webhook (#266)</strong> — critical integrity events (schema drift, breaker open) now POST as JSON to <code>ALERT_WEBHOOK_URL</code> (any incoming-webhook channel a human reads) alongside the legacy Telegram channel, under the same one-alert-per-kind throttle.</li>
       <li><strong>Egress pool production runbook (#266)</strong> — <code>EGRESS_PROXY_URLS</code> enablement documented end-to-end (Fly secret, <code>/v2/health</code> verification of <code>proxyEnabled</code>/<code>blockRate</code>); decision thresholds unchanged.</li>
+      <li><strong>Scraper 1.6 search params (#280)</strong> — <code>price</code> filter (<code>all|free|paid</code>) on REST + cursor search and GraphQL <code>search(price:)</code>; <code>fullDetail</code> on list/developer/similar/search (REST + GraphQL), typed booleans only; suggest now forwards <code>country</code>/<code>lang</code>. Cursor <code>fullDetail</code> remains accepted-but-stripped upstream (iterators don't support it).</li>
     </ul>
     <h3>Changed</h3>
     <ul>

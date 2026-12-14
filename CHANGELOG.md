@@ -36,6 +36,11 @@ live verification against `gplayapiv2` is recorded on
 - **Egress pool production runbook (#266)** — `EGRESS_PROXY_URLS`
   enablement documented end-to-end (Fly secret, `/v2/health` verification
   of `proxyEnabled`/`blockRate`); decision thresholds unchanged.
+- **Scraper 1.6 search params (#280)** — `price` filter (`all|free|paid`)
+  on REST + cursor search and GraphQL `search(price:)`; `fullDetail` on
+  list/developer/similar/search (REST + GraphQL), typed booleans only;
+  suggest now forwards `country`/`lang`. Cursor `fullDetail` remains
+  accepted-but-stripped upstream (iterators don't support it).
 
 ### Changed
 
