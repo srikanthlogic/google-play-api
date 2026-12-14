@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard — PlayPulse</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3530'/%3E%3Cpolyline points='8,36 22,36 28,20 36,48 42,36 56,36' fill='none' stroke='%2335b08f' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #f2f4f2;
+    --paper-2: #e7ece9;
+    --ink: #17231f;
+    --muted: #5a6a64;
+    --line: #d2dbd6;
+    --card: #ffffff;
+    --signal: #0e7665;
+    --signal-deep: #0b3530;
+    --signal-soft: #dcebe5;
+    --radius: 10px;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--sans);
+    background: var(--paper);
+    color: var(--ink);
+    line-height: 1.65;
+    font-size: 16px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  a { color: var(--signal); text-underline-offset: 2px; }
+  a:hover { color: var(--signal-deep); }
+  :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; border-radius: 4px; }
+  .topbar { background: var(--paper); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
+  .topbar-inner {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: baseline; gap: 10px; text-decoration: none; color: var(--ink); margin-right: auto; }
+  .brand-name { font-family: var(--serif); font-size: 21px; font-weight: 700; letter-spacing: .01em; }
+  .brand-name .accent { color: var(--signal); }
+  .brand-sub { color: var(--muted); font-size: 12.5px; }
+  .topbar nav { display: flex; gap: 2px; flex-wrap: wrap; }
+  .topbar nav a {
+    color: var(--muted);
+    text-decoration: none;
+    padding: 7px 11px;
+    border-radius: 7px;
+    font-size: 14.5px;
+    font-weight: 500;
+  }
+  .topbar nav a:hover { color: var(--ink); background: var(--paper-2); }
+  .topbar nav a.is-active { color: var(--ink); background: var(--signal-soft); font-weight: 600; }
+  .topbar-actions { display: flex; align-items: center; gap: 14px; }
+  main { max-width: 780px; margin: 0 auto; padding: 52px 24px 24px; width: 100%; flex: 1; }
+  h1 {
+    font-family: var(--serif);
+    font-size: clamp(30px, 4.6vw, 42px);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -.01em;
+    margin-bottom: 16px;
+  }
+  h2 { font-family: var(--serif); font-size: 23px; line-height: 1.3; margin: 0 0 10px; }
+  p { margin: 10px 0; }
+  .lead { color: var(--muted); font-size: 18px; line-height: 1.6; max-width: 44em; }
+  .muted { color: var(--muted); }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 26px 28px;
+    margin: 24px 0;
+  }
+  .card.featured { border-color: var(--signal); box-shadow: inset 0 0 0 1px var(--signal); }
+  .callout { border-radius: var(--radius); padding: 15px 18px; margin: 20px 0; font-size: 14.5px; border: 1px solid var(--line); background: var(--card); }
+  .callout.info { border-color: var(--signal); background: var(--signal-soft); }
+  .callout.warn { border-color: #b9870e; background: #f7efda; }
+  .callout strong { display: block; margin-bottom: 4px; }
+  .cta-row { display: flex; gap: 12px; flex-wrap: wrap; margin: 22px 0 4px; align-items: center; }
+  .btn {
+    display: inline-block;
+    padding: 11px 22px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .btn-primary { background: var(--signal); color: #fff; }
+  .btn-primary:hover { background: var(--signal-deep); color: #fff; }
+  .btn-ghost { border: 1px solid var(--line); color: var(--ink); background: var(--card); }
+  .btn-ghost:hover { border-color: var(--signal); color: var(--ink); }
+  code {
+    font-family: var(--mono);
+    font-size: 13px;
+    background: var(--paper-2);
+    border: 1px solid var(--line);
+    padding: 1px 6px;
+    border-radius: 5px;
+    color: var(--signal-deep);
+    overflow-wrap: anywhere;
+  }
+  .site-footer { border-top: 1px solid var(--line); margin-top: 56px; background: var(--paper-2); }
+  .footer-inner { max-width: 1080px; margin: 0 auto; padding: 24px; color: var(--muted); font-size: 13.5px; display: flex; gap: 8px 24px; flex-wrap: wrap; justify-content: space-between; }
+  .footer-inner p { margin: 0; }
+  .footer-inner a { color: var(--muted); text-decoration: none; }
+  .footer-inner a:hover { color: var(--ink); text-decoration: underline; }
+  @media (max-width: 640px) {
+    .topbar { position: static; }
+    .topbar-inner { padding: 10px 18px; gap: 8px 14px; }
+    .brand-sub { display: none; }
+    main { padding: 36px 18px 18px; }
+    .card { padding: 20px 20px; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/" aria-label="PlayPulse home"><span class="brand-name">Play<span class="accent">Pulse</span></span><span class="brand-sub">Pulse of apps</span></a>
+    <nav aria-label="Primary">
+      <a href="/docs/">Docs</a>
+      <a href="/docs/pricing.html">Pricing</a>
+      <a href="/docs/billing.html">Top-ups</a>
+      <a href="/api-docs">API reference</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <h1>PlayPulse dashboard</h1>
+  <p class="lead">Sign in to manage your API keys, check your credit balance, and review your last 30 days of usage.</p>
+
+  <section class="card featured" id="signInCard">
+    <h2>Sign in to your account</h2>
+    <p class="muted">Your account is tied to your PlayPulse API keys and weekly free credits. Use the same sign-in on any device.</p>
+    {{SIGN_IN}}
+  </section>
+
+  <section class="card">
+    <h2>New to PlayPulse?</h2>
+    <p class="muted">PlayPulse turns Google Play reviews and app data into a sentiment-first API. Read the docs to make your first call in minutes.</p>
+    <div class="cta-row">
+      <a class="btn btn-ghost" href="/docs/">Read the docs</a>
+      <a class="btn btn-ghost" href="/docs/pricing.html">Pricing &amp; credits</a>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <p>PlayPulse — Pulse of apps. Google Play review sentiment and app data API.</p>
+    <p><a href="/docs/">Docs</a> · <a href="/docs/pricing.html">Pricing</a> · <a href="/api-docs">API reference</a></p>
+  </div>
+</footer>
+</body>
+</html>
