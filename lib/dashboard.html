@@ -118,6 +118,9 @@
   .btn-primary:hover { background: var(--signal-deep); color: #fff; }
   .btn-ghost { border: 1px solid var(--line); color: var(--ink); background: var(--card); }
   .btn-ghost:hover { border-color: var(--signal); }
+  .btn-small { padding: 5px 10px; font-size: 13px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
   form.key-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin: 4px 0 14px; }
   form.key-form label { display: flex; flex-direction: column; gap: 5px; font-size: 14px; font-weight: 500; flex: 1 1 240px; }
   input[type="text"] {
@@ -185,11 +188,11 @@
         <label>New key name <input id="keyName" type="text" maxlength="60" placeholder="my-app" required></label>
         <button type="submit" class="btn btn-primary">Create key</button>
       </form>
-      <div id="newKeyWrap" class="secret-wrap" hidden>Copy this secret now — it is shown once:
+      <div id="newKeyWrap" class="secret-wrap" hidden><span id="newKeyNote">Copy this secret now — it is shown once:</span>
         <code class="secret" id="newKey"></code>
       </div>
       <table>
-        <thead><tr><th>Name</th><th>Prefix</th><th>Last 4</th><th>Status</th><th>Created</th></tr></thead>
+        <thead><tr><th>Name</th><th>Prefix</th><th>Last 4</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
         <tbody id="keyRows"></tbody>
       </table>
     </section>
@@ -225,6 +228,56 @@
     return body;
   }
 
+  function setBusy(buttons, busy) {
+    buttons.forEach(function (button) { button.disabled = busy; });
+  }
+
+  function actionButton(label, handler) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-ghost btn-small';
+    button.textContent = label;
+    button.addEventListener('click', handler);
+    return button;
+  }
+
+  function showNewKey(secret, note) {
+    document.getElementById('newKeyNote').textContent = note;
+    document.getElementById('newKey').textContent = secret;
+    document.getElementById('newKeyWrap').hidden = false;
+  }
+
+  async function revokeKey(key, buttons) {
+    if (!window.confirm('Revoke key "' + key.name + '"? It stops working immediately and cannot be undone.')) return;
+    errorBox.textContent = '';
+    setBusy(buttons, true);
+    try {
+      await api('/v2/me/keys/' + encodeURIComponent(key.prefix), { method: 'DELETE' });
+      await load();
+    } catch (err) {
+      setBusy(buttons, false);
+      fail(err.message);
+    }
+  }
+
+  async function rotateKey(key, buttons) {
+    if (!window.confirm('Rotate key "' + key.name + '"? A new key is issued and this key keeps working for 24 hours.')) return;
+    errorBox.textContent = '';
+    setBusy(buttons, true);
+    try {
+      var rotated = await api('/v2/me/keys/' + encodeURIComponent(key.prefix) + '/rotate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      });
+      showNewKey(rotated.key, 'Rotated key "' + text(rotated.name) + '" — copy this secret now, it is shown once:');
+      await load();
+    } catch (err) {
+      setBusy(buttons, false);
+      fail(err.message);
+    }
+  }
+
   function renderKeys(keys) {
     var tbody = document.getElementById('keyRows');
     tbody.replaceChildren.apply(tbody, keys.map(function (key) {
@@ -234,6 +287,21 @@
         td.textContent = text(value);
         tr.appendChild(td);
       });
+      var actions = document.createElement('td');
+      var wrap = document.createElement('div');
+      wrap.className = 'row-actions';
+      var rotateBtn = null;
+      var revokeBtn = null;
+      rotateBtn = actionButton('Rotate', function () { rotateKey(key, [rotateBtn, revokeBtn]); });
+      revokeBtn = actionButton('Revoke', function () { revokeKey(key, [rotateBtn, revokeBtn]); });
+      if (key.status !== 'active') {
+        rotateBtn.disabled = true;
+        revokeBtn.disabled = true;
+      }
+      wrap.appendChild(rotateBtn);
+      wrap.appendChild(revokeBtn);
+      actions.appendChild(wrap);
+      tr.appendChild(actions);
       return tr;
     }));
   }
@@ -269,8 +337,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: document.getElementById('keyName').value })
       });
-      document.getElementById('newKey').textContent = created.key;
-      document.getElementById('newKeyWrap').hidden = false;
+      showNewKey(created.key, 'Copy this secret now — it is shown once:');
       await load();
     } catch (err) { fail(err.message); }
   });

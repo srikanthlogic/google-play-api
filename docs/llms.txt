@@ -26,11 +26,14 @@ parameter against it. On /v2/, unknown query parameters return 400.
 
 Send a key as `Authorization: Bearer gpa_<prefix>_<secret>` or `X-API-Key:`.
 API keys are the machine credential; dashboard sessions (WorkOS) are for
-humans and only work on `GET|POST /v2/me/*`. Never print or log the key.
+humans and only work on `/v2/me/*` (`GET`/`POST`/`DELETE`). Never print or log the key.
 
 - Free account: sign up in the dashboard, create a key under API keys —
-  the full secret is shown exactly once. Only its scrypt hash is stored;
-  a lost key must be revoked and recreated by a human.
+  the full secret is shown exactly once. Only its scrypt hash is stored.
+  A lost key can be revoked and recreated from the dashboard or via the API
+  (`DELETE /v2/me/keys/{prefix}`, then `POST /v2/me/keys`); no operator is
+  needed. `POST /v2/me/keys/{prefix}/rotate` issues a replacement while the
+  old key keeps working for a grace window (default 24h, `graceHours` 0-168).
 - Anonymous callers (no key) get 100 credits/day per IP (salted hash).
 - Check balance before spending: `GET /v2/me/credits` (free).
 
@@ -68,10 +71,10 @@ All errors are RFC 9457 `application/problem+json`:
 | Status | Meaning | Agent behaviour |
 |---|---|---|
 | 400 `VALIDATION_ERROR` | Bad or unknown parameter | Fix the request against /openapi.json; do not retry unchanged |
-| 401 `UNAUTHORIZED` | Missing/invalid key | Stop. Check the key env var; a human may need to rotate it |
+| 401 `UNAUTHORIZED` | Missing/invalid key | Stop. Check the key env var; a human can rotate or create a key in the dashboard or via `/v2/me/keys` |
 | 402 `INSUFFICIENT_CREDITS` | Balance cannot cover this call | Stop and report the balance from `GET /v2/me/credits`. Do NOT retry until funded. The body carries `links.topup` (`POST /v2/me/topup`), `links.dashboard` (`/dashboard`) and `links.billing` (`/docs/billing.html`); point the human at top-up or dashboard |
 | 402 `ANONYMOUS_QUOTA_EXHAUSTED` | Keyless daily pool spent | Stop. The body carries `links.signup` (`/auth/login`) and `links.pricing` (`/docs/pricing.html`); tell the human to create a free account for a weekly allowance, or ask for a key |
-| 403 `KEY_REVOKED` | Key revoked | Stop. A human must create a new key in the dashboard |
+| 403 `KEY_REVOKED` | Key revoked | Stop. Create a new key in the dashboard or via `POST /v2/me/keys` (using a dashboard session or another active key of the org) |
 | 404 | App not found, or geo-restricted to this storefront | Try another `country=` if localisation fits the task; otherwise report not-found |
 | 429 `RATE_LIMITED` | Plan req/min ceiling | Wait `Retry-After` seconds, backoff, retry |
 | 504 `UPSTREAM_TIMEOUT` | Play Store slow | Wait `Retry-After`, bounded exponential backoff, then report |
@@ -114,7 +117,8 @@ Conditional requests: send `If-None-Match` with the returned strong ETag;
 - `GET /apps?collection=TOP_FREE&category=GAME&num=` — charts/lists (max 200)
 - `GET /categories` · `GET /collections` — 0 credits
 - `GET /health` (?`probe=true` for a live upstream fetch) — 0 credits
-- `GET /me/credits` · `GET /me/usage?from=&to=&groupBy=endpoint|day|key` · `GET|POST /me/keys` — 0 credits
+- `GET /me/credits` · `GET /me/usage?from=&to=&groupBy=endpoint|day|key` — 0 credits
+- `GET|POST /me/keys` · `DELETE /me/keys/{prefix}` · `POST /me/keys/{prefix}/rotate` (optional body `{"graceHours": 0..168}`, default 24) — 0 credits
 - `POST /me/topup` (free to request an XLM invoice) · `GET /me/invoices`
 
 Unknown query parameters → 400 on /v2/. Responses are zod-validated
