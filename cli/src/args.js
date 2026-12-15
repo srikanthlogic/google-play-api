@@ -28,12 +28,29 @@ function splitLongOption(arg) {
   return [body.slice(0, equals), body.slice(equals + 1)];
 }
 
+function nextPositional(argv, start) {
+  for (let index = start; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === '--') return argv[index + 1];
+    if (arg.startsWith('--')) {
+      const [name, inlineValue] = splitLongOption(arg);
+      if (inlineValue === undefined && GLOBAL_VALUE_FLAGS.has(name)) index += 1;
+      continue;
+    }
+    if (arg.startsWith('-') && arg !== '-') continue;
+    return arg;
+  }
+  return undefined;
+}
+
 /**
  * Find the command path in argv while skipping global options. Command flags
- * may follow the command; global options may appear anywhere.
+ * may follow the command; global options may appear anywhere. A group is
+ * returned only when no deeper registered command matches.
  */
 export function resolveCommand(argv, commands) {
   const positionals = [];
+  let groupMatch = null;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === '--') break;
@@ -44,9 +61,21 @@ export function resolveCommand(argv, commands) {
     }
     if (arg.startsWith('-') && arg !== '-') continue;
     positionals.push(arg);
-    const match = commands.find((command) => command.path.length === positionals.length
+
+    const exact = commands.find((command) => command.path.length === positionals.length
       && command.path.every((part, position) => part === positionals[position]));
-    if (match) return { command: match, positionals };
+    if (!exact) continue;
+
+    const next = nextPositional(argv, index + 1);
+    const child = next && commands.find((command) => command.path.length === exact.path.length + 1
+      && exact.path.every((part, position) => command.path[position] === part)
+      && command.path[command.path.length - 1] === next);
+    if (child) continue;
+    if (exact.run) return { command: exact, positionals };
+    groupMatch = exact;
+  }
+  if (groupMatch && positionals.length === groupMatch.path.length) {
+    return { command: groupMatch, positionals };
   }
   return { command: null, positionals };
 }

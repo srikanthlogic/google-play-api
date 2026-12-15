@@ -1,18 +1,23 @@
 'use strict';
 
-import { Readable } from 'node:stream';
+import { Readable, Writable } from 'node:stream';
 import { run } from '../src/cli.js';
 
+/**
+ * A minimal writable sink. It is a real Node stream so commands that pipe
+ * responses (reviews export) work, and it collects text for assertions.
+ */
 export function createSink({ isTTY = false } = {}) {
   let text = '';
+  const stream = new Writable({
+    write(chunk, _encoding, callback) {
+      text += String(chunk);
+      callback();
+    }
+  });
+  stream.isTTY = isTTY;
   return {
-    stream: {
-      isTTY,
-      write(chunk) {
-        text += String(chunk);
-        return true;
-      }
-    },
+    stream,
     read() {
       return text;
     }

@@ -1,11 +1,23 @@
 'use strict';
 
+import { appsCommands } from './commands/apps.js';
+import { developersCommands } from './commands/developers.js';
+import { graphqlCommands } from './commands/graphql.js';
+import { healthCommands } from './commands/health.js';
 import { runHelp } from './commands/help.js';
 import { runLogin } from './commands/login.js';
 import { runLogout } from './commands/logout.js';
+import { metaCommands } from './commands/meta.js';
+import { reviewsCommands } from './commands/reviews.js';
 import { runVersion } from './commands/version.js';
 
 export const COMMANDS = Object.freeze([
+  ...appsCommands,
+  ...reviewsCommands,
+  ...developersCommands,
+  ...metaCommands,
+  ...graphqlCommands,
+  ...healthCommands,
   {
     path: ['version'],
     summary: 'Print the CLI version',

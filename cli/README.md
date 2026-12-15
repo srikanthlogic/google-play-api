@@ -2,7 +2,7 @@
 
 `playpulse` is the command-line client for the [PlayPulse API](https://gplayapiv2.fly.dev/v2) — Google Play app data, reviews, history, and account management.
 
-The 0.0.5 release ships this foundation first (`login`, `logout`, `version`, `help`); the read and account commands are built on the same config/HTTP/output modules.
+The 0.0.5 release ships authentication plus the `/v2` read surface: apps, reviews, exports, developers, charts, history, GraphQL, and health. Account commands land in the same release cycle.
 
 ## Install and run
 
@@ -47,6 +47,42 @@ Highest wins:
 | Timeout | `--timeout` → `PLAYPULSE_TIMEOUT_MS` → config file → `30s` |
 
 The base URL accepts either an origin (`https://gplayapiv2.fly.dev`) or a `/v2`-suffixed base and normalizes to exactly one `/v2`. `.env` files are **not** loaded automatically.
+
+## Read commands
+
+All read commands accept the global options above and `--json`.
+
+| Command | What it reads |
+| --- | --- |
+| `playpulse apps get <appId> [--country] [--lang] [--fields]` | one app listing |
+| `playpulse apps search <query> [--page-size] [--cursor] [--all] [--price] [--full-detail]` | cursor search |
+| `playpulse apps suggest <query>` | search suggestions |
+| `playpulse apps similar <appId> [--full-detail]` | similar apps |
+| `playpulse apps batch <appId...> [--concurrency] [--fields]` | up to 20 app details in one request |
+| `playpulse apps permissions <appId> [--short]` | requested permissions |
+| `playpulse apps datasafety <appId>` | data safety section |
+| `playpulse apps availability <appId> --countries US,DE` | storefront availability (max 30) |
+| `playpulse apps history <appId> [--no-seed]` | stored snapshot timeline |
+| `playpulse apps changes <appId> --since YYYY-MM-DD` | field-level changes |
+| `playpulse reviews <appId> [--sort] [--score] [--device] [--num] [--pagination-token] [--userdata] [--replies]` | review page |
+| `playpulse reviews export <appId> [--format ndjson\|csv] [--output <path\|->]` | streaming export |
+| `playpulse developers get <devId> [--page-size]` | developer page |
+| `playpulse developers apps <devId> [--page-size] [--cursor] [--all]` | developer cursor |
+| `playpulse categories` / `playpulse collections` | valid category / collection keys |
+| `playpulse lists --category <key> --collection <key> [--num] [--start]` | top chart |
+| `playpulse graphql --query <document\|@file\|-> [--variables <json\|@file>]` | GraphQL query |
+| `playpulse health [--probe]` | API and upstream health |
+
+Flags map 1:1 to OpenAPI parameters and are validated locally, so an invalid value exits `2` before any request. On paginated endpoints `--cursor` continues from a previous response, and `--all` follows `nextToken` while printing page and credit progress to stderr.
+
+`reviews export` defaults to NDJSON and streams the response: `--output -` (the default) writes to stdout, a path writes a temporary file and renames it on success, and an interrupted stream leaves the destination untouched. Identity fields appear only with `--userdata`.
+
+```bash
+playpulse apps get com.spotify.music --country US --json | jq '.score'
+playpulse apps search "podcast app" --page-size 10
+playpulse reviews export com.spotify.music --format csv --output reviews.csv
+playpulse graphql --query '{ app(appId: "com.spotify.music") { title score } }' --json
+```
 
 ## Output
 

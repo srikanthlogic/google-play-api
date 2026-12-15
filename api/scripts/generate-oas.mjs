@@ -178,10 +178,10 @@ const META = {
     get: { summary: 'Requested permissions', tags: ['apps'], ok: ['PermissionList', 'PermissionShortList'], pathParams: ['appId'], queryParams: ['country', 'lang', 'short'] }
   },
   '/apps/:appId/availability': {
-    get: { summary: 'Country availability map', tags: ['apps'], ok: 'Availability', pathParams: ['appId'] }
+    get: { summary: 'Country availability map', tags: ['apps'], ok: 'Availability', pathParams: ['appId'], queryParams: ['countries'] }
   },
   '/apps/:appId/reviews': {
-    get: { summary: 'Reviews (token-paginated upstream)', tags: ['reviews'], ok: 'Reviews', pathParams: ['appId'], queryParams: ['sort', 'num', 'score', 'device', 'nextPaginationToken', 'country', 'lang'] }
+    get: { summary: 'Reviews (token-paginated upstream)', tags: ['reviews'], ok: 'Reviews', pathParams: ['appId'], queryParams: ['sort', 'num', 'score', 'device', 'nextPaginationToken', 'country', 'lang', 'userdata', 'replies'] }
   },
   '/apps/:appId/reviews/export': {
     get: {
@@ -193,7 +193,7 @@ const META = {
         'text/csv': { description: 'CSV review stream with header row (format=csv, default)' }
       },
       pathParams: ['appId'],
-      queryParams: ['format', 'sort', 'score', 'device', 'country', 'lang']
+      queryParams: ['format', 'sort', 'score', 'device', 'country', 'lang', 'userdata']
     }
   },
   '/apps/search': {
@@ -227,10 +227,10 @@ const META = {
     get: { summary: 'Integrity snapshot: cache/coalesce/breaker/retry/egress stats', tags: ['health'], ok: 'HealthReport', queryParams: ['probe'] }
   },
   '/apps/:appId/history': {
-    get: { summary: 'Snapshot timeline for an app (B9 change detection)', tags: ['history'], ok: 'HistoryList', pathParams: ['appId'] }
+    get: { summary: 'Snapshot timeline for an app (B9 change detection)', tags: ['history'], ok: 'HistoryList', pathParams: ['appId'], queryParams: ['country', 'lang', 'seed'] }
   },
   '/apps/:appId/changes': {
-    get: { summary: 'Field-level changes between snapshots since a date', tags: ['history'], ok: 'ChangesReport', pathParams: ['appId'], queryParams: ['since'] }
+    get: { summary: 'Field-level changes between snapshots since a date', tags: ['history'], ok: 'ChangesReport', pathParams: ['appId'], queryParams: ['since', 'country', 'lang', 'seed'] }
   },
   '/me/credits': {
     get: { summary: 'Credits, plan allowance and active-key count for the authenticated org', tags: ['me'], ok: 'MeCredits' }

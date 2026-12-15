@@ -70,11 +70,16 @@ export async function run(argv = process.argv.slice(2), io = {}) {
 
   if (values.help) {
     if (command) {
-      stdout.write(`${commandHelp(command)}\n`);
+      stdout.write(`${commandHelp(command, commands)}\n`);
       return 0;
     }
     const target = args.length ? findCommandByPath(commands, args) : undefined;
-    stdout.write(`${target ? commandHelp(target) : globalHelp(commands)}\n`);
+    stdout.write(`${target ? commandHelp(target, commands) : globalHelp(commands)}\n`);
+    return 0;
+  }
+
+  if (command?.group) {
+    stdout.write(`${commandHelp(command, commands)}\n`);
     return 0;
   }
 
