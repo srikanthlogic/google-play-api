@@ -82,6 +82,9 @@ jobs:
       - name: Check changelog page is fresh
         run: npm run generatechangelog -- --check
 
+      - name: R2 acceptance gate (rotation, grace, revocation, allowlist)
+        run: npm run accept:r2
+
       - name: Run API tests with coverage
         run: npm run test:coverage
 
@@ -89,6 +92,12 @@ jobs:
       # (storage/auth off, ephemeral port). Coverage enforces the 70% line floor.
       - name: Run CLI tests with coverage
         run: npm run test:cli:coverage
+
+      - name: Run skill tests
+        run: npm run test:skill
+
+      - name: Pack CLI (dry run)
+        run: npm pack --dry-run --workspace @playpulse/cli
 
       - name: Publish test results
         if: always()
