@@ -15,6 +15,10 @@ permissions:
   # with "installation not allowed to Write organization package" (#331
   # narrowed the defaults; #348 surfaced it on the first dev promotion).
   packages: write
+  # `bobheadxi/deployments` records the GitHub deployment (start/finish) for
+  # each Fly release. Without deployments: write it fails with
+  # "Resource not accessible by integration" before flyctl even runs.
+  deployments: write
 
 jobs:
   # One monorepo gate for both promotion branches: the reusable workflow owns
