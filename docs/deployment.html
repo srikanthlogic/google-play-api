@@ -77,6 +77,8 @@
       <tr><td><code>WORKOS_COOKIE_PASSWORD</code></td><td>—</td><td>Random secret (≥32 chars) sealing the WorkOS session cookie.</td></tr>
       <tr><td><code>WORKOS_WEBHOOK_SECRET</code></td><td>—</td><td>WorkOS webhook signing secret for <code>POST /webhooks/workos</code>.</td></tr>
       <tr><td><code>SIGNUP_IP_DAILY_CAP</code></td><td><code>5</code></td><td>Max orgs provisioned per client IP per UTC day.</td></tr>
+      <tr><td><code>SIGNUP_DOMAIN_DAILY_CAP</code></td><td><code>10</code></td><td>Max orgs provisioned per (hashed) email domain per UTC day.</td></tr>
+      <tr><td><code>KEY_CREATE_DAILY_CAP</code></td><td><code>10</code></td><td>Max API keys created per organisation per UTC day; over the cap returns <code>429 KEY_CREATE_CAP</code> with <code>Retry-After</code>.</td></tr>
       <tr><td><code>GPLAY_KEY_VERIFY_CACHE_TTL_MS</code></td><td><code>30000</code></td><td>TTL for the in-process verified-API-key cache (auth). <code>0</code> disables (DB lookup + scrypt per request).</td></tr>
       <tr><td><code>EXPORT_PAGE_SIZE</code></td><td><code>500</code></td><td>Reviews per upstream fetch in the streaming export (scraper default was 150, max 4500).</td></tr>
       <tr><td><code>BATCH_DEFAULT_CONCURRENCY</code></td><td><code>5</code></td><td>Default concurrency for POST /apps/batch when the body omits it.</td></tr>

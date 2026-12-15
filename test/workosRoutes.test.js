@@ -394,6 +394,8 @@ test('signupCapBody exposes recovery links and the shared-network explanation', 
   assert.match(body.detail, /open a support issue at https:\/\/github\.com\/srikanthlogic\/PlayPulse\/issues/);
   assert.deepEqual(body.links, {
     support: 'https://github.com/srikanthlogic/PlayPulse/issues',
+    dashboard: '/dashboard',
+    pricing: '/docs/pricing.html',
     docs: '/docs/auth.html'
   });
 });

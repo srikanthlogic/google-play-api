@@ -469,3 +469,17 @@ test('accept:signup is wired as an npm script and documented', () => {
   const raw = readDoc('deployment.html');
   assert.ok(raw.includes('npm run accept:signup'));
 });
+
+test('signup abuse caps are documented with defaults, env knobs and audit actions', () => {
+  const raw = readDoc('auth.html');
+  const section = raw.match(/<h3[^>]*id="signup-caps"[^>]*>[\s\S]*?(?=<h2\b)/i);
+  assert.ok(section, 'auth.html must document signup abuse caps');
+  const text = asText(section[0]);
+  assert.match(text, /SIGNUP_IP_DAILY_CAP/);
+  assert.match(text, /SIGNUP_DOMAIN_DAILY_CAP/);
+  assert.match(text, /KEY_CREATE_DAILY_CAP/);
+  assert.match(text, /Retry-After/);
+  assert.match(text, /signup\.cap_refused/);
+  assert.match(text, /key\.create_cap_refused/);
+  assert.match(text, /HMAC hashes/);
+});
