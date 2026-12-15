@@ -7,46 +7,19 @@ on:
   pull_request:
     branches: [ "dev" ]
 
+permissions:
+  contents: read
+  checks: write
+
 jobs:
+  # One monorepo gate for both promotion branches: the reusable workflow owns
+  # the PostgreSQL service, API/CLI/skill tests, coverage floors, OAS/changelog
+  # freshness, version lockstep, and the CLI pack dry-run.
   build_and_test:
-    runs-on: ubuntu-latest
+    uses: ./.github/workflows/validate.yml
+    with:
+      run-coverage: true
 
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Cache Node.js dependencies
-        uses: actions/cache@v6
-        with:
-          path: ~/.npm
-          key: ${{ runner.os }}-npm-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-npm-
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
-
-      - name: Install Dependencies
-        run: npm install
-
-      - name: Generate OAS 3.0
-        run: npm run generateoas
-
-      - name: Start Server
-        run: npm start & npx wait-on http://localhost:3000
-
-      - name: Run Tests
-        run: npm test
-
-      - name: Upload HTML Report
-        uses: actions/upload-artifact@v7
-        with:
-          name: html-report
-          path: newman/*.html
-
-          
   build_and_push_docker_image:
     needs: build_and_test
     if: github.event_name != 'pull_request'

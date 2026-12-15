@@ -59,6 +59,64 @@
       pushing the <code>v2dev</code> image to GHCR, then deploying it.
     </p>
 
+    <h2 id="publish">Publishing the CLI and skill</h2>
+    <p>
+      Customer artifacts are published from the annotated release tag by
+      <code>.github/workflows/publish.yml</code>. It publishes only
+      <code>@playpulse/cli</code>; <code>@playpulse/api</code> is private and the
+      skill ships as a repository tag plus a release asset, never as an npm
+      package.
+    </p>
+    <table>
+      <tr><th>Secret</th><th>Where</th><th>Purpose</th></tr>
+      <tr>
+        <td><code>NPM_TOKEN</code></td>
+        <td>GitHub Actions repository secret</td>
+        <td>Automation token for the npm account that owns the
+          <code>@playpulse</code> scope, with publish rights on
+          <code>@playpulse/cli</code>. Set it under
+          <em>Settings → Secrets and variables → Actions</em>. The workflow never
+          echoes it, and the dry run does not require it.</td>
+      </tr>
+    </table>
+    <p>
+      npm package setup happens once: claim the <code>@playpulse</code> scope,
+      create the public <code>@playpulse/cli</code> package, and make the release
+      account an owner. If the version already exists, the workflow skips the
+      npm publish step and only refreshes the GitHub release assets.
+    </p>
+    <ol>
+      <li><strong>Bump and validate</strong> — run the release checklist below:
+        version bump, changelog with <code>### API</code>/<code>### CLI</code>/<code>### Skill</code>,
+        <code>npm run generateoas</code>, <code>npm run generatechangelog</code>,
+        and the full gate.</li>
+      <li><strong>Tag</strong> — <code>git tag -a vX.Y.Z -m "PlayPulse vX.Y.Z"</code>
+        and <code>git push origin vX.Y.Z</code>. The tag version must equal the
+        root <code>package.json</code> version or the workflow fails before
+        publishing.</li>
+      <li><strong>Publish</strong> — the tag push runs the reusable validate job,
+        packs <code>@playpulse/cli</code> and the skill source tarball, publishes
+        the CLI if the version is new, attaches both artifacts to the GitHub
+        release, then smoke-tests
+        <code>npx @playpulse/cli@X.Y.Z --version</code>,
+        <code>health --json</code>, and
+        <code>npx skills add https://github.com/srikanthlogic/PlayPulse/tree/vX.Y.Z --list</code>.</li>
+      <li><strong>Rehearse</strong> — run <em>Actions → Publish release → Run
+        workflow</em> with <code>dry_run=true</code> (the default) on a branch or
+        tag. It validates, checks the tag/version coupling when run on a tag, and
+        packs the artifacts without contacting npm or needing
+        <code>NPM_TOKEN</code>.</li>
+    </ol>
+    <p>
+      Post-publish verification: <code>npx --yes @playpulse/cli@X.Y.Z --version</code>
+      prints the tag, <code>playpulse health --json</code> reports
+      <code>status: ok</code>, and
+      <code>npx skills add srikanthlogic/PlayPulse --skill playpulse</code>
+      installs the skill from the tag. If the workflow fails after npm accepted
+      the package, fix forward with a new patch version — do not overwrite an
+      existing npm version.
+    </p>
+
     <h2>Environment variables</h2>
     <table>
       <tr><th>Variable</th><th>Default</th><th>Purpose</th></tr>
@@ -641,6 +699,69 @@ node -e "…"   # compare SUM(delta) per org against the production balances</co
         schema change that touches <code>ledger</code>, <code>invoices</code> or
         <code>usage_daily</code>.</li>
     </ul>
+
+    <h2 id="release">Release checklist</h2>
+    <p>
+      Every release ships the API, CLI and customer skill at one version. The
+      source of truth is the root <code>package.json</code> <code>version</code>
+      (<code>scripts/version.mjs</code>). <code>npm run version:check</code>
+      verifies root, <code>api/package.json</code>, <code>cli/package.json</code>,
+      <code>skills/playpulse/package.json</code>, the
+      <code>skills/playpulse/SKILL.md</code> <code>version</code> and
+      <code>compatibility: playpulse &gt;= X.Y.Z</code> lines,
+      <code>package-lock.json</code>, and the Dockerfile OCI version labels all
+      agree, failing with every mismatch listed.
+    </p>
+    <pre><code># Replace 0.0.5 with the release version (e.g. 0.0.5 for the first monorepo release)
+npm run version:bump -- 0.0.5 --dry-run
+npm run version:bump -- 0.0.5
+npm run version:check
+npm run generateoas
+npm run generatechangelog
+npm run generatechangelog -- --check
+npx eslint .
+npm test
+npm run test:cli
+npm run test:skill
+# Tag push triggers .github/workflows/publish.yml (publish + release assets + smoke tests)
+git tag -a v0.0.5 -m "PlayPulse v0.0.5"
+git push origin v0.0.5
+# Post-release verification
+npx --yes @playpulse/cli@0.0.5 --version   # prints 0.0.5
+grep -E '^(version|compatibility):' skills/playpulse/SKILL.md   # 0.0.5
+npx skills add srikanthlogic/PlayPulse --skill playpulse
+git tag --list v0.0.5</code></pre>
+    <ol>
+      <li><strong>Bump all artifact versions</strong> — run
+        <code>npm run version:bump -- X.Y.Z</code> (dry-run first) so the root,
+        api, cli and skill manifests, skill metadata, lockfile and Docker labels
+        move together; no manual version edits.</li>
+      <li><strong>Run the version check</strong> — <code>npm run version:check</code>
+        is part of the local gate (<code>npm test</code> pretest) and CI.</li>
+      <li><strong>Write release notes per artifact</strong> — in
+        <code>CHANGELOG.md</code>, add
+        <code>## PlayPulse vX.Y.Z — &lt;theme&gt;</code> with explicit
+        <code>### API</code>, <code>### CLI</code> and <code>### Skill</code>
+        subsections (write “No API changes” when applicable, never omit a
+        section); regenerate and check <code>docs/changelog.html</code>.</li>
+      <li><strong>Tag, then let CI publish</strong> — create the annotated
+        <code>vX.Y.Z</code> tag (the same version recorded in
+        <code>skills/playpulse/SKILL.md</code> and its compatibility line) and
+        push it. <code>.github/workflows/publish.yml</code> verifies the
+        tag/version match, publishes <code>@playpulse/cli</code> if the version is
+        new, attaches the CLI tarball and skill source tarball to the GitHub
+        release, and runs the post-publish smoke tests. Rehearse with the
+        <code>workflow_dispatch</code> dry run before the real tag.</li>
+      <li><strong>Release notes and deploy</strong> — publish release notes
+        grouped by API, CLI and Skill, deploy <code>v2dev</code> and verify the
+        live API post-deploy checks (health, docs, a v2 app response, problem+json
+        errors and legacy <code>/api/</code> headers).</li>
+      <li><strong>Post-release verification</strong> — confirm
+        <code>playpulse --version</code> (or
+        <code>npx @playpulse/cli@X.Y.Z --version</code>) and the
+        <code>version</code>/<code>compatibility</code> lines in
+        <code>skills/playpulse/SKILL.md</code> equal the release tag.</li>
+    </ol>
 
     <h2>Docker</h2>
 <pre><code>docker build -t google-play-api .

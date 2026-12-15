@@ -34,6 +34,8 @@
         <a href="/docs/errors.html">Errors</a>
         <a href="/docs/throttling.html">Limits</a>
         <a href="/docs/localization.html">Localization</a>
+        <a href="/docs/cli.html">CLI</a>
+        <a href="/docs/skill.html">Agent skill</a>
       </div></div>
   </header>
 
@@ -55,6 +57,26 @@
 <pre><code>curl "https://gplayapiv2.fly.dev/v2/apps/com.instagram.android/reviews?score=1&amp;num=20&amp;sort=newest" \
   -H "Authorization: Bearer gpa_&lt;prefix&gt;_&lt;secret&gt;"</code></pre>
     <p>That is the canonical first call: the one-star reviews, newest first. Full key lifecycle, modes and status codes are on <a href="/docs/auth.html">Auth</a>.</p>
+
+    <h2 id="cli">Or drive it from the CLI</h2>
+    <p>
+      The <a href="/docs/cli.html">PlayPulse CLI</a> wraps the same <code>/v2/</code>
+      calls with key resolution, problem parsing, and stable exit codes. Node 22 or
+      newer is required.
+    </p>
+<pre><code>npm install -g @playpulse/cli
+playpulse login --api-key "$PLAYPULSE_API_KEY"
+playpulse reviews com.instagram.android --score 1 --sort newest --num 20
+playpulse me credits</code></pre>
+    <p>
+      Add <code>--json</code> when a script consumes the output: the payload goes to
+      stdout and diagnostics go to stderr. Failures map to exit codes instead of
+      parsed prose &mdash; <code>3</code> for auth, <code>4</code> for credits,
+      <code>5</code> for rate limits, <code>6</code> for network/upstream &mdash; so a
+      retry loop can branch without reading the body. The full command list,
+      environment precedence, and recovery table are on the
+      <a href="/docs/cli.html">CLI page</a>.
+    </p>
 
     <h2 id="agents">If you are an agent &mdash; or building with one</h2>
     <p>
@@ -78,6 +100,11 @@
       free (304 costs 0). The full contract is in <a href="/llms.txt">/llms.txt</a> and
       <a href="/docs/errors.html">Errors</a>.
     </p>
+    <p>
+      The <a href="/docs/skill.html">PlayPulse agent skill</a> packages those rules
+      as an installable skill:
+    </p>
+<pre><code>npx skills add srikanthlogic/PlayPulse --skill playpulse</code></pre>
     <p>Handing this API to a coding agent? Paste it a bootstrap prompt like this:</p>
 <pre><code>Use the PlayPulse API (Google Play reviews, ratings, listings and change history) at https://gplayapiv2.fly.dev/v2.
 Read https://gplayapiv2.fly.dev/llms.txt first, and /openapi.json for exact parameters.

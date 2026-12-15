@@ -52,6 +52,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -73,33 +74,50 @@ jobs:
       - name: Generate OpenAPI document
         run: npm run generateoas
 
+      - name: Check lockstep artifact versions
+        run: npm run version:check
+
       # Docs gate (#261): docs/changelog.html is generated from CHANGELOG.md;
       # fail if a release note landed without regenerating the page.
       - name: Check changelog page is fresh
         run: npm run generatechangelog -- --check
 
+      - name: R2 acceptance gate (rotation, grace, revocation, allowlist)
+        run: npm run accept:r2
+
       - name: Run API tests with coverage
         run: npm run test:coverage
+
+      # CLI suites include the OpenAPI parity gate and a real-server e2e smoke
+      # (storage/auth off, ephemeral port). Coverage enforces the 70% line floor.
+      - name: Run CLI tests with coverage
+        run: npm run test:cli:coverage
+
+      - name: Run skill tests
+        run: npm run test:skill
+
+      - name: Pack CLI (dry run)
+        run: npm pack --dry-run --workspace @playpulse/cli
 
       - name: Publish test results
         if: always()
         uses: dorny/test-reporter@v1
         with:
           name: Bruno API Tests
-          path: 'bruno/*/junit.xml'
+          path: 'api/bruno/*/junit.xml'
           reporter: java-junit
           fail-on-error: false
 
       - name: Test results summary
         if: always()
-        run: node scripts/ci-summary.js bruno/GPlayAPIUnitTests/junit.xml bruno/GooglePlayAPI/junit.xml
+        run: node scripts/ci-summary.js api/bruno/GPlayAPIUnitTests/junit.xml api/bruno/GooglePlayAPI/junit.xml
 
       - name: Coverage summary
         if: always()
         run: |
           echo "## 📊 Test Coverage" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
-          npx c8 report --reporter=text 2>/dev/null | head -40 >> $GITHUB_STEP_SUMMARY || echo "Coverage data unavailable" >> $GITHUB_STEP_SUMMARY
+          (cd api && npx c8 report --reporter=text 2>/dev/null | head -40) >> $GITHUB_STEP_SUMMARY || echo "Coverage data unavailable" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
 
       - name: Lint summary
@@ -119,7 +137,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: coverage-report
-          path: coverage/
+          path: |
+            api/coverage/
+            cli/coverage/
           retention-days: 14
 
   deploy:

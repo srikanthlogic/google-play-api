@@ -50,6 +50,7 @@ jobs:
         with:
           node-version: ${{ inputs.node-version }}
           cache: npm
+          cache-dependency-path: package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -63,12 +64,13 @@ jobs:
         run: npm install -g npm@11
 
       - name: Audit production dependencies
-        run: |
-          npm install -g npm@11
-          npm audit --omit=dev --audit-level=high
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Generate OpenAPI document
         run: npm run generateoas
+
+      - name: Check lockstep artifact versions
+        run: npm run version:check
 
       # Docs gate (#261): docs/changelog.html is generated from CHANGELOG.md;
       # fail if a release note landed without regenerating the page.
@@ -105,27 +107,60 @@ jobs:
           GPLAY_REFILL_SCHEDULER: 'off'
         run: ${{ inputs.run-coverage && 'npm run test:coverage' || 'npm test' }}
 
+      # CLI suites include the OpenAPI parity gate and a real-server e2e smoke
+      # (storage/auth off, ephemeral port). Coverage enforces the 70% line floor.
+      - name: Run CLI tests
+        run: ${{ inputs.run-coverage && 'npm run test:cli:coverage' || 'npm run test:cli' }}
+
+      # The customer skill is validated against the CLI registry, so it runs
+      # after the CLI suites that prove the registry matches the API contract.
+      - name: Run skill tests
+        run: npm run test:skill
+
+      # Prove the publishable CLI tarball contains only bin/ and src/, not the
+      # workspace test suite or repository fixtures.
+      - name: Pack CLI (dry run)
+        run: npm pack --dry-run --workspace @playpulse/cli
+
+      - name: CLI coverage summary
+        if: always() && inputs.run-coverage
+        run: |
+          if [ -f cli/coverage/coverage-summary.json ]; then
+            echo "## 📊 CLI Coverage" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            node -e "
+              const s = require('./cli/coverage/coverage-summary.json').total;
+              const row = (k) => \`| \${k} | \${s[k].pct}% | \${s[k].covered}/\${s[k].total} |\`;
+              console.log('| Metric | Covered | Ratio |');
+              console.log('|--------|---------|-------|');
+              console.log(row('lines'));
+              console.log(row('functions'));
+              console.log(row('branches'));
+              console.log(row('statements'));
+            " >> $GITHUB_STEP_SUMMARY
+          fi
+
       - name: Publish test results (JUnit)
         if: always()
         uses: dorny/test-reporter@v1
         with:
           name: Bruno API Tests
-          path: 'bruno/*/junit.xml'
+          path: 'api/bruno/*/junit.xml'
           reporter: java-junit
           fail-on-error: false
 
       - name: Test results summary
         if: always()
-        run: node scripts/ci-summary.js bruno/GPlayAPIUnitTests/junit.xml bruno/GooglePlayAPI/junit.xml
+        run: node scripts/ci-summary.js api/bruno/GPlayAPIUnitTests/junit.xml api/bruno/GooglePlayAPI/junit.xml
 
       - name: Coverage summary
         if: always() && inputs.run-coverage
         run: |
-          if [ -f coverage/coverage-summary.json ]; then
+          if [ -f api/coverage/coverage-summary.json ]; then
             echo "## 📊 Coverage Report" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             node -e "
-              const s = require('./coverage/coverage-summary.json').total;
+              const s = require('./api/coverage/coverage-summary.json').total;
               const row = (k) => \`| \${k} | \${s[k].pct}% | \${s[k].covered}/\${s[k].total} |\`;
               console.log('| Metric | Covered | Ratio |');
               console.log('|--------|---------|-------|');
@@ -139,7 +174,7 @@ jobs:
             # dedicated suites landed; CI also runs Bruno + DB suites, so
             # the floor is conservative but catches silent erosion.
             node -e "
-              const s = require('./coverage/coverage-summary.json').total;
+              const s = require('./api/coverage/coverage-summary.json').total;
               const pct = s.lines.pct;
               console.log('lines coverage:', pct + '%');
               if (pct < 70) { console.error('::error::Line coverage ' + pct + '% is below the 70% floor (#265)'); process.exit(1); }
@@ -151,5 +186,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: coverage-report
-          path: coverage/
+          path: |
+            api/coverage/
+            cli/coverage/
           retention-days: 14
