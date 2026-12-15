@@ -103,7 +103,7 @@ X-API-Key: gpa_&lt;prefix&gt;_&lt;secret&gt;</code></pre>
       <tr><td><code>401</code></td><td>Key missing, malformed or unknown (<code>UNAUTHORIZED</code>).</td></tr>
       <tr><td><code>402</code></td><td>The org balance or the anonymous daily allowance cannot cover the cost (<code>INSUFFICIENT_CREDITS</code>, <code>ANONYMOUS_QUOTA_EXHAUSTED</code>).</td></tr>
       <tr><td><code>403</code></td><td>The key was revoked (<code>KEY_REVOKED</code>).</td></tr>
-      <tr><td><code>429</code></td><td>Plan rate limit hit (<code>RATE_LIMITED</code>); <code>Retry-After</code> is set.</td></tr>
+      <tr><td><code>429</code></td><td>Plan rate limit hit (<code>RATE_LIMITED</code>), signup cap (<code>SIGNUP_CAP_EXCEEDED</code>) or daily key creation cap (<code>KEY_CREATE_CAP</code>); <code>Retry-After</code> is set.</td></tr>
     </table>
     <p>Error bodies use the same RFC 9457 <code>application/problem+json</code>
       shape as the rest of v2. See <a href="/docs/errors.html">Errors</a>.</p>
@@ -120,10 +120,26 @@ X-API-Key: gpa_&lt;prefix&gt;_&lt;secret&gt;</code></pre>
       <code>WORKOS_COOKIE_PASSWORD</code>, <code>WORKOS_WEBHOOK_SECRET</code>)
       to be configured on the deployment; without them API clients receive
       <code>503 WORKOS_NOT_CONFIGURED</code> and browsers see a branded
-      sign-in fallback page. Signups are capped per network per
-      day; shared or corporate networks can hit the cap, in which case try
+      sign-in fallback page.</p>
+
+    <h3 id="signup-caps">Signup and key abuse caps</h3>
+    <p>Every cap is per UTC day, returns <code>429 application/problem+json</code>
+      with a <code>Retry-After</code> header (whole seconds to UTC midnight) and
+      recovery links (<code>dashboard</code>, <code>pricing</code>,
+      <code>docs</code>, <code>support</code>), and writes an
+      <code>audit_events</code> row. Networks and email domains are stored only
+      as HMAC hashes.</p>
+    <table>
+      <tr><th>Cap</th><th>Default</th><th>Env var</th><th>Over the cap</th><th>Audit action</th></tr>
+      <tr><td>Orgs per client network per day</td><td>5</td><td><code>SIGNUP_IP_DAILY_CAP</code></td><td><code>429 SIGNUP_CAP_EXCEEDED</code> (API) / branded page (browser)</td><td><code>signup.cap_refused</code> target <code>network</code></td></tr>
+      <tr><td>Orgs per email domain per day</td><td>10</td><td><code>SIGNUP_DOMAIN_DAILY_CAP</code></td><td><code>429 SIGNUP_CAP_EXCEEDED</code></td><td><code>signup.cap_refused</code> target <code>domain</code></td></tr>
+      <tr><td>Keys per organisation per day</td><td>10</td><td><code>KEY_CREATE_DAILY_CAP</code></td><td><code>429 KEY_CREATE_CAP</code></td><td><code>key.create_cap_refused</code></td></tr>
+    </table>
+    <p>Shared or corporate networks and domains can hit the signup caps; try
       again tomorrow or open a
-      <a href="https://github.com/srikanthlogic/PlayPulse/issues">support issue</a>.</p>
+      <a href="https://github.com/srikanthlogic/PlayPulse/issues">support issue</a>.
+      The caps are tuned per deployment through the environment variables above
+      (see <a href="/docs/deployment.html#per-app-auth">Deployment</a>).</p>
 
     <h2>Reading your own usage</h2>
     <p>A valid key — or a dashboard session, on these paths only — can read the

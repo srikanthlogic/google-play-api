@@ -18,6 +18,7 @@ import { chargeCredits } from './lib/middleware/credits.js';
 import { corsOptionsForRequest } from './lib/cors.js';
 import { getStore, storageDriver } from './lib/store/index.js';
 import { startRefillScheduler } from './lib/refillScheduler.js';
+import { startKeySweepScheduler } from './lib/keySweepScheduler.js';
 import { createAuthRouter, createWebhookRouter, dashboardSession } from './lib/workosRoutes.js';
 import logger from './lib/logger.js';
 import { getErrorStatusCode, problemDetails } from './lib/errors.js';
@@ -264,6 +265,7 @@ app.use((err, req, res, _next) => {
 
 async function boot() {
   let scheduler = null;
+  let keySweep = null;
   const store = getStore();
 
   // #294: fail closed on invalid auth mode (regardless of storage), weak
@@ -293,6 +295,14 @@ async function boot() {
     if (process.env.GPLAY_REFILL_SCHEDULER !== 'off') {
       scheduler = startRefillScheduler();
     }
+    // Grace-expired keys are flipped to `revoked`/`expired` at boot and then
+    // hourly, so a lapsed rotation window frees its plan key slot and reads as
+    // expired instead of active. Idempotent and batched, so restarts and
+    // multiple machines are safe; GPLAY_KEY_SWEEP=off hands the job to an
+    // external scheduler.
+    if (process.env.GPLAY_KEY_SWEEP !== 'off') {
+      keySweep = startKeySweepScheduler();
+    }
   } else {
     const warning = storageOffWarning();
     logger.warn(
@@ -307,6 +317,7 @@ async function boot() {
 
   const gracefulShutdown = (signal) => {
     scheduler?.stop();
+    keySweep?.stop();
     logger.info(`${signal} received, shutting down gracefully`);
     server.close(async () => {
       await (store?.close())?.catch(() => {});

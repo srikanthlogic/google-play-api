@@ -2,6 +2,7 @@
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import Express from 'express';
 
 process.env.NODE_ENV = 'production';
@@ -133,6 +134,139 @@ test('dashboardPageHandler renders the account shell only for a session identity
   assert.doesNotMatch(res.body, /onclick=/i);
 });
 
+function signedInBody() {
+  const res = fakeRes();
+  dashboardPageHandler(fakeReq({ auth: { kind: 'session', plan: 'free', planLimits: {} } }), res);
+  return res;
+}
+
+// First run (0.0.4): a signed-in org that has not been charged yet gets the key
+// action, a copy-paste call, and honest empty states.
+test('dashboard first-run panel ships the key action, a copy-paste REST call and a GraphQL tab', () => {
+  const body = signedInBody().body;
+
+  assert.match(body, /<section class="card first-run" id="firstRun" hidden>/);
+  assert.match(body, /id="firstRunKeyLink" href="#apiKeys"/);
+  assert.match(body, /<section class="card" id="apiKeys">/);
+  // The reveal-once block stays the one that already shipped: no second key form.
+  assert.match(body, /id="newKeyWrap" class="secret-wrap" hidden/);
+  assert.equal((body.match(/id="createKey"/g) || []).length, 1, 'exactly one create-key form');
+
+  assert.match(body, /id="firstRunTabRest"[^>]*aria-selected="true"[^>]*aria-controls="firstRunPanelRest"/);
+  assert.match(body, /id="firstRunTabGraphql"[^>]*aria-selected="false"[^>]*aria-controls="firstRunPanelGraphql"/);
+  assert.match(body, /id="firstRunPanelRest" role="tabpanel"/);
+  assert.match(body, /id="firstRunPanelGraphql" role="tabpanel"[^>]*hidden/);
+  assert.match(body, /role="tablist"/);
+
+  // The REST example must target the current /v2 base path with a localized app.
+  assert.match(body, /\/v2\/apps\/com\.instagram\.android\?country=US&amp;lang=en/);
+  assert.doesNotMatch(body, /\/api\/apps\/com\.instagram\.android/, 'never advertise the deprecated v1 path');
+  assert.match(body, /Authorization: Bearer gpa_yourprefix_yoursecret/);
+  assert.match(body, /gpa_yourprefix_yoursecret<\/code> is a placeholder, not a key/);
+
+  // GraphQL variant, same app, in its own tab panel.
+  assert.match(body, /\/v2\/graphql/);
+  assert.match(body, /app\(appId: \\"com\.instagram\.android\\", country: \\"US\\", lang: \\"en\\"\) \{ title score \}/);
+
+  // A placeholder is not a key: the real secret shape (gpa_<10 base32>_<32 base32>)
+  // must never appear in the page.
+  assert.doesNotMatch(body, /\bgpa_[a-z2-7]{10}_[a-z2-7]{32}\b/);
+
+  // The copy-paste host is filled from the deployment the page is served from.
+  assert.match(body, /<span data-origin>/);
+  assert.match(body, /window\.location\.origin/);
+
+  // Docs links for pricing and errors.
+  assert.match(body, /href="\/docs\/pricing\.html"/);
+  assert.match(body, /href="\/docs\/errors\.html"/);
+  assert.match(body, /href="\/docs\/graphql\.html"/);
+  assert.match(body, /href="\/docs\/auth\.html"/);
+});
+
+test('dashboard shows the credit-header explainer once, and honest empty states with no fake rows', () => {
+  const body = signedInBody().body;
+
+  assert.match(body, /id="creditsHeaderNote" class="callout" role="status" hidden/);
+  assert.match(body, /X-Credits-Charged/);
+  assert.match(body, /id="creditsHeaderNoteDismiss"/);
+  assert.match(body, /GET \/v2\/me\/credits/);
+  assert.match(body, /showCreditsNote\(calls\)/);
+
+  assert.match(body, /id="usageEmpty" class="empty-state muted" hidden>No requests yet/);
+  assert.match(body, /id="invoiceEmpty" class="empty-state muted" hidden>No invoices yet — top up when you need more/);
+  assert.match(body, /id="usageTable"/);
+
+  // Honest empty states: every table body ships empty and rows only ever come
+  // from the API, so no static row can be mistaken for real usage or billing.
+  assert.match(body, /<tbody id="usageRows"><\/tbody>/);
+  assert.match(body, /<tbody id="invoiceRows"><\/tbody>/);
+  assert.match(body, /<tbody id="keyRows"><\/tbody>/);
+  assert.doesNotMatch(body, /<td>/, 'no static table cell may ship in the dashboard markup');
+});
+
+// Anonymous visitors must not see a first-run panel, a key action or any key
+// material — the signed-out page keeps its branded CTA and nothing else.
+test('anonymous dashboard exposes no first-run surface and no key placeholder', () => {
+  process.env.WORKOS_API_KEY = 'sk_test_123';
+  process.env.WORKOS_CLIENT_ID = 'client_123';
+  process.env.WORKOS_COOKIE_PASSWORD = 'x'.repeat(32);
+  const res = fakeRes();
+  dashboardPageHandler(fakeReq(), res);
+
+  for (const id of [
+    'firstRun',
+    'firstRunKeyLink',
+    'firstRunTabRest',
+    'firstRunTabGraphql',
+    'firstRunPanelRest',
+    'firstRunPanelGraphql',
+    'firstRunCurl',
+    'firstRunGraphql',
+    'creditsHeaderNote',
+    'usageEmpty',
+    'usageTable',
+    'invoiceEmpty'
+  ]) {
+    assert.doesNotMatch(res.body, new RegExp(`id="${id}"`), `anonymous HTML must not contain id="${id}"`);
+  }
+  assert.doesNotMatch(res.body, /gpa_/, 'anonymous HTML must not carry key material or a key placeholder');
+  assert.doesNotMatch(res.body, /data-origin/);
+  assert.doesNotMatch(res.body, /\/v2\/apps\//);
+  assert.match(res.body, /<a class="btn btn-primary" href="\/auth\/login">Sign in<\/a>/);
+  assert.match(res.body, /Pulse of apps/);
+});
+
+test('dashboard CSP hashes the inline script and stylesheet it actually serves', () => {
+  const res = signedInBody();
+  const csp = res.getHeader('content-security-policy');
+  const scripts = [...res.body.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
+  const styles = [...res.body.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((match) => match[1]);
+  assert.equal(scripts.length, 1, 'the dashboard ships exactly one inline script block');
+  assert.equal(styles.length, 1, 'the dashboard ships exactly one inline stylesheet');
+
+  const hash = (code) => `'sha256-${crypto.createHash('sha256').update(code).digest('base64')}'`;
+  assert.ok(csp.includes(hash(scripts[0])), 'script-src must carry the hash of the served script');
+  assert.ok(csp.includes(hash(styles[0])), 'style-src must carry the hash of the served stylesheet');
+  assert.doesNotMatch(csp, /unsafe-inline/);
+  assert.doesNotMatch(csp, /unsafe-eval/);
+});
+
+test('dashboard templates add no inline event handlers, javascript: URLs or inline styles', () => {
+  process.env.WORKOS_API_KEY = 'sk_test_123';
+  process.env.WORKOS_CLIENT_ID = 'client_123';
+  process.env.WORKOS_COOKIE_PASSWORD = 'x'.repeat(32);
+  const signedOut = fakeRes();
+  dashboardPageHandler(fakeReq(), signedOut);
+  const signedIn = signedInBody();
+
+  for (const [label, body] of [['anonymous', signedOut.body], ['signed-in', signedIn.body]]) {
+    assert.doesNotMatch(body, /\son[a-z]+\s*=/i, `${label} page must not use inline event handlers`);
+    assert.doesNotMatch(body, /javascript:/i, `${label} page must not use javascript: URLs`);
+    assert.doesNotMatch(body, /\sstyle="/i, `${label} page must not use inline style attributes`);
+  }
+  assert.match(signedIn.body, /addEventListener\('click'/, 'first-run tabs are wired with addEventListener');
+});
+
 test('auth router serves the branded anonymous dashboard at /dashboard', async () => {
   const app = Express();
   app.use(createAuthRouter());
@@ -260,6 +394,8 @@ test('signupCapBody exposes recovery links and the shared-network explanation', 
   assert.match(body.detail, /open a support issue at https:\/\/github\.com\/srikanthlogic\/PlayPulse\/issues/);
   assert.deepEqual(body.links, {
     support: 'https://github.com/srikanthlogic/PlayPulse/issues',
+    dashboard: '/dashboard',
+    pricing: '/docs/pricing.html',
     docs: '/docs/auth.html'
   });
 });

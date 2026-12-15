@@ -77,11 +77,14 @@
       <tr><td><code>WORKOS_COOKIE_PASSWORD</code></td><td>—</td><td>Random secret (≥32 chars) sealing the WorkOS session cookie.</td></tr>
       <tr><td><code>WORKOS_WEBHOOK_SECRET</code></td><td>—</td><td>WorkOS webhook signing secret for <code>POST /webhooks/workos</code>.</td></tr>
       <tr><td><code>SIGNUP_IP_DAILY_CAP</code></td><td><code>5</code></td><td>Max orgs provisioned per client IP per UTC day.</td></tr>
+      <tr><td><code>SIGNUP_DOMAIN_DAILY_CAP</code></td><td><code>10</code></td><td>Max orgs provisioned per (hashed) email domain per UTC day.</td></tr>
+      <tr><td><code>KEY_CREATE_DAILY_CAP</code></td><td><code>10</code></td><td>Max API keys created per organisation per UTC day; over the cap returns <code>429 KEY_CREATE_CAP</code> with <code>Retry-After</code>.</td></tr>
       <tr><td><code>GPLAY_KEY_VERIFY_CACHE_TTL_MS</code></td><td><code>30000</code></td><td>TTL for the in-process verified-API-key cache (auth). <code>0</code> disables (DB lookup + scrypt per request).</td></tr>
       <tr><td><code>EXPORT_PAGE_SIZE</code></td><td><code>500</code></td><td>Reviews per upstream fetch in the streaming export (scraper default was 150, max 4500).</td></tr>
       <tr><td><code>BATCH_DEFAULT_CONCURRENCY</code></td><td><code>5</code></td><td>Default concurrency for POST /apps/batch when the body omits it.</td></tr>
       <tr><td><code>PERF_COMPRESSION</code></td><td>on</td><td>Set <code>off</code> to disable gzip response compression (default on after live A/B; see Throttling).</td></tr>
       <tr><td><code>GPLAY_REFILL_SCHEDULER</code></td><td>(on)</td><td>Set <code>off</code> to run <code>scripts/weekly-refill.mjs</code> externally instead of in-process.</td></tr>
+      <tr><td><code>GPLAY_KEY_SWEEP</code></td><td>(on)</td><td>Set <code>off</code> to disable the boot + hourly sweep that flips grace-expired keys to <code>revoked</code>/<code>expired</code> and frees their plan slot. Refusal at auth time does not depend on the sweep.</td></tr>
       <tr><td><code>STATUS_INCIDENT</code></td><td>— (unset)</td><td>Active incident note shown on <a href="#status-page"><code>/status</code></a> and <code>/status.json</code>; unset means “No active incidents.”</td></tr>
       <tr><td colspan="2">XLM top-ups (since 0.0.1)</td><td>Customer flow: <a href="/docs/billing.html">Top-ups with XLM</a>; operator runbook: <a href="#xlm-topups">XLM top-up rail operations</a> and <a href="#secrets">Secrets</a>.</td></tr>
       <tr><td><code>XLM_PER_1000_CREDITS</code></td><td><code>2</code></td><td>Placeholder price: XLM charged per 1,000 credits. Invalid/unset falls back to 2.</td></tr>
@@ -203,6 +206,103 @@ curl -s -o /dev/null -w '%{http_code}\n' https://gplayapiv2.fly.dev/v2/apps/&lt;
 <pre><code>curl -s -o /dev/null -w '%{http_code}\n' https://googleplayapi.fly.dev/v2/admin/health   # 401</code></pre>
       </li>
     </ol>
+
+    <h2 id="identity-workos">Identity (WorkOS): provision, verify, triage</h2>
+    <p>
+      <strong>Decision (2026-12-15):</strong> production signup stays
+      <strong>off</strong> for 0.0.4. The WorkOS <em>production</em> environment
+      is read-only until production billing is active (every write returns
+      <code>Production billing is not active for this team, so production
+      environments are read-only</code>), so <code>googleplayapi</code> serves
+      the branded <code>WORKOS_NOT_CONFIGURED</code> fallback on
+      <code>/auth/login</code> and anonymous <code>/v2</code> calls answer
+      <code>401</code> under <code>GPLAY_AUTH_MODE=required</code>. That is the
+      intended state, not a fault.
+    </p>
+    <table>
+      <tr><th>App</th><th>WorkOS environment</th><th>Client ID</th><th>Redirect URI</th><th>Webhook endpoint</th><th>Sign-in methods</th><th>Secrets present</th></tr>
+      <tr>
+        <td><code>googleplayapi</code> (production)</td>
+        <td>Production <code>environment_01M9RJF8PNVRV4TD7MM5MBS5YR</code> — <strong>read-only (no billing)</strong></td>
+        <td><code>client_01M9RJF8RGX81ZXT8ZEZYBMHKY</code></td>
+        <td>none registered</td>
+        <td>none</td>
+        <td>none enabled</td>
+        <td>no <code>WORKOS_*</code> secrets set</td>
+      </tr>
+      <tr>
+        <td><code>gplayapidev</code> (staging)</td>
+        <td>Sandbox <code>environment_01M9RJF77QQ1Z4CV1V7B3B05DW</code></td>
+        <td><code>client_01M9RJF7EE8KZT5MYB5C4B59KA</code></td>
+        <td><code>https://gplayapidev.fly.dev/auth/callback</code></td>
+        <td>none</td>
+        <td>password, Google, GitHub, Microsoft, Apple</td>
+        <td><code>WORKOS_CLIENT_ID</code>, <code>WORKOS_REDIRECT_URI</code>, <code>WORKOS_COOKIE_PASSWORD</code>; <code>WORKOS_API_KEY</code> missing</td>
+      </tr>
+      <tr>
+        <td><code>gplayapiv2</code> (v2 verification)</td>
+        <td>Sandbox <code>environment_01M9RJF77QQ1Z4CV1V7B3B05DW</code></td>
+        <td><code>client_01M9RJF7EE8KZT5MYB5C4B59KA</code></td>
+        <td><code>https://gplayapiv2.fly.dev/auth/callback</code> (default)</td>
+        <td><code>https://gplayapiv2.fly.dev/webhooks/workos</code></td>
+        <td>password, Google, GitHub, Microsoft, Apple</td>
+        <td>all five <code>WORKOS_*</code> secrets set</td>
+      </tr>
+    </table>
+
+    <h3>Turning production signup on (operator checklist)</h3>
+    <p>
+      Two steps are <strong>Dashboard-only</strong> and write-once — the API key
+      value and the webhook signing secret are shown once and never readable
+      again, so copy them straight into Fly:
+    </p>
+    <ol>
+      <li><strong>WorkOS Dashboard → Billing:</strong> activate production billing. Until this is done every write to the production environment is refused.</li>
+      <li><strong>WorkOS Dashboard (production environment):</strong> create an <strong>API key</strong>; copy it once. Also copy the client ID <code>client_01M9RJF8RGX81ZXT8ZEZYBMHKY</code>.</li>
+      <li><strong>Register the redirect URI</strong> on the production AuthKit application: <code>https://googleplayapi.fly.dev/auth/callback</code> (<code>setAuthkitApplicationRedirectUris</code>).</li>
+      <li><strong>Enable sign-in methods</strong> in that environment (<code>updateAuthkitSettings</code>, <code>allowSignUp: true</code>): at least <code>isPasswordAuthEnabled</code> and <code>isMagicAuthEnabled</code>.</li>
+      <li><strong>Create the webhook endpoint</strong> → <code>https://googleplayapi.fly.dev/webhooks/workos</code> with events <code>user.deleted</code> and <code>organization_membership.deleted</code>; copy its signing secret once (Dashboard).</li>
+      <li><strong>Set the five secrets</strong> on the app (placeholders only; nothing secret lives in the repo or a <code>fly.*.toml</code>):<pre><code>flyctl secrets set -a googleplayapi WORKOS_API_KEY="&lt;workos-api-key&gt;" WORKOS_CLIENT_ID="client_01M9RJF8RGX81ZXT8ZEZYBMHKY" WORKOS_COOKIE_PASSWORD="&lt;random-32-plus-chars&gt;" WORKOS_REDIRECT_URI="https://googleplayapi.fly.dev/auth/callback" WORKOS_WEBHOOK_SECRET="&lt;workos-webhook-secret&gt;"</code></pre></li>
+      <li><strong>Repeat the API-key step for staging:</strong> <code>flyctl secrets set -a gplayapidev WORKOS_API_KEY="&lt;workos-api-key&gt;"</code> (its client ID, redirect URI and cookie password are already set; its webhook secret currently points at the sandbox endpoint — repoint or delete it).</li>
+      <li><strong>Measure, do not assume:</strong> <code>npm run accept:signup -- --base https://googleplayapi.fly.dev --require-workos</code> must print <code>signup_to_first_call_seconds=…</code> under the 120 s budget.</li>
+    </ol>
+
+    <h3 id="identity-triage">Triage: "signup is down"</h3>
+    <table>
+      <tr><th>Symptom</th><th>Cause</th><th>Check / fix</th></tr>
+      <tr>
+        <td><code>503 WORKOS_NOT_CONFIGURED</code> (API) or the branded "Sign-in unavailable" page (browser)</td>
+        <td><code>WORKOS_API_KEY</code>, <code>WORKOS_CLIENT_ID</code> or <code>WORKOS_COOKIE_PASSWORD</code> is missing on that app — <code>workosConfigured()</code> requires all three</td>
+        <td><code>flyctl secrets list -a &lt;app&gt;</code> (names only; values are write-only). <code>GET /v2/health</code> → <code>auth.workosConfigured</code>.</td>
+      </tr>
+      <tr>
+        <td><code>400</code> from AuthKit after the redirect, "redirect_uri mismatch"</td>
+        <td>The app's <code>WORKOS_CLIENT_ID</code> belongs to a different WorkOS environment than the registered redirect URI</td>
+        <td>Compare the client ID in <code>flyctl secrets list</code> and <code>defaultAuthkitApplication</code> for that environment; register the callback there.</td>
+      </tr>
+      <tr>
+        <td>Redirect to AuthKit succeeds, then AuthKit shows an error / no way to sign up</td>
+        <td>No sign-in method enabled in that environment, or sign-up disabled</td>
+        <td>Check <code>authkitSettings</code> for the environment: password/magic-auth/social enabled and <code>allowSignUp: true</code>.</td>
+      </tr>
+      <tr>
+        <td>Callback reaches the right host but no session cookie is set / "session seal" errors</td>
+        <td>Cookie password shorter than 32 chars (boot check refuses those), or the browser blocks the cookie</td>
+        <td><code>GET /v2/readyz</code> must be <code>200</code> (a weak cookie password fails boot); check the <code>wos-session</code> cookie is <code>HttpOnly; Secure; SameSite=Lax</code>.</td>
+      </tr>
+    </table>
+
+    <h3>Rotation</h3>
+    <ul>
+      <li><strong>Cookie password</strong> (<code>WORKOS_COOKIE_PASSWORD</code>): set a new random value ≥32 chars; all existing dashboard sessions end, API keys are unaffected. Safe any time.</li>
+      <li><strong>API key</strong> (<code>WORKOS_API_KEY</code>): create a new key in the WorkOS Dashboard for that environment, <code>flyctl secrets set</code> it, confirm <code>/auth/login</code> redirects, then expire the old key.</li>
+      <li><strong>Webhook signing secret</strong> (<code>WORKOS_WEBHOOK_SECRET</code>): recreate the endpoint in the Dashboard (the secret is shown once), set the new value, send a test event; deliveries signed with the old secret then fail closed.</li>
+    </ul>
+    <p>
+      After any identity change, run the signup gate (<code>npm run accept:signup</code>)
+      or, on an unconfigured app, confirm the fallback is still honest:
+      <code>curl -s -o /dev/null -w '%{http_code}\n' https://&lt;app&gt;.fly.dev/auth/login</code>.
+    </p>
 
     <h3 id="egress-pool">Enabling the egress proxy pool (C3)</h3>
     <p>

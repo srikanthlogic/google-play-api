@@ -231,7 +231,7 @@ test('#260 TECHNICAL_DEBT.md indexes open debt by live issue and stays grep-clea
   }
   // Closed rows keep their evidence instead of becoming stale claims.
   assert.match(debt, /## Closed/);
-  assert.match(debt, /Last reconciled:\*\* 2026-12-14/);
+  assert.match(debt, /Last reconciled:\*\* 2026-12-15/);
   // Removed stack names must not creep back as live references.
   assert.doesNotMatch(debt, /newman/i);
   assert.doesNotMatch(debt, /prometheus/i);
@@ -418,3 +418,68 @@ test('#292 billing page is customer-first and operator content moved to deployme
     'deployment.html XLM rail ops must link back to the customer billing flow');
 });
 
+
+test('identity runbook: per-app WorkOS table, Dashboard-only steps, triage ladder, rotation', () => {
+  const raw = readDoc('deployment.html');
+  const section = raw.match(/<h2[^>]*id="identity-workos"[^>]*>[\s\S]*?(?=<h2\b)/i);
+  assert.ok(section, 'deployment.html must have an Identity (WorkOS) section');
+  const html = section[0];
+  const text = asText(html);
+
+  // The decision: production signup stays off in 0.0.4, and why.
+  assert.match(text, /Decision \(2026-12-15\): production signup stays off/);
+  assert.match(text, /Production billing is not active/);
+  assert.match(text, /read-only/);
+
+  // Per-app rows naming the real environments / client IDs.
+  assert.ok(text.includes('environment_01M9RJF8PNVRV4TD7MM5MBS5YR'), 'production environment id');
+  assert.ok(text.includes('environment_01M9RJF77QQ1Z4CV1V7B3B05DW'), 'sandbox environment id');
+  assert.ok(text.includes('client_01M9RJF8RGX81ZXT8ZEZYBMHKY'), 'production client id');
+  assert.ok(text.includes('client_01M9RJF7EE8KZT5MYB5C4B59KA'), 'sandbox client id');
+  for (const app of ['googleplayapi', 'gplayapidev', 'gplayapiv2']) {
+    assert.ok(html.includes(`<code>${app}</code>`), `identity table must have a row for ${app}`);
+  }
+
+  // Dashboard-only values are called out as write-once.
+  assert.match(text, /Dashboard-only/);
+  assert.match(text, /write-once/);
+  assert.match(text, /signing secret/);
+  assert.match(text, /API key/);
+
+  // The numbered checklist starts with billing and ends with the measured gate.
+  assert.match(text, /activate production billing/i);
+  assert.match(text, /npm run accept:signup/);
+  assert.match(text, /signup_to_first_call_seconds/);
+
+  // Triage ladder: all four cases.
+  assert.match(text, /503 WORKOS_NOT_CONFIGURED/);
+  assert.match(text, /redirect_uri mismatch/);
+  assert.match(text, /No sign-in method enabled/);
+  assert.match(text, /Cookie password shorter than 32/);
+
+  // Rotation covers all three secrets.
+  assert.match(text, /Cookie password/);
+  assert.match(text, /API key/);
+  assert.match(text, /Webhook signing secret/);
+});
+
+test('accept:signup is wired as an npm script and documented', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.scripts['accept:signup'], 'node scripts/signup-acceptance.mjs');
+  const raw = readDoc('deployment.html');
+  assert.ok(raw.includes('npm run accept:signup'));
+});
+
+test('signup abuse caps are documented with defaults, env knobs and audit actions', () => {
+  const raw = readDoc('auth.html');
+  const section = raw.match(/<h3[^>]*id="signup-caps"[^>]*>[\s\S]*?(?=<h2\b)/i);
+  assert.ok(section, 'auth.html must document signup abuse caps');
+  const text = asText(section[0]);
+  assert.match(text, /SIGNUP_IP_DAILY_CAP/);
+  assert.match(text, /SIGNUP_DOMAIN_DAILY_CAP/);
+  assert.match(text, /KEY_CREATE_DAILY_CAP/);
+  assert.match(text, /Retry-After/);
+  assert.match(text, /signup\.cap_refused/);
+  assert.match(text, /key\.create_cap_refused/);
+  assert.match(text, /HMAC hashes/);
+});

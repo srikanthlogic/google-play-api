@@ -1,6 +1,6 @@
 # Technical debt — live index
 
-**Last reconciled:** 2026-12-14 (rewrite, [#260](https://github.com/srikanthlogic/PlayPulse/issues/260); 0.0.2 release pass — #263–#266 closed).
+**Last reconciled:** 2026-12-15 (0.0.4 self-serve pass — identity provisioning and signup abuse added to the open table; money-rail observability parked to 0.1.0; ladder R2/R3 status corrected).
 This file is an **index, not an essay**. Open rows link to the live issue that
 owns them; closed rows keep the resolving issue/commit so the archaeology is one
 click away. If a row here and the issue disagree, the issue wins — fix this
@@ -18,6 +18,9 @@ and the never-adopted metrics-endpoint idea must not come back as prose.
 | Item | Issue | Why it is debt | Next step |
 | --- | --- | --- | --- |
 | `scripts/*` still use `console.*` for CLI output | — (by design) | Human-facing CLI tools; runtime code (`lib/`, `server.js`) is pino-only and grep-clean. Listed here so nobody "fixes" it blindly. | If scripts ever run as services, route them through `lib/logger.js` then. |
+| Production identity cannot be provisioned from CI | #293 | WorkOS production environments are read-only until production billing is active, and the API key + webhook signing secret are write-once Dashboard values. Two human steps stand between a merge and a working `/auth/login` in production, and neither is repeatable. | Decide billing vs sandbox (recorded in `v2-plan/SAAS-LADDER.md` R2), then encode the remaining steps as a checklist in `docs/deployment.html` with the exact failure each one prevents. |
+| The money rail moves money with no health signal | 0.1.0 (parked money rail) | `lib/billing/xlmScheduler.js` ticks in-process; a dead rail (bad `HORIZON_URL`, unset `XLM_ADDRESS`, Horizon outage, a thrown tick) is invisible on `/v2/health` and `/status.json`. Customers can pay and not be credited without anyone noticing. | Publish last-tick/staleness/last-credit in `/v2/health`, a `Top-ups` status component, and one alert per failure transition. |
+| Signup abuse beyond daily caps | #150 (parked) | Signup now has per-network, per-domain and per-org key-creation daily caps with hashed-Network audit rows and recoverable 429s. CAPTCHAs, device fingerprinting and payment-method gating remain parked with the wider #150 work. | Add those controls when traffic warrants them; keep the caps in `docs/auth.html` in sync with code. |
 
 ## Closed (2026-02-11 draft → resolved)
 

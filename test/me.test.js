@@ -758,3 +758,56 @@ test('#229: getUsageReport rejects array/object/empty org selectors with INVALID
     );
   }
 });
+
+test('POST /v2/me/keys respects the per-org daily key creation cap (sequential and concurrent)', async (t) => {
+  const ctx = await setup(t);
+  if (!ctx) return;
+  const { store, base } = ctx;
+  const savedCap = process.env.KEY_CREATE_DAILY_CAP;
+  process.env.KEY_CREATE_DAILY_CAP = '2';
+  t.after(() => {
+    if (savedCap === undefined) delete process.env.KEY_CREATE_DAILY_CAP;
+    else process.env.KEY_CREATE_DAILY_CAP = savedCap;
+  });
+
+  await addOrg(store, { id: 'org_a', plan: 'scale' });
+  const primary = await addKey(store, { orgId: 'org_a', name: 'primary' });
+
+  const first = await request(base, 'POST', '/v2/me/keys', primary.token, { name: 'k1' });
+  const second = await request(base, 'POST', '/v2/me/keys', primary.token, { name: 'k2' });
+  assert.equal(first.status, 201);
+  assert.equal(second.status, 201);
+
+  const third = await request(base, 'POST', '/v2/me/keys', primary.token, { name: 'k3' });
+  assert.equal(third.status, 429);
+  assert.equal(third.body.type, 'about:blank#KEY_CREATE_CAP');
+  assert.equal(third.body.status, 429);
+  assert.ok(third.body.detail.includes('2 keys'));
+  assert.deepEqual(third.body.links, {
+    dashboard: '/dashboard',
+    pricing: '/docs/pricing.html',
+    docs: '/docs/auth.html'
+  });
+  assert.ok(Number(third.headers.get('retry-after')) >= 1);
+
+  const audit = await store.all(
+    'SELECT * FROM audit_events WHERE org_id = \'org_a\' AND action = \'key.create_cap_refused\''
+  );
+  assert.equal(audit.length, 1);
+
+  // Concurrency: a fresh org with a cap of 2 gets exactly two creations from
+  // three parallel requests; the advisory lock keeps the count atomic.
+  await addOrg(store, { id: 'org_b', plan: 'scale' });
+  const other = await addKey(store, { orgId: 'org_b', name: 'primary', prefix: 'bbbbbbbbbb' });
+  const results = await Promise.all([
+    request(base, 'POST', '/v2/me/keys', other.token, { name: 'c1' }),
+    request(base, 'POST', '/v2/me/keys', other.token, { name: 'c2' }),
+    request(base, 'POST', '/v2/me/keys', other.token, { name: 'c3' })
+  ]);
+  const statuses = results.map((r) => r.status).sort();
+  assert.deepEqual(statuses, [201, 201, 429]);
+  const rows = await store.all(
+    'SELECT COUNT(*) AS count FROM api_keys WHERE org_id = \'org_b\' AND status = \'active\''
+  );
+  assert.equal(Number(rows[0].count), 3, 'primary + two created today');
+});

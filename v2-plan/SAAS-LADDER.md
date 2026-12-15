@@ -39,13 +39,39 @@ Shipped: `D3` (create/list/revoke/rotate with a configurable grace window, per-k
 
 `D2` signup shipped through **WorkOS AuthKit** (not the earlier Gmail magic-link plan): `/auth/login` redirects to hosted AuthKit, `/auth/callback` exchanges the code for a sealed session cookie, and just-in-time org provisioning on first login creates the free org and first-week credit grant behind a per-IP daily cap (`SIGNUP_IP_DAILY_CAP`, default 5; capped signups get a recoverable `429 SIGNUP_CAP_EXCEEDED` with support/docs links, and a branded HTML page for browser navigations). Deployments need `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, and `WORKOS_COOKIE_PASSWORD`; unconfigured deployments show a branded sign-in fallback page to browsers while API clients keep `503 WORKOS_NOT_CONFIGURED` problem+json. `D7` dashboard (balance, usage, key create/list) ships on top of that session. Machine auth stays API keys; the WorkOS session only unlocks `/v2/me/*` and the dashboard.
 
-Still open on this rung: `E2` cache interface, `E3` expired-key sweep and a scheduler for the monthly refill (the refill itself ships as `npm run refill`, idempotent per org per month via a `monthly:<org>:<YYYY-MM>` ledger id), `E5` admin reads.
+Still open on this rung: `E2` cache interface, the `E3` expired-key sweep (the
+weekly refill already runs in-process via `lib/refillScheduler.js`,
+`GPLAY_REFILL_SCHEDULER=off` for an external scheduler; the sweep lands in
+0.0.4), and `E5` admin reads.
+
+**Identity provisioning — status 2026-12-15 (#293):** the code path is complete
+and the sandbox environment is fully wired (one API key, password + social
+sign-in, both `gplayapiv2` and `gplayapidev` callbacks registered). The
+**WorkOS production environment is read-only** — every write, including
+`setUserlandApplicationRedirectUris`, is refused with *"Production billing is
+not active for this team, so production environments are read-only"*. It also
+holds no API key, no redirect URI and no enabled sign-in method. So production
+signup is blocked on a **billing decision**, not on code: either activate
+WorkOS production (then the key, redirect, sign-in methods and webhook are
+provisionable) or run production on the sandbox environment until early access
+ends. `.env.sample` and `docs/deployment.html` carry the exact steps.
 
 Known cost to fix in R4: the auth middleware reads `api_keys` on every request, so revocation is instant but each call pays a database round trip. A ≤2 s positive-only cache keeps both promises; do not add a longer TTL.
 
 Sessions must not become a second auth system: dashboard auth is cookie+session for humans, API keys stay the only machine credential. Signup without email verification invites key farms — WorkOS verifies email before a key is issued; abuse controls land in R3 with the money.
 
-**Gate (partially met; live signup check pending re-verification):** a new user reaches a working key in under 2 minutes with no operator involvement; a revoked key 401s within 5 s at the edge; usage rows reconcile exactly to ledger debits for a 24 h window; dashboard shows the same numbers as `/v2/me/credits`. The signup/dashboard path is now implemented via WorkOS AuthKit, but the timed live <2-minute check has not been re-run against a WorkOS-configured deployment (#288) and remains pending; the revoked-key and usage-reconciliation checks hold under `npm run accept:r2`.
+**Gate (partially met; production blocked on identity provisioning):** a new
+user reaches a working key in under 2 minutes with no operator involvement; a
+revoked key 401s within 5 s at the edge; usage rows reconcile exactly to ledger
+debits for a 24 h window; dashboard shows the same numbers as
+`/v2/me/credits`. The revoked-key and reconciliation checks hold under
+`npm run accept:r2`. The signup leg is implemented but **not measurable in
+production today**: `/auth/login` there answers the branded
+`WORKOS_NOT_CONFIGURED` fallback because the WorkOS production environment is
+read-only without billing (see above), and `gplayapiv2` — the only fully
+configured deployment — is a verification instance. 0.0.4 adds
+`npm run accept:signup`, which turns this gate into a number
+(`signup_to_first_call_seconds`) instead of a manual claim.
 
 ## R3 — Money — **climbed on crypto, card rail deferred (2026-12-02)**
 
@@ -63,11 +89,21 @@ migration 003 (`invoices`, unique memo-while-pending, unique tx hash) ·
 comparison · 503 `TOPUPS_NOT_CONFIGURED` instead of a mystery 500 when
 `XLM_ADDRESS` is absent.
 
-Still open: the watcher is not scheduled on Fly yet (needs a cron machine or a
-`node-cron` in-process tick); the price per 1,000 credits is a constant
-(`XLM_PER_1000_CREDITS`), not a feed; overpayments are credited once and the
-excess is not refunded automatically; USDC on Stellar is a one-line change plus
-a quote feed.
+Still open (**parked to 0.1.0**): the price per 1,000 credits is a constant
+(`XLM_PER_1000_CREDITS`) rather than a feed — 0.1.0 validates it at boot and
+makes it a single source of truth (`topupPricing()`) with stroop-exact
+rounding; the settlement story is only half told — overpayment is credited once
+and the excess is not recorded against the invoice, and underpayment has no
+distinct state, both 0.1.0; USDC on Stellar is a one-line change plus a quote
+feed.
+
+**Scheduled, signal pending (0.1.0):** the watcher is scheduled.
+`lib/billing/xlmScheduler.js` (D6a) ticks the reconciler in-process from
+`server.js`, and `XLM_ADDRESS` + `HORIZON_URL` are the only knobs. What is
+missing is not the schedule but the *signal*: 0.1.0 adds a `money` block to
+`/v2/health` (last tick, staleness, last credit, bounded last error) and a
+`Top-ups` component on `/status.json`, so a dead rail is visible instead of
+silent.
 
 **Gate (met on testnet 2026-12-02):** invoice → payment with the memo →
 watcher credits 1,000 once → second run credits nothing (transaction hash
@@ -77,7 +113,7 @@ payment proving idempotence.
 
 ## R4 — Reliability at the scale the price implies
 
-`C3` egress pool in production (per-endpoint block-rate already measured) · `C5` drift alerts wired to a channel a human reads · `G4` status page backed by `/v2/health` · `F3` ETag/conditional requests · `G2` CORS narrowed for authenticated surfaces · `G3` secret inventory + rotation runbook · concurrency proof for the SQLite driver under Fly's single-volume constraint.
+`C3` egress pool in production (per-endpoint block-rate already measured) · `C5` drift alerts wired to a channel a human reads · `G4` status page backed by `/v2/health` · `F3` ETag/conditional requests · `G2` CORS narrowed for authenticated surfaces · `G3` secret inventory + rotation runbook. (The SQLite concurrency line is retired: PostgreSQL is the only engine, so there is no single-volume SQLite driver left to prove.)
 
 **0.0.2 update (#266):** C3 production enablement documented (`EGRESS_PROXY_URLS` secret + `/v2/health` verification; thresholds unchanged) · C5 generic `ALERT_WEBHOOK_URL` channel shipped alongside Telegram · G2 CORS narrowed on `/v2/me/*` + `/v2/admin/*` (same-origin or `CORS_ALLOWED_ORIGINS`). G4/F3/G3 shipped earlier; the 30-day gate below still accrues.
 
