@@ -88,6 +88,7 @@
     border-radius: var(--radius);
     padding: 22px 24px;
     margin: 18px 0;
+    scroll-margin-top: 84px;
   }
   .card h2 { font-size: 20px; margin-bottom: 10px; }
   code {
@@ -155,6 +156,40 @@
   .status-pending { background: #f7efda; border-color: #b9870e; color: #6d4f06; }
   .status-expired { background: var(--paper-2); color: var(--muted); }
   .copy-proxy { position: fixed; top: -1000px; left: -1000px; opacity: 0; }
+  .card.first-run { border-color: var(--signal); }
+  .eyebrow { text-transform: uppercase; letter-spacing: .12em; font-size: 11.5px; font-weight: 700; color: var(--signal); margin: 0 0 6px; }
+  ol.steps { margin: 10px 0 4px; padding-left: 22px; font-size: 15px; }
+  ol.steps li { margin: 8px 0; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 18px 0 0; flex-wrap: wrap; }
+  .tab {
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+    background: none;
+    border: 1px solid transparent;
+    border-bottom: none;
+    padding: 8px 14px;
+    border-radius: 8px 8px 0 0;
+    cursor: pointer;
+  }
+  .tab:hover { color: var(--ink); background: var(--paper-2); }
+  .tab.is-active { color: var(--signal-deep); background: var(--card); border-color: var(--line); margin-bottom: -1px; }
+  .code-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0 0; }
+  .code-label { font-size: 12.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  pre.code-block {
+    background: var(--code-bg);
+    color: var(--code-fg);
+    border-radius: 8px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.7;
+    margin: 8px 0 10px;
+  }
+  pre.code-block code { background: none; border: none; padding: 0; color: inherit; font-size: inherit; }
+  .empty-state { border: 1px dashed var(--line); border-radius: var(--radius); padding: 14px 16px; margin: 12px 0 0; background: var(--paper); font-size: 14.5px; }
   .site-footer { border-top: 1px solid var(--line); margin-top: 56px; background: var(--paper-2); }
   .footer-inner { max-width: 1080px; margin: 0 auto; padding: 24px; color: var(--muted); font-size: 13.5px; display: flex; gap: 8px 24px; flex-wrap: wrap; justify-content: space-between; }
   .footer-inner p { margin: 0; }
@@ -194,15 +229,57 @@
   <p id="error" class="error" role="alert"></p>
 
   <div id="accountBody" hidden>
+    <section class="card first-run" id="firstRun" hidden>
+      <p class="eyebrow">First run</p>
+      <h2>Your key, and your first call</h2>
+      <p class="muted">No requests have been recorded for this account yet, so there is nothing to chart — the steps below are the whole path to a first successful call.</p>
+      <ol class="steps">
+        <li><strong>Create an API key.</strong> The secret is shown once, right after you create it — copy it into your secret manager. If you already made one, it is listed under <a id="firstRunKeyLink" href="#apiKeys">API keys</a>.</li>
+        <li><strong>Run the example.</strong> Pick REST or GraphQL, copy it, and swap <code>gpa_yourprefix_yoursecret</code> for your key.</li>
+        <li><strong>Read the headers.</strong> Each response carries <code>X-Credits-Charged</code> — the credits that call actually deducted — and this page's usage table fills in as calls land.</li>
+      </ol>
+      <div class="tabs" role="tablist" aria-label="First call example">
+        <button type="button" class="tab is-active" id="firstRunTabRest" role="tab" aria-selected="true" aria-controls="firstRunPanelRest">REST</button>
+        <button type="button" class="tab" id="firstRunTabGraphql" role="tab" aria-selected="false" aria-controls="firstRunPanelGraphql" tabindex="-1">GraphQL</button>
+      </div>
+      <div id="firstRunPanelRest" role="tabpanel" aria-labelledby="firstRunTabRest">
+        <div class="code-head">
+          <span class="code-label">App details</span>
+          <span id="firstRunRestCopy"></span>
+        </div>
+        <pre class="code-block" id="firstRunCurl"><code>curl "<span data-origin>https://your-deployment</span>/v2/apps/com.instagram.android?country=US&amp;lang=en" \
+  -H "Authorization: Bearer gpa_yourprefix_yoursecret"</code></pre>
+        <p class="muted small"><code>gpa_yourprefix_yoursecret</code> is a placeholder, not a key. The <code>Authorization: Bearer</code> header is one of the two accepted forms — <a href="/docs/auth.html">Auth &amp; API keys</a> lists the other.</p>
+      </div>
+      <div id="firstRunPanelGraphql" role="tabpanel" aria-labelledby="firstRunTabGraphql" hidden>
+        <div class="code-head">
+          <span class="code-label">Same app, one query</span>
+          <span id="firstRunGraphqlCopy"></span>
+        </div>
+        <pre class="code-block" id="firstRunGraphql"><code>curl "<span data-origin>https://your-deployment</span>/v2/graphql" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer gpa_yourprefix_yoursecret" \
+  -d '{"query":"{ app(appId: \"com.instagram.android\", country: \"US\", lang: \"en\") { title score } }"}'</code></pre>
+        <p class="muted small">The GraphQL surface mirrors the REST read endpoints — see <a href="/docs/graphql.html">GraphQL</a>.</p>
+      </div>
+      <p class="muted small">What a call costs: <a href="/docs/pricing.html">Pricing &amp; credits</a> · When it fails: <a href="/docs/errors.html">Error responses</a></p>
+    </section>
+
     <section class="card">
       <h2>Usage (last 30 days)</h2>
-      <table>
+      <div id="creditsHeaderNote" class="callout" role="status" hidden>
+        <strong>What the credit headers mean</strong>
+        <p>Each metered response carries <code>X-Credits-Charged</code> — the credits that call actually deducted, <code>0</code> on errors and 304s. Your remaining balance is the figure above this card, also available at <code>GET /v2/me/credits</code>. Full header list: <a href="/docs/pricing.html">Pricing → Response headers</a>.</p>
+        <p class="small"><button type="button" class="btn btn-ghost btn-small" id="creditsHeaderNoteDismiss">Got it</button></p>
+      </div>
+      <p id="usageEmpty" class="empty-state muted" hidden>No requests yet — your first successful call shows up here within a minute. Nothing in this table is estimated or back-filled.</p>
+      <table id="usageTable">
         <thead><tr><th>Endpoint</th><th>Calls</th><th>Credits</th></tr></thead>
         <tbody id="usageRows"></tbody>
       </table>
     </section>
 
-    <section class="card">
+    <section class="card" id="apiKeys">
       <h2>API keys</h2>
       <form id="createKey" class="key-form">
         <label>New key name <input id="keyName" type="text" maxlength="60" placeholder="my-app" required></label>
@@ -249,7 +326,7 @@
         <thead><tr><th>Created</th><th>Credits</th><th>Amount XLM</th><th>Status</th><th>Memo</th><th>Tx hash</th></tr></thead>
         <tbody id="invoiceRows"></tbody>
       </table>
-      <p id="invoiceEmpty" class="muted" hidden>No invoices yet — create one above.</p>
+      <p id="invoiceEmpty" class="empty-state muted" hidden>No invoices yet — top up when you need more. Requesting an invoice costs nothing: it only tells you the amount, address and memo.</p>
     </section>
   </div>
 </main>
@@ -265,6 +342,7 @@
   var summary = document.getElementById('summary');
   var errorBox = document.getElementById('error');
   var accountBody = document.getElementById('accountBody');
+  var CREDITS_NOTE_KEY = 'playpulse.dashboard.creditsNoteDismissed';
 
   function fail(message) { errorBox.textContent = message; }
   function text(value) { return value === null || value === undefined ? '' : String(value); }
@@ -519,7 +597,72 @@
       });
       return tr;
     }));
+    var calls = rows.reduce(function (sum, row) { return sum + Number(row.calls || 0); }, 0);
+    // Honest empty state: no recorded rolls means nothing happened, so there is
+    // no table to draw and no fake row to pad it with.
+    document.getElementById('usageTable').hidden = rows.length === 0;
+    document.getElementById('usageEmpty').hidden = rows.length > 0;
+    document.getElementById('firstRun').hidden = rows.length > 0;
+    showCreditsNote(calls);
   }
+
+  function creditsNoteDismissed() {
+    try {
+      return window.localStorage.getItem(CREDITS_NOTE_KEY) === '1';
+    } catch (err) {
+      return false;
+    }
+  }
+
+  // The header explanation surfaces once: after the first successful metered
+  // call, until the reader dismisses it on this browser.
+  function showCreditsNote(totalCalls) {
+    var note = document.getElementById('creditsHeaderNote');
+    if (!note) return;
+    note.hidden = !(totalCalls > 0) || creditsNoteDismissed();
+  }
+
+  function applyOrigin() {
+    var origin = window.location.origin;
+    var nodes = document.querySelectorAll('[data-origin]');
+    for (var i = 0; i < nodes.length; i++) nodes[i].textContent = origin;
+  }
+
+  function mountCopy(hostId, codeId, label) {
+    var host = document.getElementById(hostId);
+    var codeEl = document.getElementById(codeId);
+    if (!host || !codeEl) return;
+    host.appendChild(copyButton(codeEl.textContent.replace(/^\s+|\s+$/g, ''), label));
+  }
+
+  var FIRST_RUN_TABS = [
+    ['firstRunTabRest', 'firstRunPanelRest', 'rest'],
+    ['firstRunTabGraphql', 'firstRunPanelGraphql', 'graphql']
+  ];
+
+  function selectFirstRunTab(name) {
+    FIRST_RUN_TABS.forEach(function (entry) {
+      var tab = document.getElementById(entry[0]);
+      var panel = document.getElementById(entry[1]);
+      var active = entry[2] === name;
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      tab.tabIndex = active ? 0 : -1;
+      tab.classList.toggle('is-active', active);
+      panel.hidden = !active;
+    });
+  }
+
+  FIRST_RUN_TABS.forEach(function (entry) {
+    var tab = document.getElementById(entry[0]);
+    tab.addEventListener('click', function () { selectFirstRunTab(entry[2]); });
+    tab.addEventListener('keydown', function (event) {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      var next = entry[2] === 'rest' ? 'graphql' : 'rest';
+      selectFirstRunTab(next);
+      document.getElementById(next === 'rest' ? 'firstRunTabRest' : 'firstRunTabGraphql').focus();
+    });
+  });
 
   async function load() {
     var credits = await api('/v2/me/credits');
@@ -579,6 +722,19 @@
     errorBox.textContent = '';
     loadInvoices();
   });
+
+  document.getElementById('creditsHeaderNoteDismiss').addEventListener('click', function () {
+    document.getElementById('creditsHeaderNote').hidden = true;
+    try {
+      window.localStorage.setItem(CREDITS_NOTE_KEY, '1');
+    } catch (err) {
+      // Private mode / blocked storage: the note simply reappears next visit.
+    }
+  });
+
+  applyOrigin();
+  mountCopy('firstRunRestCopy', 'firstRunCurl', 'REST example');
+  mountCopy('firstRunGraphqlCopy', 'firstRunGraphql', 'GraphQL example');
 
   load().catch(function (err) { if (err.message !== 'redirecting') fail(err.message); });
 </script>
