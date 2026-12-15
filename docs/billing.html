@@ -77,6 +77,14 @@
     "amountXlm": "10.0000000",
     "asset": "XLM"
   },
+  "pricing": {
+    "rateXlmPer1000": "2.0000000",
+    "amountStroops": "100000000",
+    "amountXlm": "10.0000000",
+    "rounding": "ceil",
+    "source": "XLM_PER_1000_CREDITS",
+    "beta": true
+  },
   "expiresAt": "2026-12-02T15:05:00.000Z",
   "reused": false
 }</code></pre>
@@ -103,17 +111,24 @@
     <h2>What is deliberately not handled</h2>
     <ul>
       <li><strong>Partial payments.</strong> A payment below the invoice amount
-        is recorded but not credited; send the remainder and the full invoice
-        is credited once the total clears.</li>
-      <li><strong>Overpayments.</strong> The invoice is credited once; the
-        excess stays on the account. Tell us if that matters at your volume.</li>
+        is recorded on the invoice (<code>receivedStroops</code>), the invoice
+        stays <code>pending</code> with <code>partiallyPaid: true</code>, and
+        nothing is credited yet. Send the remainder and the full invoice is
+        credited once the total clears.</li>
+      <li><strong>Overpayments.</strong> The invoice is credited once for its
+        own amount; the difference is recorded on the invoice as
+        <code>excessStroops</code> / <code>excessXlm</code> rather than turned
+        into balance automatically. Tell us if that matters at your volume and
+        we arrange the refund or an extra credit.</li>
       <li><strong>Refunds.</strong> Credits are refunded in XLM to the sending
         address, at our discretion, within 30 days of the request.</li>
       <li><strong>Other assets.</strong> XLM only for now. USDC on Stellar is a
         one-line change and a price feed we have not built.</li>
       <li><strong>Automatic pricing.</strong> The XLM price per 1,000 credits
         is a configured number, not a live feed. It moves when we change it,
-        and only between invoices.</li>
+        and only between invoices. Amounts are rounded up to the next stroop
+        (1 XLM = 10,000,000 stroops), so the printed figure always covers the
+        invoice.</li>
     </ul>
 
     <h2>Checking what you bought</h2>

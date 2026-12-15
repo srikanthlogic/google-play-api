@@ -16,7 +16,7 @@
  */
 
 import { getStore, resetStore } from '../lib/store/index.js';
-import { applyPayment, expireStaleInvoices, judgePayment, invoiceView } from '../lib/billing/xlm.js';
+import { applyPayment, expireStaleInvoices, judgePayment, invoiceView, recordPartialPayment } from '../lib/billing/xlm.js';
 
 const HORIZON = (process.env.HORIZON_URL || 'https://horizon.stellar.org').replace(/\/+$/, '');
 const ADDRESS = String(process.env.XLM_ADDRESS || '').trim();
@@ -87,7 +87,15 @@ async function main() {
 
     const verdict = judgePayment(payment, invoice);
     if (verdict.action === 'short') {
-      summary.short.push({ invoiceId: invoice.id, txHash: payment.transaction_hash, why: verdict.reason });
+      // Record what arrived so the customer sees a partially-paid invoice and
+      // the operator sees the shortfall; still not credited until it clears.
+      if (!dryRun) await recordPartialPayment({ invoiceId: invoice.id, receivedStroops: verdict.paidStroops });
+      summary.short.push({
+        invoiceId: invoice.id,
+        txHash: payment.transaction_hash,
+        receivedStroops: verdict.paidStroops,
+        why: verdict.reason
+      });
       continue;
     }
     if (verdict.action !== 'credit') {
@@ -100,7 +108,11 @@ async function main() {
       continue;
     }
 
-    const result = await applyPayment({ invoiceId: invoice.id, txHash: payment.transaction_hash });
+    const result = await applyPayment({
+      invoiceId: invoice.id,
+      txHash: payment.transaction_hash,
+      receivedStroops: verdict.paidStroops ?? null
+    });
     summary.credited.push({
       invoiceId: invoice.id,
       txHash: payment.transaction_hash,
