@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [ "main" ]
-    paths: [ '!bruno/**' , '!.github/**' ]
+    paths: [ '!api/bruno/**' , '!.github/**' ]
   pull_request:
     branches: [ "main", "dev" ]
 

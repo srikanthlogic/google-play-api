@@ -1,4 +1,11 @@
-import { spawn, execSync } from 'child_process';
+import { spawn, execFileSync } from 'child_process';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const BRU_BIN = require.resolve('@usebruno/cli/bin/bru.js');
+const API_ROOT = fileURLToPath(new URL('.', import.meta.url));
+const SERVER = fileURLToPath(new URL('./server.js', import.meta.url));
 
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 const contractFetch = (url, options = {}) => fetch(url, {
@@ -24,8 +31,9 @@ const waitForServer = async (url, maxAttempts = 30) => {
 const runBruno = (collectionPath, environment, junitPath) => {
   return new Promise((resolve, reject) => {
     try {
-      const result = execSync(
-        `npx @usebruno/cli run . -r --env ${environment} --reporter-junit ${junitPath}`,
+      const result = execFileSync(
+        process.execPath,
+        [BRU_BIN, 'run', '.', '-r', '--env', environment, '--reporter-junit', junitPath],
         {
           stdio: 'inherit',
           cwd: collectionPath
@@ -44,7 +52,8 @@ const runTests = async () => {
   try {
     // Start the server
     console.log('Starting server...');
-    serverProcess = spawn('node', ['server.js'], {
+    serverProcess = spawn(process.execPath, [SERVER], {
+      cwd: API_ROOT,
       stdio: 'pipe',
       detached: false,
       // Storage-on boot is fail-closed without GPLAY_IP_SALT; CI sets
@@ -73,10 +82,10 @@ const runTests = async () => {
 
     // Run tests
     console.log('\n=== Running GPlayAPIUnitTests ===');
-    await runBruno('./bruno/GPlayAPIUnitTests', 'Local', 'junit.xml');
+    await runBruno(fileURLToPath(new URL('./bruno/GPlayAPIUnitTests', import.meta.url)), 'Local', 'junit.xml');
 
     console.log('\n=== Running GooglePlayAPI Collection ===');
-    await runBruno('./bruno/GooglePlayAPI', 'Local', 'junit.xml');
+    await runBruno(fileURLToPath(new URL('./bruno/GooglePlayAPI', import.meta.url)), 'Local', 'junit.xml');
 
     console.log('\n=== Running v2 API contract checks ===');
     const v1Response = await contractFetch('http://127.0.0.1:3000/api/apps/?num=0');

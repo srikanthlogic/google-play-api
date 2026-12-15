@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 
-const readDoc = (name) => readFileSync(new URL('../docs/' + name, import.meta.url), 'utf8');
+const readDoc = (name) => readFileSync(new URL('../../docs/' + name, import.meta.url), 'utf8');
 
 const normalize = (value) => value.replace(/\s+/g, ' ').trim();
 
@@ -17,7 +17,7 @@ const asText = (html) => normalize(html
   .replace(/&amp;/g, '&'));
 
 test('#285 every top-level docs page carries the "Pulse of apps" header and footer brand', () => {
-  const pages = readdirSync(new URL('../docs', import.meta.url))
+  const pages = readdirSync(new URL('../../docs', import.meta.url))
     .filter((name) => name.endsWith('.html'))
     .sort();
   assert.equal(pages.length, 18, 'expected all 18 top-level docs pages');
@@ -126,7 +126,7 @@ test('#155 secrets inventory names every deployment secret and how it rotates', 
 });
 
 test('#155 .env.sample carries placeholders only for secret-named keys', () => {
-  const sample = readFileSync(new URL('../.env.sample', import.meta.url), 'utf8');
+  const sample = readFileSync(new URL('../../.env.sample', import.meta.url), 'utf8');
   const secretKey = /(TOKEN|SALT|PASSWORD|SECRET|API_KEY|DATABASE_URL|XLM_ADDRESS)/;
   let seen = 0;
   for (const line of sample.split('\n')) {
@@ -142,7 +142,7 @@ test('#155 .env.sample carries placeholders only for secret-named keys', () => {
 
 // ─── #293: pinned auth/storage per Fly app + secrets runbook ────────────────
 
-const readRepoFile = (name) => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
+const readRepoFile = (name) => readFileSync(new URL('../../' + name, import.meta.url), 'utf8');
 const tomlPin = (text, key, value) => new RegExp(`^\\s*${key}\\s*=\\s*"${value}"\\s*$`, 'm').test(text);
 
 test('#293 every Fly config pins non-secret storage and auth mode', () => {
@@ -223,7 +223,7 @@ test('#259 deployment docs record the log sink, retention and triage queries', (
 // ─── #260: TECHNICAL_DEBT.md is a live index, not prose archaeology ──────────
 
 test('#260 TECHNICAL_DEBT.md indexes open debt by live issue and stays grep-clean', () => {
-  const debt = readFileSync(new URL('../TECHNICAL_DEBT.md', import.meta.url), 'utf8');
+  const debt = readFileSync(new URL('../../TECHNICAL_DEBT.md', import.meta.url), 'utf8');
 
   // Open rows must point at live issues (the four created for this rewrite).
   for (const n of [263, 264, 265, 266]) {
@@ -298,7 +298,7 @@ test('#287 pricing page keeps cost, GraphQL, billing and beta-rate detail below'
 test('#287 landing, business and llms mirror honest beta pricing copy', () => {
   const landing = asText(readDoc('landing.html'));
   const business = asText(readDoc('business.html'));
-  const llms = readFileSync(new URL('../docs/llms.txt', import.meta.url), 'utf8');
+  const llms = readFileSync(new URL('../../docs/llms.txt', import.meta.url), 'utf8');
 
   const rawLanding = readDoc('landing.html');
   const rawBusiness = readDoc('business.html');
@@ -320,7 +320,7 @@ test('#287 landing, business and llms mirror honest beta pricing copy', () => {
 // ─── #292: customer docs truth-up (/v2/me surface, weekly spend, CLI, split) ──
 
 test('#292 endpoints docs cover every /v2/me/* route and describe ISO-week spend', () => {
-  const source = readRepoFile('lib/routes/me.js');
+  const source = readRepoFile('api/lib/routes/me.js');
   const routes = [...source.matchAll(/router\.(get|post|delete|put|patch)\(\s*['"]([^'"]+)['"]/g)]
     .map((m) => ({ method: m[1].toUpperCase(), path: m[2] }))
     .filter((route) => route.path.startsWith('/me/'));

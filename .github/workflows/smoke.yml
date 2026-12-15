@@ -18,12 +18,13 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: package-lock.json
 
       - name: Install Dependencies
         run: npm ci
 
       - name: Run smoke test against live Play Store
-        run: node scripts/smoke.js
+        run: node api/scripts/smoke.js
 
       - name: Open issue on failure
         if: failure()

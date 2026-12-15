@@ -50,6 +50,7 @@ jobs:
         with:
           node-version: ${{ inputs.node-version }}
           cache: npm
+          cache-dependency-path: package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -110,22 +111,22 @@ jobs:
         uses: dorny/test-reporter@v1
         with:
           name: Bruno API Tests
-          path: 'bruno/*/junit.xml'
+          path: 'api/bruno/*/junit.xml'
           reporter: java-junit
           fail-on-error: false
 
       - name: Test results summary
         if: always()
-        run: node scripts/ci-summary.js bruno/GPlayAPIUnitTests/junit.xml bruno/GooglePlayAPI/junit.xml
+        run: node scripts/ci-summary.js api/bruno/GPlayAPIUnitTests/junit.xml api/bruno/GooglePlayAPI/junit.xml
 
       - name: Coverage summary
         if: always() && inputs.run-coverage
         run: |
-          if [ -f coverage/coverage-summary.json ]; then
+          if [ -f api/coverage/coverage-summary.json ]; then
             echo "## 📊 Coverage Report" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             node -e "
-              const s = require('./coverage/coverage-summary.json').total;
+              const s = require('./api/coverage/coverage-summary.json').total;
               const row = (k) => \`| \${k} | \${s[k].pct}% | \${s[k].covered}/\${s[k].total} |\`;
               console.log('| Metric | Covered | Ratio |');
               console.log('|--------|---------|-------|');
@@ -139,7 +140,7 @@ jobs:
             # dedicated suites landed; CI also runs Bruno + DB suites, so
             # the floor is conservative but catches silent erosion.
             node -e "
-              const s = require('./coverage/coverage-summary.json').total;
+              const s = require('./api/coverage/coverage-summary.json').total;
               const pct = s.lines.pct;
               console.log('lines coverage:', pct + '%');
               if (pct < 70) { console.error('::error::Line coverage ' + pct + '% is below the 70% floor (#265)'); process.exit(1); }
@@ -151,5 +152,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: coverage-report
-          path: coverage/
+          path: api/coverage/
           retention-days: 14

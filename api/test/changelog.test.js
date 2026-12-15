@@ -6,9 +6,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { buildChangelogPage, changelogBody } from '../scripts/generate-changelog.mjs';
+import { buildChangelogPage, changelogBody } from '../../scripts/generate-changelog.mjs';
 
-const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 test('changelogBody renders headings, lists and inline markup', () => {
   const html = changelogBody([
