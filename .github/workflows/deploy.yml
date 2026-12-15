@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
   checks: write
+  # The push job publishes ghcr.io/srikanthlogic/playpulse:<branch>. Without
+  # packages: write here the job-level token is read-only and the push fails
+  # with "installation not allowed to Write organization package" (#331
+  # narrowed the defaults; #348 surfaced it on the first dev promotion).
+  packages: write
 
 jobs:
   # One monorepo gate for both promotion branches: the reusable workflow owns
