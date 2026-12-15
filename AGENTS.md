@@ -2,7 +2,7 @@
 
 ## Overview
 
-- PlayPulse is a private npm-workspaces monorepo: `api/` (`@playpulse/api`, REST + GraphQL service), `cli/` (`@playpulse/cli`, 0.0.5), and `skills/playpulse/` (customer Agent Skill). Root owns `docs/`, release/deploy configs, and workspace script proxies. Current release `0.0.4`.
+- PlayPulse is a private npm-workspaces monorepo: `api/` (`@playpulse/api`, REST + GraphQL service), `cli/` (`@playpulse/cli`, 0.0.5), and `skills/playpulse/` (customer Agent Skill). Root owns `docs/`, release/deploy configs, and workspace script proxies. Current release `0.0.4`; manifests are being staged at `0.0.5` for the next release.
 - Core scraper is `@mradex77/google-play-scraper` (`^1.6.0`). Pin npm releases, never a git HEAD. All scraper calls go through the `api/lib/gplayClient.js` proxy (cache, retry, timeout, circuit breaker, egress); REST and GraphQL share it.
 - Requires Node 22+ (scraper requires >=22.12). Run commands from the repo root; `api/server.js` reads `api/openapi/swagger.json` and root `docs/` by path derived from its own URL.
 - `.env` is **not** auto-loaded by `npm start`; export variables in your shell or use `node --env-file`. `.env.sample` documents every supported variable.
@@ -21,7 +21,7 @@ npm test                     # proxied to api workspace: pretest runs test:unit,
 npm run test:coverage        # c8 across unit + test.js/Bruno
 npm run test:cli             # CLI workspace tests
 npm run test:skill           # Skill workspace tests
-npm run version:check        # lockstep version check (tooling lands in #325)
+npm run version:check        # lockstep artifact version check (also root pretest + CI)
 npx eslint .                 # lint (--fix supported)
 npm audit --omit=dev --audit-level=high   # CI installs npm@11 for the advisory endpoint
 npm run generatechangelog -- --check      # docs/changelog.html freshness gate
@@ -29,7 +29,7 @@ npm run test:cli / test:skill # workspace test aliases
 npm run db:migrate / apikey / accept:r2 / accept:signup / refill / topup / watch:xlm / history:seed
                              # existing operator/acceptance aliases, proxied to @playpulse/api
 npm run generatechangelog    # regenerate docs/changelog.html after editing CHANGELOG.md
-npm run version:bump -- <ver> # lockstep bump (tooling lands in #325)
+npm run version:bump -- <ver> # lockstep bump of manifests, lockfile, skill metadata and Docker labels (supports --dry-run)
 ```
 
 - `npm test` / `api/test.js` spawns `api/server.js` on port 3000, runs the two Bruno collections in `api/bruno/`, then live contract checks. It needs a free port and the generated OpenAPI file; it injects a test `GPLAY_IP_SALT` and disables the weekly refill scheduler.
@@ -40,7 +40,7 @@ npm run version:bump -- <ver> # lockstep bump (tooling lands in #325)
 - Unit test files live flat in `api/test/*.test.js` (the npm script glob does not recurse). Each test file runs in its own process; `mock.module` mocks do not leak across files.
 - `npm test` and `npm run test:coverage` start the real server; storage tests/acceptance scripts need `DATABASE_URL`. `npm run accept:r2` and `npm run accept:signup` drive a real server/database.
 - Husky pre-commit runs `lint-staged` (`eslint --fix` on staged `.js`). ESLint flat config enforces semicolons, single quotes, 2-space indent, and no-unused-vars (`_`-prefixed args ignored).
-- CI gates: lint, `npm audit --omit=dev --audit-level=high`, `npm run generateoas`, `npm run generatechangelog -- --check`, `npm run accept:r2`, tests with coverage (70% line floor), then deploy.
+- CI gates: lint, `npm audit --omit=dev --audit-level=high`, `npm run generateoas`, `npm run version:check`, `npm run generatechangelog -- --check`, `npm run accept:r2`, tests with coverage (70% line floor), then deploy.
 
 ## Architecture and conventions
 
@@ -79,7 +79,8 @@ npm run version:bump -- <ver> # lockstep bump (tooling lands in #325)
 
 - Promotion: `v2/<feature>` (working) -> `v2dev` (v2 verification) -> `dev` (CI/staging) -> `main` (production). Feature PRs target `v2dev`; promote after live verification is green.
 - PRs address one issue; PR title includes the issue number. Close issues only after deploy is verified live, citing run ID and live URL. Never delete or `skip` a flaky test without a comment and tracking issue.
-- Release: assign shipped issues to the release milestone, bump root + workspace `package.json` files and `package-lock.json`, add `## PlayPulse vX.Y.Z — <theme>` to `CHANGELOG.md`, run `npm run generatechangelog` and commit `docs/changelog.html`, run the full gate, deploy/verify `v2dev`, then tag annotated `vX.Y.Z` and publish release notes from the changelog section.
+- Release versioning: root `package.json` `version` is the single source of truth. `npm run version:bump -- X.Y.Z` (supports `--dry-run`, no network) updates root/api/cli/skill manifests, `skills/playpulse/SKILL.md` `version:` + `compatibility: playpulse >= X.Y.Z`, `package-lock.json`, and Dockerfile OCI version labels; `npm run version:check` fails listing every mismatch. `version:check` runs as root `pretest` and in CI.
+- Release: assign shipped issues to the release milestone; run `npm run version:bump -- X.Y.Z --dry-run` then `npm run version:bump -- X.Y.Z` (for 0.0.5: `npm run version:bump -- 0.0.5`); add `## PlayPulse vX.Y.Z — <theme>` to `CHANGELOG.md` with explicit `### API`, `### CLI`, and `### Skill` subsections (write "No API changes" when applicable rather than omitting); run `npm run generatechangelog` and commit `docs/changelog.html`; run the full gate (`npm run version:check`, `npm run generatechangelog -- --check`, `npx eslint .`, `npm test`); publish the CLI (`npm publish --workspace @playpulse/cli`); tag annotated `vX.Y.Z` (the same version tags the skill metadata) and write release notes per artifact from the changelog section; deploy/verify `v2dev`; post-release confirm `playpulse --version` and `skills/playpulse/SKILL.md` version/compatibility equal the release tag, plus the deployed API checks below.
 - CI workspaces: `.github/workflows/deploy-v2dev.yml` validates PR/push to `v2dev` and deploys `gplayapiv2` (GHCR image) on push; `.github/workflows/deploy.yml` tests PRs to `dev` and deploys push `dev` -> staging (`fly.staging.toml`) / `main` -> production (`fly.production.toml`); `.github/workflows/validate.yml` is the reusable gate. Local Fly configs: `fly.toml` (gplayapidev), `fly.staging.toml`, `fly.production.toml`, `fly.v2dev.toml`.
 - Deployed app configs pin storage and auth mode (see fly configs); secrets are required in the target Fly app (`DATABASE_URL`, `GPLAY_IP_SALT`, WorkOS secrets, `XLM_ADDRESS`, etc.). Deployment runbook and per-app identity table live in `docs/deployment.html`.
 - Post-deploy checks against `https://gplayapiv2.fly.dev`: `GET /healthz` 200 `{"status":"ok"}`, `GET /docs/` 200, `GET /v2/apps/<known-app>?country=US&lang=en` 200 validated against `AppSchema`, 4xx responses are `application/problem+json`, and `/api/` keeps legacy shape + deprecation headers.

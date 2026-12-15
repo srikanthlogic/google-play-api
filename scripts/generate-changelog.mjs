@@ -11,6 +11,8 @@
  * The converter deliberately covers only the Markdown subset CHANGELOG.md
  * uses: `#`/`##`/`###` headings, `-` lists (indentation flattened), `---`
  * rules, paragraphs, and inline **bold**, `code` and [links](url).
+ * Monorepo releases use `### API`, `### CLI` and `### Skill` subsections,
+ * rendered with an artifact class for consistent presentation.
  */
 
 import fs from 'node:fs';
@@ -65,7 +67,13 @@ export function changelogBody (markdown) {
       flushList();
       flushParagraph();
       const level = heading[1].length;
-      out.push(`    <h${level}>${inline(heading[2])}</h${level}>`);
+      const headingText = heading[2].trim();
+      const artifact = level === 3 && ['API', 'CLI', 'Skill'].includes(headingText);
+      if (artifact) {
+        out.push(`    <h3 class="artifact artifact-${headingText.toLowerCase()}">${inline(headingText)}</h3>`);
+      } else {
+        out.push(`    <h${level}>${inline(heading[2])}</h${level}>`);
+      }
     } else if (item) {
       flushParagraph();
       if (!list) list = [];

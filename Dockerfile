@@ -26,11 +26,11 @@ RUN mkdir -p openapi && npm run generateoas
 
 FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS runtime
 LABEL maintainer="Srikanth <srikanth@cashlessconsumer.in>" \
-      version="0.0.4" \
+      version="0.0.5" \
       description="Docker image for running PlayPulse — Pulse of apps" \
       org.opencontainers.image.title="PlayPulse" \
       org.opencontainers.image.description="PlayPulse: Google Play reviews, ratings, listings and change history as REST + GraphQL" \
-      org.opencontainers.image.version="0.0.4" \
+      org.opencontainers.image.version="0.0.5" \
       org.opencontainers.image.vendor="Cashless Consumer" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.source="https://github.com/srikanthlogic/PlayPulse.git" \

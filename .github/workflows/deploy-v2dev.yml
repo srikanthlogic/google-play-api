@@ -74,6 +74,9 @@ jobs:
       - name: Generate OpenAPI document
         run: npm run generateoas
 
+      - name: Check lockstep artifact versions
+        run: npm run version:check
+
       # Docs gate (#261): docs/changelog.html is generated from CHANGELOG.md;
       # fail if a release note landed without regenerating the page.
       - name: Check changelog page is fresh
