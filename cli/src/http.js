@@ -136,11 +136,13 @@ export class HttpClient {
 
     const controller = new AbortController();
     const state = { timedOut: false };
+    // The timer must stay referenced: an unref'd timer lets the event loop
+    // drain before the timeout fires when fetch holds no I/O handle, so the
+    // pending request is cancelled instead of failing with a typed timeout.
     const timer = setTimeout(() => {
       state.timedOut = true;
       controller.abort();
     }, this.timeoutMs);
-    timer.unref?.();
 
     const combined = signal && AbortSignal.any
       ? AbortSignal.any([signal, controller.signal])
