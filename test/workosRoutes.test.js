@@ -7,6 +7,8 @@ import Express from 'express';
 
 process.env.NODE_ENV = 'production';
 
+const SECRET = 'whsec_test-routes-secret-0123456789';
+
 const {
   dashboardPageHandler,
   createAuthRouter,
@@ -14,7 +16,8 @@ const {
   dashboardSession,
   signupCapBody,
   signupCapPage,
-  renderFallbackPage
+  renderFallbackPage,
+  secondsUntilUtcMidnight
 } = await import('../lib/workosRoutes.js');
 
 const savedEnv = { ...process.env };
@@ -443,6 +446,248 @@ test('webhook router answers 503 when no webhook secret is configured', async ()
     assert.equal(res.status, 503);
     const body = await res.json();
     assert.equal(body.code, 'WEBHOOKS_NOT_CONFIGURED');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('secondsUntilUtcMidnight rounds up and never returns zero', () => {
+  assert.equal(secondsUntilUtcMidnight(new Date('2026-12-15T00:00:00.000Z')), 86400);
+  assert.equal(secondsUntilUtcMidnight(new Date('2026-12-15T23:59:59.500Z')), 1);
+  assert.equal(secondsUntilUtcMidnight(new Date('2026-12-15T23:59:59.999Z')), 1);
+});
+
+function configureWorkos() {
+  process.env.WORKOS_API_KEY = 'sk_test_route';
+  process.env.WORKOS_CLIENT_ID = 'client_route';
+  process.env.WORKOS_COOKIE_PASSWORD = 'x'.repeat(32);
+  process.env.GPLAY_STORE = 'off';
+}
+
+async function withAuthServer(client, fn) {
+  const app = Express();
+  app.use(createAuthRouter(client));
+  let server;
+  await new Promise((resolve) => { server = app.listen(0, '127.0.0.1', resolve); });
+  try {
+    return await fn(`http://127.0.0.1:${server.address().port}`);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+function fakeAuthClient(overrides = {}) {
+  return {
+    userManagement: {
+      getAuthorizationUrl: () => 'https://auth.example/authorize?provider=authkit',
+      authenticateWithCode: async () => ({
+        sealedSession: 'sealed-login',
+        user: { id: 'user_login', email: 'login@example.com' },
+        organizationId: 'org_login'
+      }),
+      loadSealedSession: () => ({
+        async authenticate() { return { authenticated: false }; },
+        async refresh() { return { authenticated: false }; },
+        getLogoutUrl({ returnTo }) { return `https://auth.example/logout?return_to=${encodeURIComponent(returnTo)}`; }
+      }),
+      ...overrides
+    }
+  };
+}
+
+test('/auth/login redirects configured clients to the WorkOS authorization URL', async () => {
+  configureWorkos();
+  let captured;
+  const client = fakeAuthClient({
+    getAuthorizationUrl(opts) {
+      captured = opts;
+      return 'https://auth.example/authorize?provider=authkit';
+    }
+  });
+  await withAuthServer(client, async (base) => {
+    const res = await fetch(`${base}/auth/login`, { redirect: 'manual' });
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get('location'), 'https://auth.example/authorize?provider=authkit');
+    assert.equal(captured.provider, 'authkit');
+    assert.equal(captured.clientId, 'client_route');
+    assert.equal(captured.redirectUri, `${base}/auth/callback`);
+  });
+});
+
+test('/auth/login honours WORKOS_REDIRECT_URI when configured', async () => {
+  configureWorkos();
+  process.env.WORKOS_REDIRECT_URI = 'https://playpulse.example/auth/callback';
+  let captured;
+  const client = fakeAuthClient({
+    getAuthorizationUrl(opts) { captured = opts; return 'https://auth.example/authorize'; }
+  });
+  await withAuthServer(client, async (base) => {
+    const res = await fetch(`${base}/auth/login`, { redirect: 'manual' });
+    assert.equal(res.status, 302);
+    assert.equal(captured.redirectUri, 'https://playpulse.example/auth/callback');
+  });
+});
+
+test('/auth/callback requires a code, reports missing sessions, and completes login', async () => {
+  configureWorkos();
+  let authArgs = null;
+  const client = fakeAuthClient({
+    authenticateWithCode: async (args) => {
+      authArgs = args;
+      return {
+        sealedSession: 'sealed-login',
+        user: { id: 'user_login', email: 'login@example.com' },
+        organizationId: 'org_login'
+      };
+    }
+  });
+  await withAuthServer(client, async (base) => {
+    const missingCode = await fetch(`${base}/auth/callback`, { redirect: 'manual' });
+    assert.equal(missingCode.status, 400);
+    assert.equal((await missingCode.json()).code, 'VALIDATION_ERROR');
+
+    const ok = await fetch(`${base}/auth/callback?code=abc123`, { redirect: 'manual' });
+    assert.equal(ok.status, 302);
+    assert.equal(ok.headers.get('location'), '/dashboard');
+    assert.match(ok.headers.get('set-cookie'), /wos-session=sealed-login/);
+    assert.equal(authArgs.code, 'abc123');
+    assert.equal(authArgs.clientId, 'client_route');
+    assert.equal(authArgs.session.cookiePassword, 'x'.repeat(32));
+  });
+
+  const missingSession = fakeAuthClient({
+    authenticateWithCode: async () => ({ user: { id: 'user_no_session' } })
+  });
+  await withAuthServer(missingSession, async (base) => {
+    const res = await fetch(`${base}/auth/callback?code=abc123`, { redirect: 'manual' });
+    assert.equal(res.status, 502);
+    const body = await res.json();
+    assert.equal(body.code, 'IDENTITY_PROVIDER_ERROR');
+  });
+});
+
+test('/auth/logout clears the cookie and redirects through WorkOS when a session exists', async () => {
+  configureWorkos();
+  let logoutReturnTo = null;
+  const client = fakeAuthClient({
+    loadSealedSession: () => ({
+      async authenticate() {
+        return {
+          authenticated: true,
+          user: { id: 'user_logout' },
+          organizationId: null
+        };
+      },
+      async refresh() { return { authenticated: false }; },
+      getLogoutUrl({ returnTo }) {
+        logoutReturnTo = returnTo;
+        return 'https://auth.example/logout';
+      }
+    })
+  });
+  await withAuthServer(client, async (base) => {
+    const res = await fetch(`${base}/auth/logout`, {
+      redirect: 'manual',
+      headers: { cookie: 'wos-session=sealed' }
+    });
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get('location'), 'https://auth.example/logout');
+    assert.match(res.headers.get('set-cookie'), /wos-session=;.*Max-Age=0/);
+    assert.equal(logoutReturnTo, `${base}/`);
+
+    const noSession = await fetch(`${base}/auth/logout`, { redirect: 'manual' });
+    assert.equal(noSession.status, 302);
+    assert.equal(noSession.headers.get('location'), '/');
+  });
+});
+
+test('/auth/logout falls back to local redirect when session loading throws', async () => {
+  configureWorkos();
+  const client = fakeAuthClient({
+    loadSealedSession: () => ({
+      async authenticate() { throw new Error('cookie corrupt'); },
+      async refresh() { return { authenticated: false }; },
+      getLogoutUrl() { return 'https://auth.example/logout'; }
+    })
+  });
+  await withAuthServer(client, async (base) => {
+    const res = await fetch(`${base}/auth/logout`, {
+      redirect: 'manual',
+      headers: { cookie: 'wos-session=sealed' }
+    });
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get('location'), '/');
+  });
+});
+
+test('webhook router rejects non-JSON bodies even with a valid signature', async () => {
+  process.env.WORKOS_WEBHOOK_SECRET = SECRET;
+  const app = Express();
+  app.use('/webhooks/workos', createWebhookRouter());
+  let server;
+  await new Promise((resolve) => { server = app.listen(0, '127.0.0.1', resolve); });
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const body = '{not json';
+    const timestamp = String(Date.now());
+    const sig = crypto.createHmac('sha256', SECRET).update(`${timestamp}.${body}`).digest('hex');
+    const res = await fetch(`${base}/webhooks/workos`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'workos-signature': `t=${timestamp},v1=${sig}`
+      },
+      body
+    });
+    assert.equal(res.status, 400);
+    const parsed = await res.json();
+    assert.equal(parsed.code, 'VALIDATION_ERROR');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('webhook router accepts membership deletion events with no stored member', async () => {
+  process.env.WORKOS_WEBHOOK_SECRET = SECRET;
+  process.env.GPLAY_STORE = 'off';
+  const app = Express();
+  app.use('/webhooks/workos', createWebhookRouter());
+  let server;
+  await new Promise((resolve) => { server = app.listen(0, '127.0.0.1', resolve); });
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const body = JSON.stringify({
+      event: 'organization_membership.deleted',
+      data: { user_id: 'user_member' }
+    });
+    const timestamp = String(Date.now());
+    const sig = crypto.createHmac('sha256', SECRET).update(`${timestamp}.${body}`).digest('hex');
+    const res = await fetch(`${base}/webhooks/workos`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'workos-signature': `t=${timestamp},v1=${sig}`
+      },
+      body
+    });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { received: true });
+
+    const body2 = JSON.stringify({
+      event: 'organization_membership.deleted',
+      data: { user: { id: 'user_member_2' } }
+    });
+    const timestamp2 = String(Date.now());
+    const sig2 = crypto.createHmac('sha256', SECRET).update(`${timestamp2}.${body2}`).digest('hex');
+    const res2 = await fetch(`${base}/webhooks/workos`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'workos-signature': `t=${timestamp2},v1=${sig2}`
+      },
+      body: body2
+    });
+    assert.equal(res2.status, 200);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

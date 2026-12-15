@@ -207,3 +207,29 @@ test('C2: COALESCE_DISABLED=true lets every call through', async () => {
     delete process.env.COALESCE_DISABLED;
   }
 });
+
+test('cache evicts the oldest entry when maxEntries is exceeded', async () => {
+  const max = config.maxEntries;
+  for (let i = 0; i < max + 1; i += 1) {
+    await cachedCall('app', [{ appId: `com.evict.${i}` }], async () => ({ i }));
+  }
+  let calls = 0;
+  await cachedCall('app', [{ appId: 'com.evict.0' }], async () => {
+    calls += 1;
+    return { i: 0 };
+  });
+  assert.equal(calls, 1, 'the first entry must have been evicted');
+});
+
+test('non-cloneable values are returned without being cached', async () => {
+  let calls = 0;
+  const fetcher = async () => {
+    calls += 1;
+    return { fn: () => calls };
+  };
+  const first = await cachedCall('app', [{ appId: 'com.uncloneable' }], fetcher);
+  assert.equal(typeof first.fn(), 'number');
+  const second = await cachedCall('app', [{ appId: 'com.uncloneable' }], fetcher);
+  assert.equal(typeof second.fn(), 'number');
+  assert.equal(calls, 2);
+});

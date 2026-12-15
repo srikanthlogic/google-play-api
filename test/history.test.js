@@ -75,6 +75,26 @@ test('B9: snapshot ignores apps without an id and tolerates missing optional fie
 
 // #258: coverage metadata + pure diffing.
 
+test('B9: corrupt JSONL lines are skipped when reading file history', async () => {
+  await history.snapshotApp(app({ version: '1.0.0' }));
+  const file = path.join(process.env.HISTORY_DIR, `${encodeURIComponent('com.example.hist')}.jsonl`);
+  const fsp = await import('node:fs/promises');
+  await fsp.appendFile(file, '{not-json}\n');
+  const snaps = await history.getHistory('com.example.hist');
+  assert.equal(snaps.length, 1);
+  assert.equal(snaps[0].version, '1.0.0');
+});
+
+test('B9: a file write failure is logged and reported as false', async () => {
+  const fsp = await import('node:fs/promises');
+  const fileAsDir = path.join(process.env.HISTORY_DIR, 'not-a-directory');
+  await fsp.writeFile(fileAsDir, 'x');
+  history.resetHistoryCache();
+  process.env.HISTORY_DIR = fileAsDir;
+  const wrote = await history.snapshotApp(app({ version: '9.9.9' }));
+  assert.equal(wrote, false);
+});
+
 test('#258: coverageOf reports an empty timeline as no baseline', () => {
   assert.deepEqual(history.coverageOf([]), {
     baselineAt: null,
