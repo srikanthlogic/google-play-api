@@ -1,5 +1,6 @@
 'use strict';
 
+import readline from 'node:readline/promises';
 import { UsageError } from './errors.js';
 
 /** Read all of a stream as UTF-8. */
@@ -10,6 +11,24 @@ export async function readStream(stream) {
     text += chunk;
   }
   return text;
+}
+
+/**
+ * Ask a yes/no question. Non-interactive stdin is refused so a script can
+ * never destroy a credential because a prompt silently read EOF.
+ */
+export async function confirm({ stdin, stderr, message, yes = false }) {
+  if (yes) return true;
+  if (!stdin?.isTTY) {
+    throw new UsageError(`${message} Re-run with --yes to confirm in a non-interactive session.`);
+  }
+  const rl = readline.createInterface({ input: stdin, output: stderr });
+  try {
+    const answer = await rl.question(`${message} [y/N] `);
+    return /^y(?:es)?$/i.test(answer.trim());
+  } finally {
+    rl.close();
+  }
 }
 
 /**

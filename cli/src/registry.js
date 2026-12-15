@@ -7,6 +7,7 @@ import { healthCommands } from './commands/health.js';
 import { runHelp } from './commands/help.js';
 import { runLogin } from './commands/login.js';
 import { runLogout } from './commands/logout.js';
+import { meCommands } from './commands/me.js';
 import { metaCommands } from './commands/meta.js';
 import { reviewsCommands } from './commands/reviews.js';
 import { runVersion } from './commands/version.js';
@@ -16,6 +17,7 @@ export const COMMANDS = Object.freeze([
   ...reviewsCommands,
   ...developersCommands,
   ...metaCommands,
+  ...meCommands,
   ...graphqlCommands,
   ...healthCommands,
   {

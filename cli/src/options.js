@@ -32,7 +32,14 @@ export const OPTIONS = Object.freeze({
   start: { type: 'string', valueName: 'n', help: 'Offset into a list-backed endpoint (0-200)' },
   query: { type: 'string', valueName: 'graphql', help: 'GraphQL document, @file, or - for stdin' },
   variables: { type: 'string', valueName: 'json|@file', help: 'GraphQL variables as JSON or @file' },
-  probe: { type: 'boolean', help: 'Perform a live upstream probe' }
+  probe: { type: 'boolean', help: 'Perform a live upstream probe' },
+  name: { type: 'string', valueName: 'name', help: 'Key name (1-60 characters)' },
+  yes: { type: 'boolean', help: 'Confirm destructive actions without prompting' },
+  'grace-hours': { type: 'string', valueName: '0-168', help: 'Rotation grace window in hours (default 24)' },
+  from: { type: 'string', valueName: 'YYYY-MM-DD', help: 'First day of the usage range (UTC)' },
+  to: { type: 'string', valueName: 'YYYY-MM-DD', help: 'Last day of the usage range (UTC)' },
+  'group-by': { type: 'string', valueName: 'endpoint|day|key', help: 'Usage grouping (default endpoint)' },
+  credits: { type: 'string', valueName: 'n', help: 'Credits to purchase (positive integer)' }
 });
 
 export function pickOptions(names) {

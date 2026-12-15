@@ -112,6 +112,25 @@ export function isoDate(value, flag) {
   return text;
 }
 
+/** `YYYY-MM-DD` only: usage dates are calendar days, not timestamps. */
+export function calendarDate(value, flag) {
+  const text = String(value ?? '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || Number.isNaN(Date.parse(`${text}T00:00:00.000Z`))) {
+    throw new UsageError(`${flag} must be a calendar date such as 2026-12-15.`);
+  }
+  return text;
+}
+
+const KEY_PREFIX = /^[a-z2-7]{10}$/;
+
+export function keyPrefix(value) {
+  const text = String(value ?? '').trim();
+  if (!KEY_PREFIX.test(text)) {
+    throw new UsageError('prefix must be the 10-character key prefix shown by `playpulse me keys list`.');
+  }
+  return text;
+}
+
 export function nonEmpty(value, flag) {
   const text = String(value ?? '').trim();
   if (!text) throw new UsageError(`${flag} must not be empty.`);
