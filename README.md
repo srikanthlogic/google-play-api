@@ -93,6 +93,15 @@ codes, and the [agent skill guide](docs/skill.html) for installation and the
 REST/GraphQL/CLI routing rules. The skill pins the release version in
 `skills/playpulse/SKILL.md`; keep it on the same release as the CLI.
 
+The 0.0.5 npm publication is still pending a repository token
+([#354](https://github.com/srikanthlogic/PlayPulse/issues/354)). Until
+`npm view @playpulse/cli version` answers, install the tarball attached to the
+release:
+
+```bash
+npm install -g https://github.com/srikanthlogic/PlayPulse/releases/download/v0.0.5/playpulse-cli-0.0.5.tgz
+```
+
 ## Usage Examples
 
 ### Search for Apps
