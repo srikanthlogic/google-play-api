@@ -23,21 +23,23 @@ v2/<feature>  →  v2dev  →  dev  →  main
 
 PlayPulse runs a fresh **0.0.x** line under AGPL (v0.0.1 was the first, 2026-12-13). One GitHub milestone per release; every issue that ships is assigned to it, and shipped issues close with **evidence** (PR + live check), not on merge alone.
 
-**Active milestone:** [0.0.3 — Customer journey](https://github.com/srikanthlogic/PlayPulse/milestone/7), due 2026-12-28.
+**Active milestone:** [0.0.4 — Self-serve in production](https://github.com/srikanthlogic/PlayPulse/milestone/8), due 2027-01-15.
 
 | Issue | Scope |
 | --- | --- |
-| [#285](https://github.com/srikanthlogic/PlayPulse/issues/285) | Brand tagline "Pulse of apps": retire the sentiment subtitle, sweep docs/package/labels |
-| [#286](https://github.com/srikanthlogic/PlayPulse/issues/286) | Dashboard branding: styled shell, favicon, nav, no unauthenticated flash |
-| [#287](https://github.com/srikanthlogic/PlayPulse/issues/287) | Pricing page: plans + CTA first, credit-cost detail below, beta pricing labeled |
-| [#288](https://github.com/srikanthlogic/PlayPulse/issues/288) | Signup funnel: branded WorkOS fallback, recoverable signup cap, live <2-min check |
-| [#289](https://github.com/srikanthlogic/PlayPulse/issues/289) | Self-serve key lifecycle: revoke/rotate API + dashboard actions |
-| [#290](https://github.com/srikanthlogic/PlayPulse/issues/290) | Dashboard top-up form + invoice list, remove stub copy |
-| [#291](https://github.com/srikanthlogic/PlayPulse/issues/291) | 402 recovery: signup/top-up links in problem bodies |
-| [#292](https://github.com/srikanthlogic/PlayPulse/issues/292) | Customer docs truth-up: `/v2/me` surface, weekly spend, CLI flags, billing split |
-| [#293](https://github.com/srikanthlogic/PlayPulse/issues/293) | Configure auth in prod: pin `GPLAY_AUTH_MODE` + per-app secrets runbook |
-| [#294](https://github.com/srikanthlogic/PlayPulse/issues/294) | Auth-state visibility in health/status; fail-closed config checks |
-| [#295](https://github.com/srikanthlogic/PlayPulse/issues/295) | Release v0.0.3: bump, changelog, tag, verified deploy |
+| [#311](https://github.com/srikanthlogic/PlayPulse/issues/311) | Production identity provisioning: WorkOS prod env read-only without billing (decision recorded: prod signup stays off in 0.0.4) |
+| [#312](https://github.com/srikanthlogic/PlayPulse/issues/312) | `accept:signup` timed signup-to-first-call gate |
+| [#313](https://github.com/srikanthlogic/PlayPulse/issues/313) | Identity runbook: WorkOS provisioning, triage ladder, rotation |
+| [#314](https://github.com/srikanthlogic/PlayPulse/issues/314) | Sweep grace-expired keys and reconcile plan ceiling |
+| [#318](https://github.com/srikanthlogic/PlayPulse/issues/318) | Dashboard first-run panel: key action, copy-paste call, honest empty states |
+| [#319](https://github.com/srikanthlogic/PlayPulse/issues/319) | Signup abuse caps, audit rows, 429 recovery evidence |
+| [#320](https://github.com/srikanthlogic/PlayPulse/issues/320) | Docs truth-up II: ladder, roadmap, debt index |
+| [#321](https://github.com/srikanthlogic/PlayPulse/issues/321) | Release v0.0.4: bump, changelog, tag, verified deploy |
+| [#288](https://github.com/srikanthlogic/PlayPulse/issues/288), [#293](https://github.com/srikanthlogic/PlayPulse/issues/293) | Carried from 0.0.3 (live signup check and prod WorkOS secrets pending billing decision) |
+
+Money rail parked to [0.1.0 — Money rail](https://github.com/srikanthlogic/PlayPulse/milestone/9): #315 XLM price validation/rounding, #316 invoice settlement, #317 money-rail observability.
+
+Shipped earlier: [0.0.3 — Customer journey](https://github.com/srikanthlogic/PlayPulse/milestone/7) (#285–#295).
 
 Shipped earlier: [0.0.2 — Operability & trust](https://github.com/srikanthlogic/PlayPulse/milestone/5) (#153, #155, #229, #258–#262).
 

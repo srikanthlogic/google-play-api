@@ -1,6 +1,6 @@
 {
   "name": "playpulse",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "private": true,
   "description": "PlayPulse — Pulse of apps: Google Play reviews, ratings, listings and change history as REST + GraphQL",
   "main": "server.js",

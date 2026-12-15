@@ -1,5 +1,48 @@
 # Changelog
 
+## PlayPulse v0.0.4 — self-serve in production (2026-12-15)
+
+0.0.4 makes the 0.0.3 signup funnel truthful and operable in production:
+a timed signup gate instead of a manual claim, an identity runbook with an
+explicit production decision, the last E3 key-sweep leftover, a dashboard
+first run that tells a new customer what to do next, and signup abuse caps.
+The money rail (XLM price validation, invoice settlement, money-rail health)
+is parked to 0.1.0.
+
+### Added
+
+- **Grace-expired key sweep (#314)** — boot + hourly sweep flips keys past
+  their rotation grace window to `revoked`/`expired` in bounded batches with
+  one audit row each and frees their plan key-ceiling slot; `GET /v2/me/keys`
+  reports `status: "expired"` distinctly; `GPLAY_KEY_SWEEP=off` disables the
+  in-process scheduler; migration `007_api_key_revoked_reason.sql`.
+- **Signup acceptance gate (#312)** — `npm run accept:signup` drives a real
+  server and database from identity to first metered call, asserts the
+  ledger debit, and reports `signup_to_first_call_seconds` against the
+  120-second budget. Supports a configured WorkOS environment and a labelled
+  `local-cli` identity path.
+- **Identity (WorkOS) runbook (#313)** — `docs/deployment.html` gains a
+  per-app identity table, an explicit 2026-12-15 decision that production
+  signup stays off in 0.0.4 (WorkOS production is read-only without billing),
+  a numbered operator checklist to turn it on, a four-case triage ladder and
+  rotation steps for cookie password, API key and webhook secret.
+- **Dashboard first-run panel (#318)** — a new org sees the key action and
+  copy-paste REST/GraphQL calls with the deployment origin, honest empty
+  states for usage/invoices, and a dismissible one-time credit-charge note.
+- **Signup abuse caps (#319)** — per-network (`SIGNUP_IP_DAILY_CAP`),
+  per-email-domain (`SIGNUP_DOMAIN_DAILY_CAP`, hashed) and per-org daily key
+  creation (`KEY_CREATE_DAILY_CAP`) caps with `Retry-After`, recovery links,
+  and `audit_events` rows (`signup.cap_refused`, `key.create_cap_refused`),
+  documented in `docs/auth.html` and `docs/deployment.html`.
+
+### Changed
+
+- **Docs truth-up II (#320)** — `v2-plan/SAAS-LADDER.md` R2/R3 record the
+  WorkOS production reality and the in-process refill schedule, `docs/roadmap.html`
+  marks 0.0.3 shipped and 0.0.4 active, `docs/index.html` names the current
+  milestone, and `TECHNICAL_DEBT.md` indexes identity provisioning, parked
+  money-rail observability and parked signup abuse work.
+
 ## PlayPulse v0.0.3 — customer journey (2026-12-14)
 
 0.0.3 makes the path from first look to funded API key coherent and
