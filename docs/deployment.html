@@ -82,6 +82,7 @@
       <tr><td><code>BATCH_DEFAULT_CONCURRENCY</code></td><td><code>5</code></td><td>Default concurrency for POST /apps/batch when the body omits it.</td></tr>
       <tr><td><code>PERF_COMPRESSION</code></td><td>on</td><td>Set <code>off</code> to disable gzip response compression (default on after live A/B; see Throttling).</td></tr>
       <tr><td><code>GPLAY_REFILL_SCHEDULER</code></td><td>(on)</td><td>Set <code>off</code> to run <code>scripts/weekly-refill.mjs</code> externally instead of in-process.</td></tr>
+      <tr><td><code>GPLAY_KEY_SWEEP</code></td><td>(on)</td><td>Set <code>off</code> to disable the boot + hourly sweep that flips grace-expired keys to <code>revoked</code>/<code>expired</code> and frees their plan slot. Refusal at auth time does not depend on the sweep.</td></tr>
       <tr><td><code>STATUS_INCIDENT</code></td><td>— (unset)</td><td>Active incident note shown on <a href="#status-page"><code>/status</code></a> and <code>/status.json</code>; unset means “No active incidents.”</td></tr>
       <tr><td colspan="2">XLM top-ups (since 0.0.1)</td><td>Customer flow: <a href="/docs/billing.html">Top-ups with XLM</a>; operator runbook: <a href="#xlm-topups">XLM top-up rail operations</a> and <a href="#secrets">Secrets</a>.</td></tr>
       <tr><td><code>XLM_PER_1000_CREDITS</code></td><td><code>2</code></td><td>Placeholder price: XLM charged per 1,000 credits. Invalid/unset falls back to 2.</td></tr>
