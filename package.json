@@ -18,6 +18,7 @@
     "test:coverage": "npm run test:coverage --workspace @playpulse/api --",
     "test:cli": "npm run test --workspace @playpulse/cli --",
     "test:skill": "npm run test --workspace @playpulse/skill --",
+    "playpulse": "npm exec --workspace @playpulse/cli -- playpulse",
     "generateoas": "npm run generateoas --workspace @playpulse/api --",
     "generatechangelog": "node scripts/generate-changelog.mjs",
     "version:check": "node scripts/version.mjs check",

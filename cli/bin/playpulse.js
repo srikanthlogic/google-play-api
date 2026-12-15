@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 'use strict';
 
-import { readFileSync } from 'node:fs';
+import { run } from '../src/cli.js';
 
-const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-
-if (process.argv.includes('--version') || process.argv[2] === 'version') {
-  console.log(pkg.version);
-  process.exit(0);
+try {
+  process.exitCode = await run(process.argv.slice(2));
+} catch (error) {
+  // run() handles expected failures; this guards against bugs so a broken CLI
+  // still exits non-zero instead of printing a stack trace to stdout.
+  console.error(`error: ${error?.message || error}`);
+  process.exitCode = 1;
 }
-
-console.log(`playpulse ${pkg.version}`);
-console.log('CLI commands land in the 0.0.5 CLI tickets.');
