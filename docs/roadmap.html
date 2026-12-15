@@ -95,7 +95,7 @@
       <code>TECHNICAL_DEBT.md</code> live index (#260), docs truth-up (#261) and
       release v0.0.2 (#262).</p>
 
-    <h2 id="active-0-0-3">Active — 0.0.3 Customer journey <span class="tag">current</span></h2>
+    <h2 id="shipped-0-0-3">Shipped — 0.0.3 Customer journey <span class="tag">shipped</span></h2>
     <p>Due <time datetime="2026-12-28">2026-12-28</time>. Make the path from first look to a funded API key coherent, self-serve and honest.</p>
     <ul>
       <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/285">#285</a> Brand tagline "Pulse of apps" and brand sweep</li>
@@ -111,10 +111,21 @@
       <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/295">#295</a> Release v0.0.3: bump, changelog, tag, verified deploy</li>
     </ul>
 
-    <h2>Next — parked for after 0.0.3 <span class="tag">later</span></h2>
+    <h2 id="active-0-0-4">Active — 0.0.4 Self-serve in production <span class="tag">current</span></h2>
+    <p>Due <time datetime="2027-01-15">2027-01-15</time>. The 0.0.3 funnel is real in code; 0.0.4 makes it honest in production and operational:</p>
+    <ul>
+      <li>Identity (WorkOS) runbook and triage; production signup stays off until WorkOS production billing is active, and the operator checklist says exactly how to turn it on</li>
+      <li><code>npm run accept:signup</code> — the timed signup-to-first-call gate, with a number instead of a claim</li>
+      <li>Grace-expired key sweep and plan-ceiling reconciliation (E3 leftover)</li>
+      <li>Dashboard first run: your key, a copy-paste call, honest empty states</li>
+      <li>Roadmap, ladder and debt index truth-up</li>
+    </ul>
+
+    <h2>Next — parked for after 0.0.4 <span class="tag">later</span></h2>
     <ul>
       <li>R4 reliability at scale: log aggregation beyond the 0.0.2 sink, egress pool in production, 30-day breaker/latency proof</li>
       <li>Stripe subscriptions and card invoices (crypto already covers top-ups)</li>
+      <li>Money rail (0.1.0): XLM rate validation and stroop-exact rounding, invoice under/overpayment settlement, money-rail health observability</li>
       <li>Abuse controls, legal positioning memo, TypeScript SDK generated from OpenAPI, and watch webhooks on top of history snapshots</li>
     </ul>
     <p>

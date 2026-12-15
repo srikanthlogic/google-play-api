@@ -231,7 +231,7 @@ test('#260 TECHNICAL_DEBT.md indexes open debt by live issue and stays grep-clea
   }
   // Closed rows keep their evidence instead of becoming stale claims.
   assert.match(debt, /## Closed/);
-  assert.match(debt, /Last reconciled:\*\* 2026-12-14/);
+  assert.match(debt, /Last reconciled:\*\* 2026-12-15/);
   // Removed stack names must not creep back as live references.
   assert.doesNotMatch(debt, /newman/i);
   assert.doesNotMatch(debt, /prometheus/i);

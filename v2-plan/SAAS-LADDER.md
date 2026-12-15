@@ -89,20 +89,21 @@ migration 003 (`invoices`, unique memo-while-pending, unique tx hash) ·
 comparison · 503 `TOPUPS_NOT_CONFIGURED` instead of a mystery 500 when
 `XLM_ADDRESS` is absent.
 
-Still open: the price per 1,000 credits is a constant
-(`XLM_PER_1000_CREDITS`) rather than a feed — 0.0.4 validates it at boot and
+Still open (**parked to 0.1.0**): the price per 1,000 credits is a constant
+(`XLM_PER_1000_CREDITS`) rather than a feed — 0.1.0 validates it at boot and
 makes it a single source of truth (`topupPricing()`) with stroop-exact
 rounding; the settlement story is only half told — overpayment is credited once
 and the excess is not recorded against the invoice, and underpayment has no
-distinct state, both 0.0.4; USDC on Stellar is a one-line change plus a quote
+distinct state, both 0.1.0; USDC on Stellar is a one-line change plus a quote
 feed.
 
-**0.0.4 update:** the watcher is scheduled. `lib/billing/xlmScheduler.js`
-(D6a) ticks the reconciler in-process from `server.js`, and `XLM_ADDRESS` +
-`HORIZON_URL` are the only knobs. What was missing is not the schedule but the
-*signal*: 0.0.4 adds a `money` block to `/v2/health` (last tick, staleness,
-last credit, bounded last error) and a `Top-ups` component on `/status.json`,
-so a dead rail is visible instead of silent.
+**Scheduled, signal pending (0.1.0):** the watcher is scheduled.
+`lib/billing/xlmScheduler.js` (D6a) ticks the reconciler in-process from
+`server.js`, and `XLM_ADDRESS` + `HORIZON_URL` are the only knobs. What is
+missing is not the schedule but the *signal*: 0.1.0 adds a `money` block to
+`/v2/health` (last tick, staleness, last credit, bounded last error) and a
+`Top-ups` component on `/status.json`, so a dead rail is visible instead of
+silent.
 
 **Gate (met on testnet 2026-12-02):** invoice → payment with the memo →
 watcher credits 1,000 once → second run credits nothing (transaction hash
