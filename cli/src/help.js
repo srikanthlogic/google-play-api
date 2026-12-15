@@ -33,11 +33,43 @@ function exitCodeRows() {
   return EXIT_CODE_HELP.map(([code, description]) => [String(code), description]);
 }
 
+/** Command-specific options come from the parseArgs metadata. */
+function optionRows(command) {
+  if (command.optionHelp?.length) return command.optionHelp;
+  return Object.entries(command.options ?? {}).map(([name, definition]) => {
+    const flag = `--${name}`;
+    const value = definition.type === 'string' ? ` <${definition.valueName ?? 'value'}>` : '';
+    return [`${flag}${value}`, definition.help ?? ''];
+  });
+}
+
+function childrenOf(commands, parent) {
+  return commands.filter((command) => command.path.length === parent.path.length + 1
+    && parent.path.every((part, index) => command.path[index] === part));
+}
+
+/** List top-level commands; group children are indented one level. */
+function commandRows(commands) {
+  const rows = [];
+  for (const command of commands) {
+    if (command.group) {
+      rows.push([command.path.join(' '), command.summary]);
+      for (const child of childrenOf(commands, command)) {
+        rows.push([`  ${child.path.join(' ')}`, child.summary]);
+      }
+      continue;
+    }
+    const isChild = command.path.length > 1
+      && commands.some((parent) => parent.group
+        && parent.path.length === command.path.length - 1
+        && parent.path.every((part, index) => command.path[index] === part));
+    if (isChild) continue;
+    rows.push([command.path.join(' '), command.summary]);
+  }
+  return rows;
+}
+
 export function globalHelp(commands) {
-  const commandRows = commands.map((command) => [
-    command.path.join(' '),
-    command.summary
-  ]);
   return [
     'playpulse — Google Play data and account management from the command line',
     '',
@@ -46,7 +78,7 @@ export function globalHelp(commands) {
     '  playpulse help [command]',
     '',
     'Commands:',
-    padRows(commandRows),
+    padRows(commandRows(commands)),
     '',
     'Global options:',
     padRows(GLOBAL_OPTION_HELP),
@@ -59,13 +91,16 @@ export function globalHelp(commands) {
     '',
     'Examples:',
     '  playpulse login --api-key "$GPLAY_API_KEY"',
+    '  playpulse apps get com.spotify.music --country US',
+    '  playpulse apps search "podcast app" --page-size 10',
+    '  playpulse reviews export com.spotify.music > reviews.ndjson',
     '  playpulse version --json',
     '',
     'Run `playpulse help <command>` for command-specific help.'
   ].join('\n');
 }
 
-export function commandHelp(command) {
+export function commandHelp(command, commands = []) {
   const lines = [
     `playpulse ${command.path.join(' ')}`,
     '',
@@ -74,8 +109,16 @@ export function commandHelp(command) {
     'Usage:',
     `  ${command.usage}`
   ];
-  if (command.optionHelp?.length) {
-    lines.push('', 'Options:', padRows(command.optionHelp));
+  const children = command.group ? childrenOf(commands, command) : [];
+  if (children.length) {
+    lines.push('', 'Commands:', padRows(children.map((child) => [
+      child.path.slice(command.path.length).join(' '),
+      child.summary
+    ])));
+  }
+  const rows = optionRows(command);
+  if (rows.length) {
+    lines.push('', 'Options:', padRows(rows));
   }
   lines.push('', 'Global options:', padRows(GLOBAL_OPTION_HELP));
   if (command.examples?.length) {
@@ -92,6 +135,9 @@ export function findCommandByPath(commands, parts) {
 }
 
 export function unknownCommandMessage(name, commands) {
-  const available = commands.map((command) => command.path.join(' ')).join(', ');
+  const available = commands
+    .filter((command) => !command.group)
+    .map((command) => command.path.join(' '))
+    .join(', ');
   return `Unknown command '${name}'. Available commands: ${available}. Run \`playpulse --help\` for usage.`;
 }

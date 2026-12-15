@@ -1,6 +1,7 @@
 'use strict';
 
 import { randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
 import { DEFAULT_TIMEOUT_MS } from './config.js';
 import { CliError, ProblemError, parseProblemBody } from './errors.js';
 import { EXIT_CODES } from './exitCodes.js';
@@ -43,12 +44,6 @@ export function formatDuration(ms) {
   return `${Number.isInteger(seconds) ? seconds : seconds.toFixed(1)}s`;
 }
 
-function abortMessage(error, { timeoutSignal, timeoutMs }) {
-  if (timeoutSignal?.aborted) return `Request timed out after ${formatDuration(timeoutMs)}.`;
-  if (error?.name === 'TimeoutError') return `Request timed out after ${formatDuration(timeoutMs)}.`;
-  return undefined;
-}
-
 function parseSuccessBody(text, contentType) {
   if (!text) return null;
   const wantsJson = String(contentType || '').toLowerCase().includes('json');
@@ -62,6 +57,19 @@ function parseSuccessBody(text, contentType) {
     }
   }
   return text;
+}
+
+function parseLooseBody(text) {
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+function isSuccess(status) {
+  return (status >= 200 && status < 300) || status === 304;
 }
 
 /**
@@ -88,24 +96,10 @@ export class HttpClient {
     this.userAgent = userAgent;
   }
 
-  /**
-   * @param {string} endpoint Path beginning with `/` (or an absolute URL).
-   * @param {{
-   *   method?: string,
-   *   query?: object,
-   *   headers?: object|Headers,
-   *   body?: unknown,
-   *   responseType?: 'json'|'text',
-   *   idempotencyKey?: string|null,
-   *   requestId?: string,
-   *   signal?: AbortSignal
-   * }} [options]
-   */
-  async request(endpoint, options = {}) {
+  _prepare(endpoint, options = {}) {
     const {
       query,
       body,
-      responseType = 'json',
       idempotencyKey,
       requestId,
       signal,
@@ -140,43 +134,93 @@ export class HttpClient {
 
     applyHeaders(headers, requestHeaders);
 
-    const timeoutSignal = AbortSignal.timeout(this.timeoutMs);
-    const combined = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+    const controller = new AbortController();
+    const state = { timedOut: false };
+    const timer = setTimeout(() => {
+      state.timedOut = true;
+      controller.abort();
+    }, this.timeoutMs);
+    timer.unref?.();
 
+    const combined = signal && AbortSignal.any
+      ? AbortSignal.any([signal, controller.signal])
+      : controller.signal;
+
+    return {
+      url,
+      init: { method, headers, body: payload, signal: combined },
+      sentRequestId,
+      signal,
+      state,
+      timer
+    };
+  }
+
+  _fetchError(error, prepared) {
+    if (prepared.state.timedOut) {
+      return new CliError(`Request timed out after ${formatDuration(this.timeoutMs)}.`, {
+        exitCode: EXIT_CODES.NETWORK,
+        cause: error
+      });
+    }
+    if (prepared.signal?.aborted) {
+      return new CliError('Request cancelled.', { exitCode: EXIT_CODES.NETWORK, cause: error });
+    }
+    return new CliError(`Network request failed: ${error?.message || error}`, {
+      exitCode: EXIT_CODES.NETWORK,
+      cause: error
+    });
+  }
+
+  _meta(response, sentRequestId) {
+    const requestId = response.headers?.get?.('x-request-id') || sentRequestId;
+    const creditsHeader = response.headers?.get?.('x-credits-charged');
+    const creditsCharged = creditsHeader !== null && creditsHeader !== undefined && /^-?\d+$/.test(creditsHeader)
+      ? Number(creditsHeader)
+      : null;
+    return { requestId, creditsCharged };
+  }
+
+  /**
+   * @param {string} endpoint Path beginning with `/` (or an absolute URL).
+   * @param {{
+   *   method?: string,
+   *   query?: object,
+   *   headers?: object|Headers,
+   *   body?: unknown,
+   *   responseType?: 'json'|'text',
+   *   idempotencyKey?: string|null,
+   *   requestId?: string,
+   *   signal?: AbortSignal,
+   *   throwOnError?: boolean
+   * }} [options]
+   */
+  async request(endpoint, options = {}) {
+    const { responseType = 'json', throwOnError = true } = options;
+    const prepared = this._prepare(endpoint, options);
     let response;
     try {
-      response = await this.fetchImpl(url, {
-        method,
-        headers,
-        body: payload,
-        signal: combined
-      });
+      response = await this.fetchImpl(prepared.url, prepared.init);
     } catch (error) {
-      const timeout = abortMessage(error, { timeoutSignal, timeoutMs: this.timeoutMs });
-      if (timeout) throw new CliError(timeout, { exitCode: EXIT_CODES.NETWORK, cause: error });
-      if (signal?.aborted) throw new CliError('Request cancelled.', { exitCode: EXIT_CODES.NETWORK, cause: error });
-      throw new CliError(`Network request failed: ${error?.message || error}`, { exitCode: EXIT_CODES.NETWORK, cause: error });
+      clearTimeout(prepared.timer);
+      throw this._fetchError(error, prepared);
     }
 
     let text;
     try {
       text = await response.text();
     } catch (error) {
-      const timeout = abortMessage(error, { timeoutSignal, timeoutMs: this.timeoutMs });
-      if (timeout) throw new CliError(timeout, { exitCode: EXIT_CODES.NETWORK, cause: error });
-      throw new CliError(`Could not read the API response: ${error?.message || error}`, { exitCode: EXIT_CODES.NETWORK, cause: error });
+      throw this._fetchError(error, prepared);
+    } finally {
+      clearTimeout(prepared.timer);
     }
 
-    const responseRequestId = response.headers?.get?.('x-request-id') || sentRequestId;
-    const creditsHeader = response.headers?.get?.('x-credits-charged');
-    const creditsCharged = creditsHeader !== null && creditsHeader !== undefined && /^-?\d+$/.test(creditsHeader)
-      ? Number(creditsHeader)
-      : null;
-    const success = (response.status >= 200 && response.status < 300) || response.status === 304;
+    const { requestId, creditsCharged } = this._meta(response, prepared.sentRequestId);
+    const success = isSuccess(response.status);
 
-    if (!success) {
+    if (!success && throwOnError) {
       const problem = parseProblemBody(text, { status: response.status, headers: response.headers });
-      if (!problem.requestId) problem.requestId = responseRequestId;
+      if (!problem.requestId) problem.requestId = requestId;
       throw new ProblemError(problem);
     }
 
@@ -184,13 +228,55 @@ export class HttpClient {
       ? null
       : responseType === 'text'
         ? text
-        : parseSuccessBody(text, response.headers?.get?.('content-type'));
+        : success
+          ? parseSuccessBody(text, response.headers?.get?.('content-type'))
+          : parseLooseBody(text);
 
     return {
       status: response.status,
+      ok: success,
       headers: response.headers,
       data,
-      requestId: responseRequestId,
+      requestId,
+      creditsCharged
+    };
+  }
+
+  /**
+   * Start a streaming response (reviews export). The timeout covers the
+   * request until headers arrive; the body is intentionally allowed to take
+   * longer than the timeout. Non-2xx responses are still parsed as problems.
+   */
+  async stream(endpoint, options = {}) {
+    const prepared = this._prepare(endpoint, options);
+    let response;
+    try {
+      response = await this.fetchImpl(prepared.url, prepared.init);
+    } catch (error) {
+      clearTimeout(prepared.timer);
+      throw this._fetchError(error, prepared);
+    }
+    clearTimeout(prepared.timer);
+
+    if (!isSuccess(response.status)) {
+      let text;
+      try {
+        text = await response.text();
+      } catch (error) {
+        throw this._fetchError(error, prepared);
+      }
+      const problem = parseProblemBody(text, { status: response.status, headers: response.headers });
+      if (!problem.requestId) problem.requestId = prepared.sentRequestId;
+      throw new ProblemError(problem);
+    }
+
+    const { requestId, creditsCharged } = this._meta(response, prepared.sentRequestId);
+    const stream = response.body ? Readable.fromWeb(response.body) : Readable.from([]);
+    return {
+      status: response.status,
+      headers: response.headers,
+      stream,
+      requestId,
       creditsCharged
     };
   }

@@ -17,6 +17,6 @@ export async function runHelp({ args, commands, stdout }) {
   if (!target) {
     throw new UsageError(unknownCommandMessage(args.join(' '), commands));
   }
-  stdout.write(`${commandHelp(target)}\n`);
+  stdout.write(`${commandHelp(target, commands)}\n`);
   return 0;
 }
