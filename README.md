@@ -27,6 +27,8 @@ The API is served under two base paths:
 - **Contract-tested responses**: Every v2 response is validated against zod schemas; OpenAPI 3.1 spec is generated from those same schemas
 - **RESTful API**: Clean, consistent REST endpoints with JSON responses
 - **Interactive Documentation**: Built-in API documentation for easy exploration
+- **CLI**: `@playpulse/cli` wraps the v2 reads and account calls with key resolution, `--json` output, atomic review exports, and stable exit codes
+- **Agent skill**: `skills/playpulse/` is an installable Agent Skill that routes tasks to REST, GraphQL, or the CLI and enforces the credential, cost, and recovery rules
 
 ## Release & roadmap
 
@@ -72,6 +74,26 @@ The shipped milestones (M0–M2) and SaaS rungs (auth, credits, dashboard, XLM t
    ```
 
 The server will start on port 3000. Interactive API documentation is at http://localhost:3000/api-docs and the static documentation microsite is at http://localhost:3000/docs/
+
+### Use the CLI or the agent skill
+
+The CLI and skill are separate customer artifacts in this monorepo (`cli/` and
+`skills/playpulse/`). They target `/v2/` and need no checkout of this repository:
+
+```bash
+# CLI (Node 22 or newer)
+npm install -g @playpulse/cli
+playpulse login --api-key "$PLAYPULSE_API_KEY"
+playpulse apps get com.spotify.music --json
+
+# Agent skill (Agent Skills CLI)
+npx skills add srikanthlogic/PlayPulse --skill playpulse
+```
+
+See the [CLI guide](docs/cli.html) for commands, environment precedence, and exit
+codes, and the [agent skill guide](docs/skill.html) for installation and the
+REST/GraphQL/CLI routing rules. The skill pins the release version in
+`skills/playpulse/SKILL.md`; keep it on the same release as the CLI.
 
 ## Usage Examples
 
@@ -247,6 +269,8 @@ For complete API documentation, including all endpoints, parameters, and respons
 - **Interactive Documentation**: [https://gplayapi.cashlessconsumer.in/](https://gplayapi.cashlessconsumer.in/)
 - **Local Documentation**: http://localhost:3000/api-docs (when running locally)
 - **Documentation Microsite**: http://localhost:3000/docs/ (when running locally)
+- **CLI**: [docs/cli.html](docs/cli.html) — install, `login`, command reference, `--json` scripting, exit codes, and recovery.
+- **Agent skill**: [docs/skill.html](docs/skill.html) — install, surface choice, example prompts, credential/privacy rules.
 - **For agents**: http://localhost:3000/llms.txt (production: https://gplayapiv2.fly.dev/llms.txt) — a single-fetch agent manual (auth, credit costs, retry/stop recovery rules, endpoint catalog, task recipes); `/openapi.json` is the machine-readable source of truth. The same guide is mirrored at `/.well-known/llms.txt` and advertised via `Link` headers on `/llms.txt`.
 
 ## Test Coverage
