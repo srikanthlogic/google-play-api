@@ -123,7 +123,15 @@ payment proving idempotence.
 
 `F5` TypeScript SDK generated from the zod schemas (single source of truth) · `F6` docs expansion (guides, pricing, quickstarts in three languages we actually speak) · `F7` changelog + deprecation policy with a date, not a vibe · `D10` watch webhooks on top of the history snapshots · `G5` legal positioning memo on scraping ToS risk · `G6` commercial terms and license note.
 
-**Gate:** an external developer integrates from docs alone (no DM to us) and files no more than one support question; the SDK typechecks against the live `/openapi.json` in CI; every breaking change has a sunset header 12 months out.
+**0.0.5 update (#324–#334):** distribution now has three real surfaces from one tag, and two of them need no repository checkout.
+
+- **`@playpulse/cli`** — published to npm from `.github/workflows/publish.yml` on a `v*` tag, with `install -g` and `npx` paths, stable exit codes, `--json`, atomic review exports, and a live smoke test after publish.
+- **Customer Agent Skill** — `skills/playpulse/` (`SKILL.md` + endpoint/CLI references) installs with `npx skills add srikanthlogic/PlayPulse --skill playpulse`. It is a repository tag/release asset, never an npm package, and its `version`/`compatibility` are bumped in lockstep with the API and CLI.
+- **Docs** — `/docs/cli.html` and `/docs/skill.html` join the developer guide and `llms.txt`, so the quickstart, credentials, costs and recovery rules are copy-pasteable without a DM.
+
+Release policy: the CLI and skill ship only from the annotated release tag; `@playpulse/api` stays private; an existing npm version is never overwritten (fix forward with a patch). The publish workflow is rehearsable with `workflow_dispatch` + `dry_run=true`, which needs no `NPM_TOKEN`.
+
+Remaining in R5: `F5` (SDK), `D10` (webhooks), `G5`/`G6` (legal and commercial terms). The gate still requires an external developer to integrate from docs alone and the SDK to typecheck against the live `/openapi.json`.
 
 ## What we deliberately do not build
 

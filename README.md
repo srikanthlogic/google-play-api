@@ -1,5 +1,5 @@
 # PlayPulse — Pulse of apps
-![GitHub tag (latest SemVer pre-release)](https://img.shields.io/github/v/tag/srikanthlogic/PlayPulse?include_prereleases&label=version) [![Bruno Run](https://github.com/srikanthlogic/PlayPulse/actions/workflows/bruno.yml/badge.svg)](https://github.com/srikanthlogic/PlayPulse/actions/workflows/bruno.yml) [![API Documentation](https://img.shields.io/badge/api-documentation-brightgreen)](https://gplayapi.cashlessconsumer.in/) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0.html)
+![GitHub tag (latest SemVer pre-release)](https://img.shields.io/github/v/tag/srikanthlogic/PlayPulse?include_prereleases&label=version) [![Bruno Run](https://github.com/srikanthlogic/PlayPulse/actions/workflows/bruno.yml/badge.svg)](https://github.com/srikanthlogic/PlayPulse/actions/workflows/bruno.yml) [![API Documentation](https://img.shields.io/badge/api-documentation-brightgreen)](https://gplayapiv2.fly.dev/docs/) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0.html)
 
 PlayPulse is a REST + GraphQL API over [Google Play](https://en.wikipedia.org/wiki/Google_Play) reviews, ratings, listings and change history, originally built on top of [google-play-scraper](https://github.com/facundoolano/google-play-scraper) by [Facundoolano](https://github.com/facundoolano) to fetch app metadata. This repository extends it and adds additional endpoints.
 
@@ -27,22 +27,22 @@ The API is served under two base paths:
 - **Contract-tested responses**: Every v2 response is validated against zod schemas; OpenAPI 3.1 spec is generated from those same schemas
 - **RESTful API**: Clean, consistent REST endpoints with JSON responses
 - **Interactive Documentation**: Built-in API documentation for easy exploration
+- **CLI**: `@playpulse/cli` wraps the v2 reads and account calls with key resolution, `--json` output, atomic review exports, and stable exit codes
+- **Agent skill**: `skills/playpulse/` is an installable Agent Skill that routes tasks to REST, GraphQL, or the CLI and enforces the credential, cost, and recovery rules
 
 ## Release & roadmap
 
-Current release: **v0.0.2** — operability & trust, 2026-12-14. Previous: **v0.0.1** — first AGPL release, 2026-12-13. Tracked in [milestone 0.0.2](https://github.com/srikanthlogic/PlayPulse/milestone/5); release verification is recorded on [#262](https://github.com/srikanthlogic/PlayPulse/issues/262).
+Current release: **v0.0.5** — customer skill, CLI & monorepo, 2026-12-15. Previous: **v0.0.4** — self-serve in production, 2026-12-15. Tracked in [milestone 0.0.5](https://github.com/srikanthlogic/PlayPulse/milestone/10); release verification is recorded on [#334](https://github.com/srikanthlogic/PlayPulse/issues/334).
 
-0.0.2 ships no new product surface. It makes what is already live observable and honest:
+0.0.5 turns the repository into a monorepo and ships two customer artifacts from the same tag as the API:
 
-- History cold-start: seed a baseline on first read and report coverage instead of a misleading empty timeline ([#258](https://github.com/srikanthlogic/PlayPulse/issues/258))
-- Public status page backed by `/v2/health` ([#153](https://github.com/srikanthlogic/PlayPulse/issues/153))
-- Operator log retention + triage runbook ([#259](https://github.com/srikanthlogic/PlayPulse/issues/259))
-- Secrets rotation runbook ([#155](https://github.com/srikanthlogic/PlayPulse/issues/155))
-- `TECHNICAL_DEBT.md` rewrite as a live index ([#260](https://github.com/srikanthlogic/PlayPulse/issues/260))
-- Docs/roadmap truth-up ([#261](https://github.com/srikanthlogic/PlayPulse/issues/261))
-- Verified v0.0.2 release ([#262](https://github.com/srikanthlogic/PlayPulse/issues/262))
+- **Monorepo** — `api/` (`@playpulse/api`, private), `cli/` (`@playpulse/cli`), `skills/playpulse/` (Agent Skill), with root script aliases and one lockstep version ([#324](https://github.com/srikanthlogic/PlayPulse/issues/324), [#325](https://github.com/srikanthlogic/PlayPulse/issues/325))
+- **CLI** — `playpulse` reads, account commands, stable exit codes, `--json`, atomic review exports, and an OpenAPI parity gate ([#326](https://github.com/srikanthlogic/PlayPulse/issues/326)–[#329](https://github.com/srikanthlogic/PlayPulse/issues/329))
+- **Agent Skill** — `skills/playpulse/SKILL.md` plus endpoint/CLI references, validated against the CLI registry ([#330](https://github.com/srikanthlogic/PlayPulse/issues/330))
+- **CI and publishing** — reusable monorepo gate and a tag-driven `publish.yml` that publishes the CLI and attaches CLI/skill assets ([#331](https://github.com/srikanthlogic/PlayPulse/issues/331))
+- **Customer docs** — CLI and skill pages, a developer quickstart, `llms.txt` updates, and a docs truth-up ([#332](https://github.com/srikanthlogic/PlayPulse/issues/332), [#333](https://github.com/srikanthlogic/PlayPulse/issues/333))
 
-The shipped milestones (M0–M2) and SaaS rungs (auth, credits, dashboard, XLM top-ups) are recorded in [docs/roadmap.html](docs/roadmap.html) and `v2-plan/SAAS-LADDER.md`. `/api/` stays frozen behind the `Deprecation`/`Sunset` headers.
+The shipped milestones and SaaS rungs (auth, credits, dashboard, XLM top-ups) are recorded in [docs/roadmap.html](docs/roadmap.html) and `v2-plan/SAAS-LADDER.md`. `/api/` stays frozen behind the `Deprecation`/`Sunset` headers.
 
 ## Quick Start
 
@@ -64,7 +64,7 @@ The shipped milestones (M0–M2) and SaaS rungs (auth, credits, dashboard, XLM t
    npm run generateoas
    ```
 
-   This generates `openapi/swagger.json` (OpenAPI 3.1, derived from the zod response schemas and the live router) that powers `/api-docs` and `/openapi.json`.
+   This generates `api/openapi/swagger.json` (OpenAPI 3.1, derived from the zod response schemas and the live router) that powers `/api-docs` and `/openapi.json`.
 
 4. Start the server:
    ```bash
@@ -73,65 +73,85 @@ The shipped milestones (M0–M2) and SaaS rungs (auth, credits, dashboard, XLM t
 
 The server will start on port 3000. Interactive API documentation is at http://localhost:3000/api-docs and the static documentation microsite is at http://localhost:3000/docs/
 
+### Use the CLI or the agent skill
+
+The CLI and skill are separate customer artifacts in this monorepo (`cli/` and
+`skills/playpulse/`). They target `/v2/` and need no checkout of this repository:
+
+```bash
+# CLI (Node 22 or newer)
+npm install -g @playpulse/cli
+playpulse login --api-key "$PLAYPULSE_API_KEY"
+playpulse apps get com.spotify.music --json
+
+# Agent skill (Agent Skills CLI)
+npx skills add srikanthlogic/PlayPulse --skill playpulse
+```
+
+See the [CLI guide](docs/cli.html) for commands, environment precedence, and exit
+codes, and the [agent skill guide](docs/skill.html) for installation and the
+REST/GraphQL/CLI routing rules. The skill pins the release version in
+`skills/playpulse/SKILL.md`; keep it on the same release as the CLI.
+
 ## Usage Examples
 
 ### Search for Apps
 
 ```bash
 # Search for apps
-curl "http://localhost:3000/api/apps/?q=facebook"
+curl "http://localhost:3000/v2/apps?q=facebook"
 
 # Get search suggestions
-curl "http://localhost:3000/api/apps/?suggest=photo"
+curl "http://localhost:3000/v2/suggest?q=photo"
 ```
 
 ### Get App Details
 
 ```bash
 # Get detailed information about an app
-curl "http://localhost:3000/api/apps/com.facebook.katana"
+curl "http://localhost:3000/v2/apps/com.facebook.katana"
 
 # Get similar apps
-curl "http://localhost:3000/api/apps/com.facebook.katana/similar"
+curl "http://localhost:3000/v2/apps/com.facebook.katana/similar"
 
 # Sparse projection — only requested fields come back (400 on unknown field)
-curl "http://localhost:3000/api/apps/com.facebook.katana?fields=title,score,installs"
+curl "http://localhost:3000/v2/apps/com.facebook.katana?fields=title,score,installs"
 ```
 
 ### Reviews and Ratings
 
 ```bash
 # Get app reviews (privacy-friendly by default)
-curl "http://localhost:3000/api/apps/com.facebook.katana/reviews"
+curl "http://localhost:3000/v2/apps/com.facebook.katana/reviews"
 
 # Get reviews with user data and developer replies
-curl "http://localhost:3000/api/apps/com.facebook.katana/reviews?userdata=true&replies=true"
+curl "http://localhost:3000/v2/apps/com.facebook.katana/reviews?userdata=true&replies=true"
 
 # Get reviews sorted by helpfulness
-curl "http://localhost:3000/api/apps/com.facebook.katana/reviews?sort=helpful"
+curl "http://localhost:3000/v2/apps/com.facebook.katana/reviews?sort=helpful"
 ```
 
 ### Developer and Category Information
 
 ```bash
 # Get all apps by a developer
-curl "http://localhost:3000/api/developers/Wikimedia%20Foundation"
+curl "http://localhost:3000/v2/developers/Wikimedia%20Foundation"
 
 # Get list of all categories
-curl "http://localhost:3000/api/categories/"
+curl "http://localhost:3000/v2/categories/"
 
 # Get list of all collections
-curl "http://localhost:3000/api/collections/"
+curl "http://localhost:3000/v2/collections/"
 
 # Get apps in a specific collection and category
-curl "http://localhost:3000/api/lists/?collection=TOP_FREE&category=PRODUCTIVITY"
+curl "http://localhost:3000/v2/lists/?collection=TOP_FREE&category=PRODUCTIVITY"
 ```
 
 ### Country Availability
 
 ```bash
 # Check which storefronts carry an app (comma-separated ISO-2 codes, max 30)
-curl "http://localhost:3000/api/apps/com.tencent.mm/availability?countries=IN,US,GB"
+curl "http://localhost:3000/v2/apps/com.tencent.mm/availability?countries=IN,US,GB"
 ```
 
 ### Batch App Details
@@ -139,7 +159,7 @@ curl "http://localhost:3000/api/apps/com.tencent.mm/availability?countries=IN,US
 ```bash
 # Fetch details for up to 20 apps in one call (POST JSON body)
 # Optional: concurrency (1-20), ?fields= for sparse responses, ?country=/?lang=
-curl -X POST "http://localhost:3000/api/apps/batch" \
+curl -X POST "http://localhost:3000/v2/apps/batch" \
   -H "Content-Type: application/json" \
   -d '{"appIds": ["in.juspay.nammayatri", "com.duolingo"], "concurrency": 2}'
 ```
@@ -147,24 +167,25 @@ curl -X POST "http://localhost:3000/api/apps/batch" \
 ### Search Suggest
 
 ```bash
-# Autocomplete suggestions for a search term (GET /suggest)
-curl "http://localhost:3000/api/suggest?q=spot"
-
-# Legacy form (still works, sends a Deprecation header on /api)
-curl "http://localhost:3000/api/apps/?suggest=spot"
+# Autocomplete suggestions for a search term (GET /v2/suggest)
+curl "http://localhost:3000/v2/suggest?q=spot"
 ```
+
+The legacy `GET /api/apps/?suggest=` form still works on the frozen `/api/`
+mount and carries `Deprecation`/`Sunset` headers. New code should use
+`/v2/suggest`.
 
 ### Data Safety and Permissions
 
 ```bash
 # Get app permissions
-curl "http://localhost:3000/api/apps/com.facebook.katana/permissions"
+curl "http://localhost:3000/v2/apps/com.facebook.katana/permissions"
 
 # Get data safety information
-curl "http://localhost:3000/api/apps/com.facebook.katana/datasafety"
+curl "http://localhost:3000/v2/apps/com.facebook.katana/datasafety"
 ```
 
-The examples above use the legacy `/api/` base path; every endpoint is also available under `/v2/` (see below).
+These examples use the canonical `/v2/` mount. The frozen `/api/` mount serves the same endpoints with the legacy error shape behind `Deprecation`/`Sunset` headers; do not start new work against it.
 
 ## v2 API
 
@@ -175,7 +196,7 @@ The `/v2/` base path serves the same endpoint inventory as `/api/`, with these d
 - **Schema-validated responses** — responses are checked against zod schemas before being sent, so the contract is enforced at runtime
 - **Deprecation-free** — no `Deprecation`/`Sunset` headers
 
-Newer endpoints — served under both base paths, shown here on `/v2/` per the recommendation above:
+Endpoints added after v1 — served under both base paths, shown here on `/v2/`:
 
 ### Cursor-Paginated Search and Developer Apps
 
@@ -244,9 +265,11 @@ See the [GraphQL documentation](http://localhost:3000/docs/graphql.html) for the
 ## API Documentation
 
 For complete API documentation, including all endpoints, parameters, and response formats, visit:
-- **Interactive Documentation**: [https://gplayapi.cashlessconsumer.in/](https://gplayapi.cashlessconsumer.in/)
+- **Interactive Documentation**: [https://gplayapiv2.fly.dev/api-docs](https://gplayapiv2.fly.dev/api-docs)
 - **Local Documentation**: http://localhost:3000/api-docs (when running locally)
 - **Documentation Microsite**: http://localhost:3000/docs/ (when running locally)
+- **CLI**: [docs/cli.html](docs/cli.html) — install, `login`, command reference, `--json` scripting, exit codes, and recovery.
+- **Agent skill**: [docs/skill.html](docs/skill.html) — install, surface choice, example prompts, credential/privacy rules.
 - **For agents**: http://localhost:3000/llms.txt (production: https://gplayapiv2.fly.dev/llms.txt) — a single-fetch agent manual (auth, credit costs, retry/stop recovery rules, endpoint catalog, task recipes); `/openapi.json` is the machine-readable source of truth. The same guide is mirrored at `/.well-known/llms.txt` and advertised via `Link` headers on `/llms.txt`.
 
 ## Test Coverage

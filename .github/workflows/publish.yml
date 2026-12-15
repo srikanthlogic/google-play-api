@@ -1,0 +1,170 @@
+name: Publish release
+
+# Tag pushes publish; workflow_dispatch is a dry run by default so the
+# release path can be rehearsed without npm credentials or a published
+# version. See docs/deployment.html for the runbook and required secrets.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Validate and pack only (no npm publish, no release upload)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  checks: write
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    uses: ./.github/workflows/validate.yml
+    with:
+      run-coverage: true
+
+  release:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # A dispatch defaults to a dry run; a tag push always publishes.
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+          registry-url: https://registry.npmjs.org
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Resolve version and tag
+        id: version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="$GITHUB_REF_NAME"
+            if [[ "$TAG" != "v$VERSION" ]]; then
+              echo "::error::Tag $TAG does not match package version $VERSION"
+              exit 1
+            fi
+            echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+            echo "Tag $TAG matches package version $VERSION."
+          else
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            echo "::notice::Not a tag ref; this run validates the checkout only."
+          fi
+
+      - name: Check lockstep artifact versions
+        run: npm run version:check
+
+      - name: Check release preconditions
+        run: |
+          if [[ "$DRY_RUN" != "true" && "$GITHUB_REF" != refs/tags/* ]]; then
+            echo "::error::Publishing requires a v* tag; dispatch with dry_run=true to rehearse."
+            exit 1
+          fi
+
+      - name: Pack publishable artifacts
+        run: |
+          mkdir -p dist
+          npm pack --workspace @playpulse/cli --pack-destination dist
+          tar -czf "dist/playpulse-skill-${{ steps.version.outputs.version }}.tar.gz" -C skills playpulse
+          ls -l dist
+
+      - name: Check whether the CLI version is already published
+        id: existing
+        if: env.DRY_RUN != 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          if npm view "@playpulse/cli@$VERSION" version >/dev/null 2>&1; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::@playpulse/cli@$VERSION already exists on npm; skipping publish."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish @playpulse/cli to npm
+        if: env.DRY_RUN != 'true' && steps.existing.outputs.skip == 'false'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [[ -z "$NODE_AUTH_TOKEN" ]]; then
+            echo "::error::NPM_TOKEN is not configured for this repository"
+            exit 1
+          fi
+          npm publish --workspace @playpulse/cli --access public
+
+      - name: Create or update the GitHub release
+        if: env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.version.outputs.tag }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --verify-tag --generate-notes --title "PlayPulse $TAG"
+          fi
+
+      - name: Smoke-test the published CLI
+        if: env.DRY_RUN != 'true' && steps.existing.outputs.skip == 'false'
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          OK=false
+          for attempt in $(seq 1 20); do
+            if npx --yes "@playpulse/cli@$VERSION" --version > /tmp/version.txt 2>/dev/null \
+              && [ "$(cat /tmp/version.txt)" = "$VERSION" ]; then
+              OK=true
+              break
+            fi
+            echo "Waiting for @playpulse/cli@$VERSION on the registry (attempt $attempt)..."
+            sleep 6
+          done
+          if [[ "$OK" != "true" ]]; then
+            echo "::error::Published CLI did not report version $VERSION"
+            exit 1
+          fi
+          npx --yes "@playpulse/cli@$VERSION" health --json > /tmp/health.json
+          node -e "const h=require('/tmp/health.json'); if (h.status !== 'ok') { console.error('health not ok'); process.exit(1); }"
+
+      - name: Smoke-test the tagged skill
+        if: env.DRY_RUN != 'true'
+        run: |
+          TAG="${{ steps.version.outputs.tag }}"
+          npx --yes skills@latest add "https://github.com/srikanthlogic/PlayPulse/tree/$TAG" --list | tee /tmp/skills.txt
+          grep -q playpulse /tmp/skills.txt
+
+      - name: Release summary
+        if: always()
+        run: |
+          CLI_STATUS="yes"
+          if [[ "$DRY_RUN" == "true" ]]; then
+            CLI_STATUS="no (dry run)"
+          elif [[ "${{ steps.existing.outputs.skip }}" == "true" ]]; then
+            CLI_STATUS="skipped (already published)"
+          fi
+          echo "## 📦 Release ${{ steps.version.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Field | Value |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|-------|-------|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Ref | \`$GITHUB_REF\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Dry run | \`$DRY_RUN\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| CLI published | \`$CLI_STATUS\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          ls -l dist >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true

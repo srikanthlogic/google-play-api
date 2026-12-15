@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CLI — PlayPulse</title>
+  <meta name="description" content="Install the PlayPulse CLI, sign in with an API key, script reads with --json, and recover from 401/402/429/504 using stable exit codes." />
+  <link rel="stylesheet" href="/docs/css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3530'/%3E%3Cpolyline points='8,36 22,36 28,20 36,48 42,36 56,36' fill='none' stroke='%2335b08f' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="PlayPulse agent guide" />
+  <link rel="service-desc" type="application/json" href="/openapi.json" title="PlayPulse OpenAPI 3.1 specification" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="PlayPulse home"><span class="brand-name">Play<span class="accent">Pulse</span></span><span class="brand-sub">Pulse of apps</span></a>
+      <nav aria-label="Primary">
+      <a data-nav="product" href="/">Product</a>
+      <a data-nav="business" href="/docs/business.html">Business</a>
+      <a data-nav="developers" href="/docs/developers.html" class="is-active" aria-current="page">Developers</a>
+      <a data-nav="pricing" href="/docs/pricing.html">Pricing</a>
+      <a data-nav="docs" href="/docs/">Docs</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="/api-docs">API reference</a>
+        <a class="btn btn-primary btn-small" href="/auth/login">Sign up free</a>
+      </div>
+    </div>
+    <div class="subnav"><div class="subnav-inner" role="navigation" aria-label="Section">
+        <a href="/docs/developers.html">Overview</a>
+        <a href="/docs/endpoints.html">Endpoints</a>
+        <a href="/docs/graphql.html">GraphQL</a>
+        <a href="/docs/auth.html">Auth &amp; keys</a>
+        <a href="/docs/errors.html">Errors</a>
+        <a href="/docs/throttling.html">Limits</a>
+        <a href="/docs/localization.html">Localization</a>
+        <a href="/docs/cli.html" class="is-active" aria-current="page">CLI</a>
+        <a href="/docs/skill.html">Agent skill</a>
+      </div></div>
+  </header>
+
+  <main>
+    <h1>PlayPulse CLI</h1>
+    <p class="lead">
+      Google Play app data and account management from one command. The CLI speaks
+      the same <code>/v2/</code> API, handles key resolution and problem+json
+      parsing, and gives scripts stable exit codes. Node 22 or newer is required.
+    </p>
+
+    <h2>Install</h2>
+<pre><code>npm install -g @playpulse/cli
+playpulse --version
+
+# or run it without a global install
+npx @playpulse/cli --version</code></pre>
+    <p>
+      The package exposes the <code>playpulse</code> binary. The CLI version and
+      <code>skills/playpulse/SKILL.md</code> <code>compatibility</code> line ship
+      together with the API at every release.
+    </p>
+
+    <h2>Sign in and configuration</h2>
+    <p>
+      Create a key in the <a href="/dashboard">dashboard</a> (the secret is shown
+      once), then store it for later commands:
+    </p>
+<pre><code>playpulse login --api-key "$PLAYPULSE_API_KEY"
+playpulse health --json
+playpulse logout</code></pre>
+    <p>
+      Key precedence is <code>--api-key</code>, then <code>PLAYPULSE_API_KEY</code>,
+      then the legacy alias <code>GPLAY_API_KEY</code>, then the stored config.
+      A flag always wins. The CLI masks keys in output and never writes the full
+      secret anywhere except the config file (mode <code>0600</code>, directory
+      <code>0700</code>).
+    </p>
+    <table>
+      <tr><th>Variable</th><th>Purpose</th></tr>
+      <tr><td><code>PLAYPULSE_API_KEY</code></td><td>Preferred API key.</td></tr>
+      <tr><td><code>GPLAY_API_KEY</code></td><td>Existing-scripts alias, read when the preferred variable is absent.</td></tr>
+      <tr><td><code>PLAYPULSE_BASE_URL</code></td><td>API origin or <code>/v2</code> (default <code>https://gplayapiv2.fly.dev/v2</code>).</td></tr>
+      <tr><td><code>PLAYPULSE_TIMEOUT_MS</code></td><td>Request timeout in milliseconds (default 30000).</td></tr>
+    </table>
+
+    <h3>Global options</h3>
+    <table>
+      <tr><th>Option</th><th>What it does</th></tr>
+      <tr><td><code>--base-url &lt;url&gt;</code></td><td>API origin or <code>/v2</code> path; <code>PLAYPULSE_BASE_URL</code> sets the same value.</td></tr>
+      <tr><td><code>--api-key &lt;key&gt;</code></td><td>Key for this invocation; <code>-</code> with <code>login</code> reads stdin.</td></tr>
+      <tr><td><code>--timeout &lt;duration&gt;</code></td><td>Request timeout (<code>30</code>, <code>500ms</code>, <code>2m</code>); <code>PLAYPULSE_TIMEOUT_MS</code> sets the same value.</td></tr>
+      <tr><td><code>--header &lt;name:value&gt;</code></td><td>Extra request header; repeatable, e.g. <code>--header 'If-None-Match: "abc"'</code>.</td></tr>
+      <tr><td><code>--json</code></td><td>Print only the API payload on stdout; diagnostics go to stderr.</td></tr>
+      <tr><td><code>--quiet</code>, <code>-q</code></td><td>Minimal human output; diagnostics still go to stderr.</td></tr>
+      <tr><td><code>--no-color</code></td><td>Disable color; <code>NO_COLOR</code> is also honored.</td></tr>
+      <tr><td><code>--help</code>, <code>-h</code> · <code>--version</code>, <code>-V</code></td><td>Command help and CLI version.</td></tr>
+    </table>
+
+    <h2>Commands</h2>
+    <h3>Session</h3>
+    <table>
+      <tr><th>Command</th><th>What it does</th></tr>
+      <tr><td><code>playpulse login</code></td><td>Store a key for later commands. <code>--api-key &lt;key&gt;</code> or <code>--api-key -</code> to read stdin.</td></tr>
+      <tr><td><code>playpulse logout</code></td><td>Remove the stored key; safe to repeat.</td></tr>
+      <tr><td><code>playpulse version</code></td><td>Print the CLI version; <code>playpulse --version</code> is equivalent.</td></tr>
+      <tr><td><code>playpulse help [command]</code></td><td>Global help or help for a command path.</td></tr>
+    </table>
+
+    <h3>Apps, reviews and catalogs</h3>
+    <table>
+      <tr><th>Command</th><th>What it does</th></tr>
+      <tr><td><code>playpulse apps get &lt;appId&gt;</code></td><td>App details. <code>--country</code>, <code>--lang</code>, <code>--fields</code>.</td></tr>
+      <tr><td><code>playpulse apps search "&lt;query&gt;"</code></td><td>Cursor search. <code>--page-size</code>, <code>--cursor</code>, <code>--all</code>, <code>--price</code>, <code>--full-detail</code>.</td></tr>
+      <tr><td><code>playpulse apps suggest "&lt;prefix&gt;"</code></td><td>Autocomplete terms.</td></tr>
+      <tr><td><code>playpulse apps similar &lt;appId&gt;</code></td><td>Similar apps.</td></tr>
+      <tr><td><code>playpulse apps batch &lt;appId...&gt;</code></td><td>Details for up to 20 apps in one call.</td></tr>
+      <tr><td><code>playpulse apps permissions &lt;appId&gt;</code></td><td>Permissions; <code>--short</code> returns names only.</td></tr>
+      <tr><td><code>playpulse apps datasafety &lt;appId&gt;</code></td><td>Data-safety section.</td></tr>
+      <tr><td><code>playpulse apps availability &lt;appId&gt; --countries US,DE</code></td><td>Country availability (max 30).</td></tr>
+      <tr><td><code>playpulse apps history &lt;appId&gt;</code></td><td>Snapshot timeline.</td></tr>
+      <tr><td><code>playpulse apps changes &lt;appId&gt; --since YYYY-MM-DD</code></td><td>Field-level changes since a date.</td></tr>
+      <tr><td><code>playpulse reviews &lt;appId&gt;</code></td><td>One reviews page. <code>--sort</code>, <code>--score</code>, <code>--device</code>, <code>--num</code>, <code>--pagination-token</code>, <code>--userdata</code>, <code>--replies</code>.</td></tr>
+      <tr><td><code>playpulse reviews export &lt;appId&gt;</code></td><td>Stream NDJSON (default) or <code>--format csv</code>; <code>--output</code> writes atomically.</td></tr>
+      <tr><td><code>playpulse developers get &lt;devId&gt;</code></td><td>A developer's apps (first page).</td></tr>
+      <tr><td><code>playpulse developers apps &lt;devId&gt;</code></td><td>Developer catalog with <code>--page-size</code>, <code>--cursor</code>, <code>--all</code>.</td></tr>
+      <tr><td><code>playpulse categories</code> · <code>playpulse collections</code></td><td>Play Store category and collection keys.</td></tr>
+      <tr><td><code>playpulse lists</code></td><td>Charts. <code>--category</code>, <code>--collection</code>, <code>--num</code>, <code>--start</code>.</td></tr>
+    </table>
+
+    <h3>Account</h3>
+    <p><code>/v2/me/*</code> needs an API key. Create the first one in the dashboard.</p>
+    <table>
+      <tr><th>Command</th><th>What it does</th></tr>
+      <tr><td><code>playpulse me credits</code></td><td>Plan, balance, weekly allowance and spend, cap, active keys.</td></tr>
+      <tr><td><code>playpulse me usage</code></td><td>Usage rollups. <code>--from</code>, <code>--to</code>, <code>--group-by endpoint|day|key</code>.</td></tr>
+      <tr><td><code>playpulse me keys list</code></td><td>Prefix, name, status (including expired rotation windows), grace window, last four.</td></tr>
+      <tr><td><code>playpulse me keys create</code></td><td>Create a key. <code>--name</code>; the secret is shown once.</td></tr>
+      <tr><td><code>playpulse me keys revoke &lt;prefix&gt;</code></td><td>Revoke a key; asks for confirmation unless <code>--yes</code>.</td></tr>
+      <tr><td><code>playpulse me keys rotate &lt;prefix&gt;</code></td><td>Replacement key with <code>--grace-hours 0-168</code> (default 24).</td></tr>
+      <tr><td><code>playpulse me topup --credits &lt;n&gt;</code></td><td>XLM invoice with the exact address, memo, amount, and expiry.</td></tr>
+      <tr><td><code>playpulse me invoices</code></td><td>Invoice status, credits, exact amount, memo, transaction hash, timestamps.</td></tr>
+    </table>
+
+    <h3>GraphQL and health</h3>
+<pre><code>playpulse graphql --query @query.graphql --variables '{"appId":"com.spotify.music"}'
+playpulse health --json
+playpulse health --probe --json</code></pre>
+
+    <h2>Scripting with <code>--json</code></h2>
+    <p>
+      <code>--json</code> writes only the API payload to stdout. Human diagnostics
+      (progress, credit cost, one-time secret warnings) go to stderr, so pipes and
+      redirects stay clean. Errors in <code>--json</code> mode are printed to
+      stderr as an object with <code>status</code>, <code>code</code>,
+      <code>detail</code>, <code>requestId</code>, <code>recovery</code>, and
+      <code>exitCode</code>; stdout stays empty.
+    </p>
+<pre><code>playpulse apps get com.spotify.music --json | jq '{title, score, installs}'
+playpulse reviews export com.spotify.music --format csv --output reviews.csv
+playpulse me keys create --name ci --json &gt; key.json</code></pre>
+    <p>
+      The full secret from <code>keys create</code> and <code>keys rotate</code>
+      appears only in that one output. Treat the redirected file as a secret and
+      delete it after storing the key.
+    </p>
+
+    <h2>Exit codes and recovery</h2>
+    <table>
+      <tr><th>Code</th><th>Meaning</th><th>What to do</th></tr>
+      <tr><td><code>0</code></td><td>Success</td><td>Continue.</td></tr>
+      <tr><td><code>1</code></td><td>Unexpected error or unclassified API failure (404, other 5xx)</td><td>Read the problem <code>detail</code>; fix the input or report it with <code>requestId</code>.</td></tr>
+      <tr><td><code>2</code></td><td>Usage or validation error (400/422)</td><td>Fix flags or values against <a href="/openapi.json"><code>/openapi.json</code></a>; do not retry unchanged.</td></tr>
+      <tr><td><code>3</code></td><td>Authentication or authorization failure (401/403)</td><td>Stop. Check <code>PLAYPULSE_API_KEY</code>; a human can create or rotate a key.</td></tr>
+      <tr><td><code>4</code></td><td>Insufficient credits or quota (402)</td><td>Stop. Check <code>playpulse me credits</code>; report the balance and point at top-up or dashboard.</td></tr>
+      <tr><td><code>5</code></td><td>Rate limited (429)</td><td>Wait <code>Retry-After</code> seconds, then back off and retry.</td></tr>
+      <tr><td><code>6</code></td><td>Network, upstream availability, or timeout (408/502/503/504)</td><td>Wait <code>Retry-After</code> when present, use bounded exponential backoff, then report.</td></tr>
+    </table>
+    <p>
+      <code>me topup</code> reports <code>503 TOPUPS_NOT_CONFIGURED</code> when the
+      deployment has not enabled the XLM rail. Errors are never charged, and the
+      CLI adds an <code>Idempotency-Key</code> to every POST so a retried request
+      is billed once.
+    </p>
+
+    <h2>Examples</h2>
+<pre><code># Newest one-star reviews
+playpulse reviews com.spotify.music --score 1 --sort newest --num 50 --json
+
+# Why did the rating move?
+playpulse apps changes com.spotify.music --since 2026-01-01 --json
+
+# Competitor slice
+playpulse apps similar com.spotify.music --json
+
+# Free conditional poll (304 costs nothing)
+playpulse apps get com.spotify.music --header 'If-None-Match: "etag-from-last-poll"' --json
+
+# Usage for one month
+playpulse me usage --from 2026-01-01 --to 2026-01-31 --group-by day</code></pre>
+    <p>
+      The matching agent playbook is the <a href="/docs/skill.html">PlayPulse
+      skill</a>; the machine-readable contract is
+      <a href="/openapi.json"><code>/openapi.json</code></a> and the compact agent
+      guide is <a href="/llms.txt"><code>/llms.txt</code></a>.
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-cols">
+        <div>
+          <h3>Product</h3>
+          <ul>
+            <li><a href="/">What it does</a></li>
+            <li><a href="/docs/business.html">For business</a></li>
+            <li><a href="/docs/pricing.html">Pricing</a></li>
+            <li><a href="/docs/demo.html">Demo showcase</a></li>
+            <li><a href="/auth/login">Sign up free</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Developers</h3>
+          <ul>
+            <li><a href="/docs/developers.html">Developer guide</a></li>
+            <li><a href="/docs/cli.html">CLI</a></li>
+            <li><a href="/docs/skill.html">Agent skill</a></li>
+            <li><a href="/docs/endpoints.html">Endpoints</a></li>
+            <li><a href="/docs/graphql.html">GraphQL</a></li>
+            <li><a href="/api-docs">API reference</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Documentation</h3>
+          <ul>
+            <li><a href="/docs/">All documentation</a></li>
+            <li><a href="/docs/deployment.html">Deployment</a></li>
+            <li><a href="/docs/roadmap.html">Roadmap</a></li>
+            <li><a href="/docs/changelog.html">Changelog</a></li>
+            <li><a href="/dashboard">Dashboard</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Legal</h3>
+          <ul>
+            <li><a href="/docs/terms.html">Terms of Service</a></li>
+            <li><a href="/docs/privacy.html">Privacy Policy</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-base">
+        <p>PlayPulse &mdash; Pulse of apps. Google Play reviews, ratings, listings and change history as an API.</p>
+        <p>Independent project; not affiliated with Google. <a href="https://github.com/srikanthlogic/PlayPulse">github.com/srikanthlogic/PlayPulse</a></p>
+      </div>
+    </div>
+  </footer>
+  <script src="/docs/js/main.js"></script>
+</body>
+</html>

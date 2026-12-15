@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Roadmap — PlayPulse</title>
-  <meta name="description" content="Release milestones, the shipped SaaS rungs R0–R3, and the active 0.0.3 customer journey milestone." />
+  <meta name="description" content="Release milestones, the shipped SaaS rungs R0–R4, and the active 0.0.5 customer skill, CLI and monorepo milestone." />
   <link rel="stylesheet" href="/docs/css/style.css" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3530'/%3E%3Cpolyline points='8,36 22,36 28,20 36,48 42,36 56,36' fill='none' stroke='%2335b08f' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link rel="alternate" type="text/plain" href="/llms.txt" title="PlayPulse agent guide" />
@@ -111,17 +111,54 @@
       <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/295">#295</a> Release v0.0.3: bump, changelog, tag, verified deploy</li>
     </ul>
 
-    <h2 id="active-0-0-4">Active — 0.0.4 Self-serve in production <span class="tag">current</span></h2>
-    <p>Due <time datetime="2027-01-15">2027-01-15</time>. The 0.0.3 funnel is real in code; 0.0.4 makes it honest in production and operational:</p>
+    <h2 id="shipped-0-0-4">Shipped — 0.0.4 Self-serve in production <span class="tag">shipped</span></h2>
+    <p>
+      Released <time datetime="2026-12-15">2026-12-15</time>.
+      <a href="https://github.com/srikanthlogic/PlayPulse/releases/tag/v0.0.4">Release notes</a>
+      &middot; <a href="https://github.com/srikanthlogic/PlayPulse/milestone/8">milestone 0.0.4</a>.
+      The 0.0.3 funnel became honest in production and operational:
+    </p>
     <ul>
-      <li>Identity (WorkOS) runbook and triage; production signup stays off until WorkOS production billing is active, and the operator checklist says exactly how to turn it on</li>
-      <li><code>npm run accept:signup</code> — the timed signup-to-first-call gate, with a number instead of a claim</li>
-      <li>Grace-expired key sweep and plan-ceiling reconciliation (E3 leftover)</li>
-      <li>Dashboard first run: your key, a copy-paste call, honest empty states</li>
-      <li>Roadmap, ladder and debt index truth-up</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/313">#313</a> Identity (WorkOS) runbook, triage ladder and rotation</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/312">#312</a> <code>npm run accept:signup</code> — the timed signup-to-first-call gate</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/314">#314</a> Grace-expired key sweep and plan-ceiling reconciliation</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/318">#318</a> Dashboard first run: your key, a copy-paste call, honest empty states</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/319">#319</a> Signup abuse caps, audit rows and recoverable 429s</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/320">#320</a> Roadmap, ladder and debt-index truth-up</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/321">#321</a> Release v0.0.4 — bump, changelog, tag, verified deploy</li>
+    </ul>
+    <p>
+      Carried open with reasons, because the code path ships but live verification is
+      operator-only: <a href="https://github.com/srikanthlogic/PlayPulse/issues/311">#311</a>
+      (WorkOS production environments are read-only until production billing is active),
+      <a href="https://github.com/srikanthlogic/PlayPulse/issues/293">#293</a> (per-app auth
+      secrets and the live <code>/v2/readyz</code> check) and
+      <a href="https://github.com/srikanthlogic/PlayPulse/issues/288">#288</a> (the live
+      signup funnel check). None of them blocks the API surface shipped in 0.0.4.
+    </p>
+
+    <h2 id="active-0-0-5">Active — 0.0.5 Customer skill, CLI &amp; monorepo <span class="tag">current</span></h2>
+    <p>
+      Target <time datetime="2026-12-15">2026-12-15</time>. One repository now ships
+      three artifacts from a single tag: the API, a published CLI, and an installable
+      Agent Skill. The milestone makes the monorepo real, keeps every version in
+      lockstep, and proves the customer path from docs alone.
+    </p>
+    <ul>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/324">#324</a> Monorepo scaffold: <code>api/</code>, <code>cli/</code>, <code>skills/playpulse/</code> under root workspaces</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/325">#325</a> Lockstep versioning and release tooling across API, CLI and skill</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/326">#326</a> CLI foundation: config/auth, HTTP client, JSON/human output, problem errors</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/327">#327</a> CLI read commands: apps, reviews/export, developers, lists, GraphQL, health</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/328">#328</a> CLI account commands: credits, usage, keys, top-up and invoices</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/329">#329</a> CLI test harness, OpenAPI parity gate and local-server e2e in CI</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/330">#330</a> Customer Agent Skill: <code>SKILL.md</code> plus references</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/331">#331</a> Monorepo CI and tag-driven publish pipeline for CLI and skill</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/332">#332</a> Customer docs: CLI and skill pages, install/quickstart, <code>llms.txt</code></li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/333">#333</a> Docs truth-up: roadmap, AGENTS milestone table, README release, debt index</li>
+      <li><a href="https://github.com/srikanthlogic/PlayPulse/issues/334">#334</a> Release v0.0.5: bump, changelog, tag, publish CLI/skill, verified deploy</li>
     </ul>
 
-    <h2>Next — parked for after 0.0.4 <span class="tag">later</span></h2>
+    <h2>Next — parked for after 0.0.5 <span class="tag">later</span></h2>
     <ul>
       <li>R4 reliability at scale: log aggregation beyond the 0.0.2 sink, egress pool in production, 30-day breaker/latency proof</li>
       <li>Stripe subscriptions and card invoices (crypto already covers top-ups)</li>

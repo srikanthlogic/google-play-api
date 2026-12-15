@@ -1,5 +1,127 @@
 # Changelog
 
+## PlayPulse v0.0.5 — customer skill & CLI (monorepo) (2026-12-15)
+
+0.0.5 turns the repository into a npm-workspaces monorepo and ships two
+customer artifacts from the same annotated tag as the API: a published CLI
+(`@playpulse/cli@0.0.5`) and an installable Agent Skill
+(`skills/playpulse/`). Every artifact is versioned in lockstep
+(`npm run version:check`), the release workflow publishes and smoke-tests
+the CLI, and the docs site gains copy-paste quickstarts for both. The runtime
+`/v2/` contract is unchanged; `/api/` stays frozen behind
+`Deprecation`/`Sunset`.
+
+### API
+
+- **No runtime API changes.** The `/v2/` contract, credit ledger, auth modes,
+  error taxonomy and `/api/` legacy shape are unchanged in 0.0.5.
+- **OpenAPI generation fixes (#329, [#341](https://github.com/srikanthlogic/PlayPulse/pull/341))** —
+  the generated document now merges GET and POST on one path instead of
+  dropping one, registers the `/apps/batch` request body
+  (`BatchRequestSchema`) and its query parameters, and documents `/suggest`'s
+  `q` parameter. This closed parity gaps the new CLI gate depends on; it was
+  a documentation defect, not a behavior change.
+
+### CLI
+
+- **CLI foundation (#326, [#338](https://github.com/srikanthlogic/PlayPulse/pull/338))** —
+  `playpulse` resolves keys in a fixed order (`--api-key` >
+  `PLAYPULSE_API_KEY` > `GPLAY_API_KEY` > config), stores config atomically
+  with mode `0600` in a `0700` directory, masks keys everywhere, sends exactly
+  one request per command, generates an `Idempotency-Key` for POSTs, preserves
+  `X-Request-Id`, and maps failures to stable exit codes (`0` success, `1`
+  unexpected/404/unclassified, `2` usage/400/422, `3` auth/401/403,
+  `4` credits/402, `5` rate limit/429, `6` network/upstream/408/502/503/504).
+  Human and `--json` output are separated (diagnostics to stderr).
+- **Read commands (#327, [#339](https://github.com/srikanthlogic/PlayPulse/pull/339))** —
+  `apps get/search/suggest/similar/batch/permissions/datasafety/availability/history/changes`,
+  `reviews` with filters and cursor, `reviews export` streaming NDJSON/CSV to
+  stdout or an atomic file replace, `developers get/apps`, `categories`,
+  `collections`, `lists`, `graphql`, and `health`. Flags map 1:1 to OpenAPI
+  parameters and are validated locally before any network call; `--all`
+  follows `nextToken` with progress on stderr.
+- **Account commands (#328, [#340](https://github.com/srikanthlogic/PlayPulse/pull/340))** —
+  `me credits`, `me usage --from/--to/--group-by`, `me keys list/create/revoke/rotate`,
+  `me topup --credits`, and `me invoices`. XLM/stroop amounts stay exact
+  strings end to end, created/rotated secrets are revealed once, `revoke`
+  requires confirmation unless `--yes`, and `503 TOPUPS_NOT_CONFIGURED`,
+  401/402/429 recoveries are rendered with the right exit code.
+- **CLI test harness and gates (#329, [#341](https://github.com/srikanthlogic/PlayPulse/pull/341))** —
+  unit suites plus `parity.test.js` (every registered route/param/body/enum
+  compared to the generated OpenAPI) and `e2e.test.js` (real `api/server.js`
+  on an ephemeral port, storage/auth off). `cli/` enforces a 70% line floor
+  with c8; CI runs both after `generateoas`.
+
+### Skill
+
+- **Customer Agent Skill (#330, [#342](https://github.com/srikanthlogic/PlayPulse/pull/342))** —
+  `skills/playpulse/SKILL.md` (trigger-rich description, credential/billing/
+  recovery rules, request essentials, six task recipes, CLI quick reference,
+  curl/GraphQL fallbacks) plus `references/endpoints.md` and
+  `references/cli.md`. The skill is installed with
+  `npx skills add srikanthlogic/PlayPulse --skill playpulse`, pins
+  `version: 0.0.5` / `compatibility: playpulse >= 0.0.5`, and is validated by
+  `npm run test:skill`: frontmatter and description keywords, version
+  lockstep, the 500-line budget, relative links, CLI command/flag parity
+  against `cli/src/registry.js`, coverage of every command in the CLI
+  reference, no `/api/` call paths, and no real-looking keys.
+
+### Monorepo and release tooling
+
+- **Workspace scaffold (#324, [#336](https://github.com/srikanthlogic/PlayPulse/pull/336))** —
+  `api/` (`@playpulse/api`, private), `cli/` (`@playpulse/cli`), and
+  `skills/playpulse/` (`@playpulse/skill`) under root npm workspaces. Root
+  keeps `docs/`, deploy/release configs, and proxy scripts with argument
+  forwarding (`npm run apikey -- ...`).
+- **Lockstep versioning (#325, [#337](https://github.com/srikanthlogic/PlayPulse/pull/337))** —
+  root `package.json` is the single source of truth; `npm run version:bump -- X.Y.Z`
+  updates the API, CLI, skill manifests, `SKILL.md` version/compatibility,
+  lockfile and Docker labels, and `npm run version:check` fails on any drift
+  (also a root `pretest` and CI gate).
+
+### CI and publishing
+
+- **Monorepo CI (#331, [#343](https://github.com/srikanthlogic/PlayPulse/pull/343))** —
+  `validate.yml` is the reusable gate: install, lint, npm 11 audit, OAS,
+  version/changelog freshness, Trivy, `accept:r2`, API tests/coverage, CLI
+  tests/coverage + parity + e2e, skill tests, and `npm pack --dry-run`.
+  `deploy.yml` calls it for `dev`/`main`; `deploy-v2dev.yml` runs the same
+  gates before deploying `gplayapiv2`.
+- **Tag-driven publish (#331, [#343](https://github.com/srikanthlogic/PlayPulse/pull/343))** —
+  `publish.yml` triggers on `v*` tags: it verifies tag/version lockstep,
+  publishes `@playpulse/cli` from the `NPM_TOKEN` repository secret only when
+  the version is new, attaches the CLI tarball and skill source tarball to
+  the GitHub release, and smoke-tests
+  `npx @playpulse/cli@X.Y.Z --version`, `health --json`, and tagged skill
+  discovery. `workflow_dispatch` with `dry_run=true` rehearses the path
+  without npm credentials. `@playpulse/api` stays private and the skill is
+  never an npm package.
+
+### Docs
+
+- **Customer CLI and skill guides (#332, [#344](https://github.com/srikanthlogic/PlayPulse/pull/344))** —
+  new `/docs/cli.html` (install, config/env precedence, command reference,
+  `--json`, exit codes/recovery, examples) and `/docs/skill.html` (install,
+  REST/GraphQL/CLI routing, example prompts, credential/privacy rules), a
+  CLI quickstart in `/docs/developers.html`, and updates to
+  `/docs/index.html`, `/docs/llms.txt` and the README. Docs tests now check
+  the install commands, env vars, exit codes, links, and CLI registry parity
+  for these pages.
+- **Docs truth-up (#333, [#346](https://github.com/srikanthlogic/PlayPulse/pull/346))** —
+  `/docs/roadmap.html` marks 0.0.4 shipped and 0.0.5 active with its full
+  issue list; `AGENTS.md` gains the 0.0.5 milestone table, monorepo layout and
+  release steps; `README.md` drops the stale 0.0.2 release line and `/api/`
+  quickstarts; `v2-plan/SAAS-LADDER.md` R5 records the shipped distribution;
+  `TECHNICAL_DEBT.md` indexes the new release debt
+  ([#345](https://github.com/srikanthlogic/PlayPulse/issues/345)).
+
+### Release
+
+- **Release v0.0.5 (#334)** — every artifact reports `0.0.5`; annotated tag
+  `v0.0.5` publishes the CLI and attaches the skill asset; post-release
+  checks are `npx @playpulse/cli@0.0.5 --version`,
+  `playpulse health --json`, and installing the skill from the tag.
+
 ## PlayPulse v0.0.4 — self-serve in production (2026-12-15)
 
 0.0.4 makes the 0.0.3 signup funnel truthful and operable in production:

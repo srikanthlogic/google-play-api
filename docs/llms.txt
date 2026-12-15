@@ -17,7 +17,10 @@ Base URLs (production):
 - GraphQL: POST https://gplayapiv2.fly.dev/v2/graphql (browser opens GraphiQL; introspection enabled)
 - This guide: https://gplayapiv2.fly.dev/llms.txt (also at /.well-known/llms.txt)
 - Human docs: https://gplayapiv2.fly.dev/docs/ — developer guide at /docs/developers.html
+- CLI docs: https://gplayapiv2.fly.dev/docs/cli.html — npm package @playpulse/cli
+- Agent skill docs: https://gplayapiv2.fly.dev/docs/skill.html
 - Sign up / dashboard (humans only): https://gplayapiv2.fly.dev/auth/login and /dashboard
+- Release: v0.0.5 — the API, `@playpulse/cli`, and the PlayPulse agent skill ship from the same tag; CLI docs at /docs/cli.html and skill docs at /docs/skill.html
 
 Before writing client code, fetch /openapi.json and validate every
 parameter against it. On /v2/, unknown query parameters return 400.
@@ -136,6 +139,46 @@ Use introspection to discover exact fields. Errors return HTTP 200 with
 REST taxonomy; malformed or over-deep (>10 levels) queries return HTTP
 400. The NDJSON/CSV reviews export is REST-only by design.
 
+## CLI and agent skill
+
+The `playpulse` CLI speaks this API, resolves the key once, and maps
+failures to stable exit codes: 0 success, 1 unexpected/unclassified,
+2 usage/validation (400/422), 3 auth (401/403), 4 credits/quota (402),
+5 rate limited (429), 6 network/upstream/timeout (408/502/503/504).
+Key precedence is `--api-key`, then `PLAYPULSE_API_KEY`, then the alias
+`GPLAY_API_KEY`, then the config file. `PLAYPULSE_BASE_URL` overrides
+https://gplayapiv2.fly.dev/v2 and `PLAYPULSE_TIMEOUT_MS` the timeout.
+The CLI adds an `Idempotency-Key` to POSTs and never prints a full key;
+`login` writes the config with mode 0600.
+
+```bash
+npm install -g @playpulse/cli   # Node 22 or newer
+playpulse login --api-key "$PLAYPULSE_API_KEY"
+playpulse apps get com.spotify.music --json
+playpulse reviews export com.spotify.music --format ndjson --output reviews.ndjson
+playpulse me credits --json
+```
+
+`--json` prints only the API payload on stdout; diagnostics (progress,
+credit cost, one-time secret warnings) go to stderr. Errors in `--json`
+mode are a JSON object on stderr with status, code, detail, requestId,
+recovery, and exitCode, and stdout stays empty. Command reference:
+/docs/cli.html.
+
+The agent skill packages the routing, credential, cost and recovery rules
+in this file:
+
+```bash
+npx skills add srikanthlogic/PlayPulse --skill playpulse
+```
+
+Pin a branch or release tag for reproducibility
+(https://github.com/srikanthlogic/PlayPulse/tree/<tag>). The skill picks
+REST for ordinary reads and exports, GraphQL for several related reads in
+one request, and the CLI when a shell is available. It never builds new
+work against `/api/`, never prints a key, and stops on 401/403/402
+instead of retrying. Details: /docs/skill.html.
+
 ## Task recipes
 
 1. Today's unhappy users:
@@ -164,7 +207,8 @@ curl -H "Authorization: Bearer $GPLAY_API_KEY" \
 ```
 
 Human-readable equivalents of everything above: /docs/developers.html
-(quick start), /docs/endpoints.html, /docs/graphql.html, /docs/auth.html,
+(quick start), /docs/cli.html (CLI), /docs/skill.html (agent skill),
+/docs/endpoints.html, /docs/graphql.html, /docs/auth.html,
 /docs/errors.html, /docs/throttling.html, /docs/pricing.html,
 /docs/localization.html. Business framing: /docs/business.html.
 Legal: /docs/terms.html, /docs/privacy.html.
