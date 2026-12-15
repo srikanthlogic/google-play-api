@@ -32,7 +32,8 @@
     "watch:xlm": "npm run watch:xlm --workspace @playpulse/api --",
     "history:seed": "npm run history:seed --workspace @playpulse/api --",
     "prepare": "husky || true",
-    "pretest": "npm run version:check"
+    "pretest": "npm run version:check",
+    "test:cli:coverage": "npm run test:coverage --workspace @playpulse/cli --"
   },
   "author": "PlayPulse contributors",
   "license": "AGPL-3.0-only",

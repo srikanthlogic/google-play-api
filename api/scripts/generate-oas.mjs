@@ -24,6 +24,7 @@ import {
   PermissionShortListSchema,
   SuggestItemSchema,
   AvailabilitySchema,
+  BatchRequestSchema,
   DeveloperAppsSchema,
   BatchSettledSchema,
   StringArraySchema,
@@ -97,6 +98,7 @@ const RESPONSES = {
   Availability: AvailabilitySchema,
   DeveloperApps: DeveloperAppsSchema,
   BatchList: BatchListSchema,
+  BatchRequest: BatchRequestSchema,
   StringArray: StringArraySchema,
   IteratorPageApp: IteratorPageSchema(AppSchema),
   HealthReport: HealthReportSchema,
@@ -200,7 +202,13 @@ const META = {
     get: { summary: 'Search apps (cursor-paginated iterator)', tags: ['search'], ok: 'IteratorPageApp', queryParams: ['q', 'pageSize', 'cursor', 'country', 'lang', 'fullDetail', 'price'] }
   },
   '/apps/batch': {
-    post: { summary: 'Batch app details (allSettled semantics)', tags: ['apps'], ok: 'BatchList' }
+    post: {
+      summary: 'Batch app details (allSettled semantics)',
+      tags: ['apps'],
+      ok: 'BatchList',
+      body: 'BatchRequest',
+      queryParams: ['fields', 'country', 'lang']
+    }
   },
   '/developers/': {
     get: { summary: 'Developer id required (help payload)', tags: ['developers'], ok: 'DevHelp' }
@@ -221,7 +229,7 @@ const META = {
     get: { summary: 'All collection keys', tags: ['meta'], ok: 'StringArray' }
   },
   '/suggest': {
-    get: { summary: 'Search suggestions', tags: ['search'], ok: 'SuggestList', queryParams: ['term', 'country', 'lang'] }
+    get: { summary: 'Search suggestions', tags: ['search'], ok: 'SuggestList', queryParams: ['q', 'country', 'lang'] }
   },
   '/health': {
     get: { summary: 'Integrity snapshot: cache/coalesce/breaker/retry/egress stats', tags: ['health'], ok: 'HealthReport', queryParams: ['probe'] }
@@ -511,7 +519,9 @@ function main () {
   for (const { path: p, methods } of inventory()) {
     const meta = META[p];
     if (!meta) { missing.push(p); continue; }
-    const item = {};
+    // Express registers each method on its own layer, so a path with GET+POST
+    // arrives as two inventory entries. Merge them instead of overwriting.
+    const item = paths[p] ?? {};
     let documented = 0;
     for (const m of methods) {
       if (META[p][m]) { item[m] = buildOperation(m, META[p][m]); documented++; }

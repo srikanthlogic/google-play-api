@@ -19,7 +19,8 @@ npm run test:unit            # node:test unit suites only
 npm run test:unit:coverage   # c8 unit-only coverage
 npm test                     # proxied to api workspace: pretest runs test:unit, then node test.js (Bruno + contract checks)
 npm run test:coverage        # c8 across unit + test.js/Bruno
-npm run test:cli             # CLI workspace tests
+npm run test:cli             # CLI unit + OpenAPI parity + local-server e2e
+npm run test:cli:coverage    # c8 over cli/ with the 70% line floor
 npm run test:skill           # Skill workspace tests
 npm run version:check        # lockstep artifact version check (also root pretest + CI)
 npx eslint .                 # lint (--fix supported)
@@ -40,7 +41,8 @@ npm run version:bump -- <ver> # lockstep bump of manifests, lockfile, skill meta
 - Unit test files live flat in `api/test/*.test.js` (the npm script glob does not recurse). Each test file runs in its own process; `mock.module` mocks do not leak across files.
 - `npm test` and `npm run test:coverage` start the real server; storage tests/acceptance scripts need `DATABASE_URL`. `npm run accept:r2` and `npm run accept:signup` drive a real server/database.
 - Husky pre-commit runs `lint-staged` (`eslint --fix` on staged `.js`). ESLint flat config enforces semicolons, single quotes, 2-space indent, and no-unused-vars (`_`-prefixed args ignored).
-- CI gates: lint, `npm audit --omit=dev --audit-level=high`, `npm run generateoas`, `npm run version:check`, `npm run generatechangelog -- --check`, `npm run accept:r2`, tests with coverage (70% line floor), then deploy.
+- CLI tests (`cli/test/*.test.js`) run with `node --test`: unit suites in-process, `parity.test.js` comparing every registered CLI route/param/body/enum against `api/openapi/swagger.json` (run `npm run generateoas` first), and `e2e.test.js` spawning the real `api/server.js` on an ephemeral port with storage/auth off, then driving `cli/bin/playpulse.js`. They need no database and no network beyond localhost. `npm run test:cli:coverage` enforces the 70% line floor for `cli/`; CI runs it after `generateoas`.
+- CI gates: lint, `npm audit --omit=dev --audit-level=high`, `npm run generateoas`, `npm run version:check`, `npm run generatechangelog -- --check`, `npm run accept:r2`, API tests, CLI tests, coverage (70% line floor for both API and CLI), then deploy.
 
 ## Architecture and conventions
 

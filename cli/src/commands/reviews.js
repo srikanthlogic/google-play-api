@@ -7,7 +7,7 @@ import { pipeline } from 'node:stream/promises';
 
 import { CliError } from '../errors.js';
 import { EXIT_CODES } from '../exitCodes.js';
-import { pickOptions } from '../options.js';
+import { OPTIONS, pickOptions } from '../options.js';
 import { renderReviews } from '../render.js';
 import * as validate from '../validation.js';
 import { apiData, appPath, printPayload } from './common.js';
@@ -27,9 +27,9 @@ function reviewQuery(values) {
   return {
     country: validate.country(values.country),
     lang: validate.lang(values.lang),
-    sort: values.sort === undefined ? undefined : validate.oneOf(values.sort, ['helpful', 'rated', 'newest'], '--sort'),
+    sort: values.sort === undefined ? undefined : validate.oneOf(values.sort, OPTIONS.sort.values, '--sort'),
     score: values.score === undefined ? undefined : validate.integer(values.score, '--score', { min: 1, max: 5 }),
-    device: values.device === undefined ? undefined : validate.oneOf(values.device, ['mobile', 'tablet', 'watch', 'chromebook', 'tv'], '--device')
+    device: values.device === undefined ? undefined : validate.oneOf(values.device, OPTIONS.device.values, '--device')
   };
 }
 
@@ -55,7 +55,7 @@ async function runReviewsExport(context) {
 
   const format = values.format === undefined
     ? 'ndjson'
-    : validate.oneOf(values.format, ['ndjson', 'csv'], '--format');
+    : validate.oneOf(values.format, OPTIONS.format.values, '--format');
   const output = values.output === undefined ? '-' : validate.nonEmpty(values.output, '--output');
   const query = {
     ...reviewQuery(values),

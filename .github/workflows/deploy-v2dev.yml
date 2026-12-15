@@ -85,6 +85,11 @@ jobs:
       - name: Run API tests with coverage
         run: npm run test:coverage
 
+      # CLI suites include the OpenAPI parity gate and a real-server e2e smoke
+      # (storage/auth off, ephemeral port). Coverage enforces the 70% line floor.
+      - name: Run CLI tests with coverage
+        run: npm run test:cli:coverage
+
       - name: Publish test results
         if: always()
         uses: dorny/test-reporter@v1
@@ -123,7 +128,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: coverage-report
-          path: api/coverage/
+          path: |
+            api/coverage/
+            cli/coverage/
           retention-days: 14
 
   deploy:

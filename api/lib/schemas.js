@@ -156,6 +156,12 @@ const DeveloperAppsSchema = z.object({
 
 export const validateDeveloperApps = (data, endpoint) => validate(DeveloperAppsSchema, data, endpoint);
 
+/** POST /v2/apps/batch request body (mirrors api/lib/routes/apps.js). */
+export const BatchRequestSchema = z.object({
+  appIds: z.array(z.string()).min(1).max(20),
+  concurrency: z.number().int().min(1).max(20).optional()
+});
+
 // Batch app details response: { results: [{ appId, status: 'fulfilled', app } | { appId, status: 'rejected', error }] }
 // Mirrors Promise.allSettled shape returned by @mradex77/google-play-scraper apps().
 const BatchSettledSchema = z.discriminatedUnion('status', [
