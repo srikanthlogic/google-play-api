@@ -142,7 +142,7 @@ jobs:
 
       - name: Publish test results (JUnit)
         if: always()
-        uses: dorny/test-reporter@v1
+        uses: dorny/test-reporter@v3
         with:
           name: Bruno API Tests
           path: 'api/bruno/*/junit.xml'
