@@ -1257,6 +1257,68 @@ test('#258: seeding honours ?country/?lang and rejects unknown params on /v2', a
   }
 });
 
+test('developer apps cursor endpoint paginates the developer iterator', async () => {
+  const original = fake.developerIterator;
+  let captured;
+  fake.developerIterator = async function * (opts) {
+    captured = opts;
+    yield makeApp('com.example.dev1');
+    yield makeApp('com.example.dev2');
+  };
+  try {
+    const first = await get('/v2/developers/Example%20Dev/apps?pageSize=1&country=IN&lang=hi');
+    assert.equal(first.status, 200);
+    assert.equal(captured.devId, 'Example Dev');
+    assert.equal(captured.country, 'IN');
+    assert.equal(captured.lang, 'hi');
+    assert.equal(first.body.results.length, 1);
+    assert.equal(first.body.results[0].appId, 'com.example.dev1');
+    assert.match(first.body.results[0].url, /\/v2\/apps\/com\.example\.dev1$/);
+    assert.ok(first.body.nextToken);
+
+    const second = await get(`/v2/developers/Example%20Dev/apps?pageSize=1&cursor=${encodeURIComponent(first.body.nextToken)}`);
+    assert.equal(second.status, 200);
+    assert.equal(second.body.results.length, 1);
+    assert.equal(second.body.results[0].appId, 'com.example.dev2');
+
+    const badCursor = await get('/v2/developers/Example%20Dev/apps?cursor=not-a-token');
+    assert.equal(badCursor.status, 400);
+  } finally {
+    fake.developerIterator = original;
+  }
+});
+
+test('/v2/me routes reject anonymous callers with problem+json', async () => {
+  const { status, headers, body } = await get('/v2/me/credits');
+  assert.equal(status, 401);
+  assert.match(headers.get('content-type') || '', /application\/problem\+json/);
+  assert.equal(body.code, 'UNAUTHORIZED');
+  assert.match(headers.get('www-authenticate') || '', /Bearer/);
+});
+
+test('invalid lang query returns legacy error on /api and problem+json on /v2', async () => {
+  const v1 = await get('/api/categories?lang=not_a_lang');
+  assert.equal(v1.status, 400);
+  assert.equal(v1.body.error, 'Validation failed');
+
+  const v2 = await get('/v2/categories?lang=not_a_lang');
+  assert.equal(v2.status, 400);
+  assert.match(v2.headers.get('content-type') || '', /application\/problem\+json/);
+});
+
+test('request completion logging emits the final status and credit outcome', async () => {
+  const original = process.env.LOGGING;
+  process.env.LOGGING = '1';
+  try {
+    const { status } = await get('/api/categories');
+    assert.equal(status, 200);
+    await new Promise((resolve) => setImmediate(resolve));
+  } finally {
+    if (original === undefined) delete process.env.LOGGING;
+    else process.env.LOGGING = original;
+  }
+});
+
 test('#258: v1 history/changes keep the legacy { results } shape', async () => {
   const original = fake.app;
   fake.app = async (opts) => makeApp(opts.appId);

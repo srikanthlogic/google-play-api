@@ -6,7 +6,21 @@ import crypto from 'node:crypto';
 
 import Express from 'express';
 
-import { verifyWebhookSignature, workosCookiePasswordIssue, workosConfigIssue } from '../lib/workos.js';
+import {
+  verifyWebhookSignature,
+  workosCookiePasswordIssue,
+  workosConfigIssue,
+  workosConfig,
+  workosConfigured,
+  webhookConfigured,
+  getWorkosClient,
+  resetWorkosClient,
+  cookieValue,
+  sessionCookieHeader,
+  clearSessionCookieHeader,
+  loadSession,
+  SESSION_COOKIE
+} from '../lib/workos.js';
 import {
   provisionOrgForWorkosUser,
   suspendOrgKeysForWorkosUser,
@@ -52,6 +66,180 @@ test('tampered bodies, stale timestamps and missing headers are rejected', () =>
   assert.equal(verifyWebhookSignature({ rawBody: body, headers, secret: SECRET, nowMs: ts + 400000 }), false);
   assert.equal(verifyWebhookSignature({ rawBody: body, headers: {}, secret: SECRET, nowMs: ts + 1000 }), false);
   assert.equal(verifyWebhookSignature({ rawBody: body, headers, secret: '', nowMs: ts + 1000 }), false);
+});
+
+test('workos config detection requires api key, client id and cookie password', () => {
+  assert.deepEqual(workosConfig({}), { apiKey: '', clientId: '', webhookSecret: '', cookiePassword: '' });
+  assert.equal(workosConfigured({}), false);
+  assert.equal(workosConfigured({
+    WORKOS_API_KEY: 'sk_test',
+    WORKOS_CLIENT_ID: 'client_1'
+  }), false);
+  assert.equal(workosConfigured({
+    WORKOS_API_KEY: 'sk_test',
+    WORKOS_CLIENT_ID: 'client_1',
+    WORKOS_COOKIE_PASSWORD: 'x'.repeat(32)
+  }), true);
+  assert.equal(webhookConfigured({ WORKOS_WEBHOOK_SECRET: 'whsec' }), true);
+  assert.equal(webhookConfigured({}), false);
+});
+
+test('getWorkosClient returns null without an API key and caches the SDK client', () => {
+  const saved = process.env.WORKOS_API_KEY;
+  try {
+    delete process.env.WORKOS_API_KEY;
+    resetWorkosClient();
+    assert.equal(getWorkosClient(), null);
+
+    process.env.WORKOS_API_KEY = 'sk_test_cached_client';
+    const first = getWorkosClient();
+    assert.ok(first);
+    assert.equal(getWorkosClient(), first);
+    resetWorkosClient();
+    const fresh = getWorkosClient();
+    assert.ok(fresh);
+    assert.notEqual(fresh, first);
+  } finally {
+    resetWorkosClient();
+    if (saved === undefined) delete process.env.WORKOS_API_KEY;
+    else process.env.WORKOS_API_KEY = saved;
+  }
+});
+
+test('cookieValue parses one named cookie and tolerates malformed segments', () => {
+  const req = (cookie) => ({ get: (name) => (name === 'cookie' ? cookie : undefined) });
+  assert.equal(cookieValue(req(`${SESSION_COOKIE}=sealed%20value; other=1`), SESSION_COOKIE), 'sealed value');
+  assert.equal(cookieValue(req('junk; a=1; wos-session=second'), SESSION_COOKIE), 'second');
+  assert.equal(cookieValue(req('no-equals; other=1'), SESSION_COOKIE), null);
+  assert.equal(cookieValue(req('other=1'), SESSION_COOKIE), null);
+  assert.equal(cookieValue(req(undefined), SESSION_COOKIE), null);
+});
+
+test('session cookie headers are HttpOnly, SameSite=Lax and Secure in production', () => {
+  process.env.NODE_ENV = 'development';
+  try {
+    const plain = sessionCookieHeader({ secure: false }, 'sealed-value');
+    assert.match(plain, /^wos-session=sealed-value;/);
+    assert.match(plain, /HttpOnly/);
+    assert.match(plain, /SameSite=Lax/);
+    assert.doesNotMatch(plain, /Secure/);
+
+    const secureReq = sessionCookieHeader({ secure: true }, 'sealed-value');
+    assert.match(secureReq, /; Secure$/);
+
+    process.env.NODE_ENV = 'production';
+    const production = sessionCookieHeader({ secure: false }, 'a b');
+    assert.match(production, /wos-session=a%20b/);
+    assert.match(production, /; Secure$/);
+  } finally {
+    process.env.NODE_ENV = 'test';
+  }
+
+  assert.equal(clearSessionCookieHeader(), 'wos-session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0');
+});
+
+function sessionReq(cookie = `${SESSION_COOKIE}=sealed`) {
+  return { secure: false, get: (name) => (name === 'cookie' ? cookie : undefined) };
+}
+
+function sessionRes() {
+  const headers = {};
+  return { headers, setHeader(name, value) { headers[name] = value; } };
+}
+
+function fakeWorkosSession({ authenticated, refreshResult, refreshThrows = false } = {}) {
+  return {
+    async authenticate() {
+      return authenticated;
+    },
+    async refresh() {
+      if (refreshThrows) throw new Error('refresh failed');
+      return refreshResult;
+    },
+    getLogoutUrl({ returnTo }) {
+      return `https://auth.example/logout?return_to=${encodeURIComponent(returnTo)}`;
+    }
+  };
+}
+
+function fakeWorkosClient(session) {
+  return {
+    userManagement: {
+      loadSealedSession: () => session
+    }
+  };
+}
+
+test('loadSession handles missing client/cookie/password and authenticated sessions', async () => {
+  const saved = process.env.WORKOS_COOKIE_PASSWORD;
+  try {
+    process.env.WORKOS_COOKIE_PASSWORD = 'x'.repeat(32);
+    assert.equal(await loadSession(sessionReq(), sessionRes(), null), null);
+    assert.equal(await loadSession(sessionReq('other=1'), sessionRes(), fakeWorkosClient(
+      fakeWorkosSession({ authenticated: false })
+    )), null);
+
+    delete process.env.WORKOS_COOKIE_PASSWORD;
+    assert.equal(await loadSession(sessionReq(), sessionRes(), fakeWorkosClient(
+      fakeWorkosSession({ authenticated: true })
+    )), null);
+
+    process.env.WORKOS_COOKIE_PASSWORD = 'x'.repeat(32);
+    const session = fakeWorkosSession({
+      authenticated: { authenticated: true, user: { id: 'user_1' }, organizationId: 'org_1' }
+    });
+    const loaded = await loadSession(sessionReq(), sessionRes(), fakeWorkosClient(session));
+    assert.deepEqual(loaded, {
+      user: { id: 'user_1' },
+      organizationId: 'org_1',
+      session
+    });
+
+    const noOrg = await loadSession(sessionReq(), sessionRes(), fakeWorkosClient(
+      fakeWorkosSession({ authenticated: { authenticated: true, user: { id: 'user_2' } } })
+    ));
+    assert.equal(noOrg.organizationId, null);
+  } finally {
+    if (saved === undefined) delete process.env.WORKOS_COOKIE_PASSWORD;
+    else process.env.WORKOS_COOKIE_PASSWORD = saved;
+  }
+});
+
+test('loadSession refreshes an expired session and defaults to logged out on failure', async () => {
+  const saved = process.env.WORKOS_COOKIE_PASSWORD;
+  try {
+    process.env.WORKOS_COOKIE_PASSWORD = 'x'.repeat(32);
+    const refreshedSession = fakeWorkosSession({
+      authenticated: { authenticated: false },
+      refreshResult: {
+        authenticated: true,
+        sealedSession: 'fresh-sealed',
+        user: { id: 'user_refreshed' },
+        organizationId: 'org_refreshed'
+      }
+    });
+    const res = sessionRes();
+    const refreshed = await loadSession(sessionReq(), res, fakeWorkosClient(refreshedSession));
+    assert.equal(refreshed.user.id, 'user_refreshed');
+    assert.equal(refreshed.organizationId, 'org_refreshed');
+    assert.match(res.headers['Set-Cookie'], /wos-session=fresh-sealed/);
+
+    const failedRefresh = await loadSession(sessionReq(), sessionRes(), fakeWorkosClient(
+      fakeWorkosSession({
+        authenticated: { authenticated: false },
+        refreshResult: { authenticated: false }
+      })
+    ));
+    assert.equal(failedRefresh, null);
+
+    const thrownRefresh = await loadSession(sessionReq(), sessionRes(), fakeWorkosClient(
+      fakeWorkosSession({ authenticated: { authenticated: false }, refreshThrows: true })
+    ));
+    assert.equal(thrownRefresh, null);
+  } finally {
+    if (saved === undefined) delete process.env.WORKOS_COOKIE_PASSWORD;
+    else process.env.WORKOS_COOKIE_PASSWORD = saved;
+  }
 });
 
 async function freshStore(t) {
