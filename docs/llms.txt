@@ -20,6 +20,7 @@ Base URLs (production):
 - CLI docs: https://gplayapiv2.fly.dev/docs/cli.html — npm package @playpulse/cli
 - Agent skill docs: https://gplayapiv2.fly.dev/docs/skill.html
 - Sign up / dashboard (humans only): https://gplayapiv2.fly.dev/auth/login and /dashboard
+- Release: v0.0.5 — the API, `@playpulse/cli`, and the PlayPulse agent skill ship from the same tag; CLI docs at /docs/cli.html and skill docs at /docs/skill.html
 
 Before writing client code, fetch /openapi.json and validate every
 parameter against it. On /v2/, unknown query parameters return 400.

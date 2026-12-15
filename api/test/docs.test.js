@@ -680,3 +680,73 @@ test('#332 new customer docs pages only link to pages that exist', () => {
     }
   }
 });
+
+// ─── #333: roadmap, AGENTS, README and debt index describe the 0.0.5 release ─
+
+test('#333 roadmap marks 0.0.4 shipped and 0.0.5 active with its issue list', () => {
+  const roadmap = readDoc('roadmap.html');
+  const desc = roadmap.match(/<meta name="description" content="([^"]+)"/)[1];
+  assert.match(desc, /0\.0\.5/, 'roadmap meta description must name the active milestone');
+  assert.doesNotMatch(desc, /active 0\.0\.3/, 'roadmap meta description must not name 0.0.3 as active');
+
+  const shipped = roadmap.match(/<h2[^>]*id="shipped-0-0-4"[^>]*>[\s\S]*?(?=<h2\b)/i);
+  assert.ok(shipped, 'roadmap must mark 0.0.4 shipped');
+  assert.match(shipped[0], /releases\/tag\/v0\.0\.4/, 'shipped 0.0.4 must link its release');
+  assert.match(shipped[0], /milestone\/8/, 'shipped 0.0.4 must link its milestone');
+
+  const active = roadmap.match(/<h2[^>]*id="active-0-0-5"[^>]*>[\s\S]*?(?=<h2\b)/i);
+  assert.ok(active, 'roadmap must make 0.0.5 the active milestone');
+  assert.match(active[0], /Customer skill, CLI &amp; monorepo/);
+  for (let issue = 324; issue <= 334; issue += 1) {
+    assert.ok(active[0].includes(`/issues/${issue}`), `0.0.5 milestone list must link #${issue}`);
+  }
+  assert.doesNotMatch(roadmap, /id="active-0-0-4"/, 'stale active 0.0.4 section must be gone');
+  assert.doesNotMatch(roadmap, /Next — parked for after 0\.0\.4/, 'later section must follow 0.0.5');
+});
+
+test('#333 docs index points at the active 0.0.5 milestone', () => {
+  const index = readDoc('index.html');
+  assert.match(index, /href="\/docs\/roadmap\.html#active-0-0-5"/);
+  assert.match(index, /0\.0\.5 Customer skill, CLI &amp; monorepo/);
+  assert.doesNotMatch(index, /#active-0-0-4/, 'docs index must not link the shipped 0.0.4 anchor');
+});
+
+test('#333 README, AGENTS and llms.txt agree on the 0.0.5 release', () => {
+  const readme = readRepoFile('README.md');
+  assert.match(readme, /Current release: \*\*v0\.0\.5\*\*/);
+  assert.match(readme, /milestone\/10/);
+  assert.match(readme, /issues\/334/);
+  assert.doesNotMatch(readme, /Current release: \*\*v0\.0\.2\*\*/, 'stale 0.0.2 release line');
+  assert.doesNotMatch(readme, /localhost:3000\/api\//, 'README quickstart must use /v2, not /api');
+  assert.match(readme, /api\/openapi\/swagger\.json/, 'README must name the generated OAS path');
+  assert.match(readme, /gplayapiv2\.fly\.dev\/api-docs/, 'README must link the live API reference');
+
+  const agents = readRepoFile('AGENTS.md');
+  assert.match(agents, /Release version is `0\.0\.5`/);
+  assert.doesNotMatch(agents, /Current release `0\.0\.4`; manifests are being staged/);
+  assert.match(agents, /milestone\/10/);
+  for (let issue = 324; issue <= 334; issue += 1) {
+    assert.ok(agents.includes(`/issues/${issue}`), `AGENTS milestone table must link #${issue}`);
+  }
+
+  const llms = readRepoFile('docs/llms.txt');
+  assert.match(llms, /Release: v0\.0\.5/);
+  assert.match(llms, /@playpulse\/cli/);
+
+  const ladder = readRepoFile('v2-plan/SAAS-LADDER.md');
+  assert.match(ladder, /0\.0\.5 update/);
+  assert.match(ladder, /@playpulse\/cli/);
+  assert.match(ladder, /Agent Skill/);
+});
+
+test('#333 debt index records the 0.0.5 release debt with a tracking issue', () => {
+  const debt = readRepoFile('TECHNICAL_DEBT.md');
+  assert.match(debt, /#345/);
+  for (const item of [
+    'npm publish credential', 'skill can drift', 'repository layout',
+    'Credit-debit assertion', 'DEVELOP.md'
+  ]) {
+    assert.ok(debt.includes(item), `debt index must record: ${item}`);
+  }
+  assert.doesNotMatch(debt, /skip the test|skip\(/i, 'the flake must be fixed, not skipped');
+});
