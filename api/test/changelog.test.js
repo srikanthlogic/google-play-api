@@ -29,6 +29,25 @@ test('changelogBody renders headings, lists and inline markup', () => {
   assert.doesNotMatch(html, /# Changelog/);
 });
 
+test('changelogBody renders per-artifact release subsections', () => {
+  const html = changelogBody([
+    '## PlayPulse v0.0.5 — monorepo release',
+    '',
+    '### API',
+    '- No API changes',
+    '',
+    '### CLI',
+    '- Initial CLI',
+    '',
+    '### Skill',
+    '- Initial skill'
+  ].join('\n'));
+  assert.match(html, /<h3 class="artifact artifact-api">API<\/h3>/);
+  assert.match(html, /<h3 class="artifact artifact-cli">CLI<\/h3>/);
+  assert.match(html, /<h3 class="artifact artifact-skill">Skill<\/h3>/);
+  assert.match(html, /No API changes/);
+});
+
 test('docs/changelog.html is generated from CHANGELOG.md (no drift)', () => {
   const markdown = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
   const page = fs.readFileSync(path.join(ROOT, 'docs', 'changelog.html'), 'utf8');

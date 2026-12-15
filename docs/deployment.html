@@ -642,6 +642,62 @@ node -e "…"   # compare SUM(delta) per org against the production balances</co
         <code>usage_daily</code>.</li>
     </ul>
 
+    <h2 id="release">Release checklist</h2>
+    <p>
+      Every release ships the API, CLI and customer skill at one version. The
+      source of truth is the root <code>package.json</code> <code>version</code>
+      (<code>scripts/version.mjs</code>). <code>npm run version:check</code>
+      verifies root, <code>api/package.json</code>, <code>cli/package.json</code>,
+      <code>skills/playpulse/package.json</code>, the
+      <code>skills/playpulse/SKILL.md</code> <code>version</code> and
+      <code>compatibility: playpulse &gt;= X.Y.Z</code> lines,
+      <code>package-lock.json</code>, and the Dockerfile OCI version labels all
+      agree, failing with every mismatch listed.
+    </p>
+    <pre><code># Replace 0.0.5 with the release version (e.g. 0.0.5 for the first monorepo release)
+npm run version:bump -- 0.0.5 --dry-run
+npm run version:bump -- 0.0.5
+npm run version:check
+npm run generateoas
+npm run generatechangelog
+npm run generatechangelog -- --check
+npx eslint .
+npm test
+npm publish --workspace @playpulse/cli
+git tag -a v0.0.5 -m "PlayPulse v0.0.5"
+git push origin v0.0.5
+# Post-release verification
+npx --yes @playpulse/cli@0.0.5 --version   # prints 0.0.5
+grep -E '^(version|compatibility):' skills/playpulse/SKILL.md   # 0.0.5
+git tag --list v0.0.5</code></pre>
+    <ol>
+      <li><strong>Bump all artifact versions</strong> — run
+        <code>npm run version:bump -- X.Y.Z</code> (dry-run first) so the root,
+        api, cli and skill manifests, skill metadata, lockfile and Docker labels
+        move together; no manual version edits.</li>
+      <li><strong>Run the version check</strong> — <code>npm run version:check</code>
+        is part of the local gate (<code>npm test</code> pretest) and CI.</li>
+      <li><strong>Write release notes per artifact</strong> — in
+        <code>CHANGELOG.md</code>, add
+        <code>## PlayPulse vX.Y.Z — &lt;theme&gt;</code> with explicit
+        <code>### API</code>, <code>### CLI</code> and <code>### Skill</code>
+        subsections (write “No API changes” when applicable, never omit a
+        section); regenerate and check <code>docs/changelog.html</code>.</li>
+      <li><strong>Publish CLI and tag the skill version</strong> — publish
+        <code>@playpulse/cli</code> at the release version and create the
+        annotated <code>vX.Y.Z</code> tag, which is also the version recorded in
+        <code>skills/playpulse/SKILL.md</code> and its compatibility line.</li>
+      <li><strong>Release notes and deploy</strong> — publish release notes
+        grouped by API, CLI and Skill, deploy <code>v2dev</code> and verify the
+        live API post-deploy checks (health, docs, a v2 app response, problem+json
+        errors and legacy <code>/api/</code> headers).</li>
+      <li><strong>Post-release verification</strong> — confirm
+        <code>playpulse --version</code> (or
+        <code>npx @playpulse/cli@X.Y.Z --version</code>) and the
+        <code>version</code>/<code>compatibility</code> lines in
+        <code>skills/playpulse/SKILL.md</code> equal the release tag.</li>
+    </ol>
+
     <h2>Docker</h2>
 <pre><code>docker build -t google-play-api .
 docker run -p 3000:3000 -e COUNTRY_OF_QUERY=IN google-play-api</code></pre>

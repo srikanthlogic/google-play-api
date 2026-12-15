@@ -1,6 +1,8 @@
 ---
 name: playpulse
 description: Google Play app data, reviews, ratings, listings, metadata and change history via the PlayPulse API or playpulse CLI.
+version: 0.0.5
+compatibility: playpulse >= 0.0.5
 ---
 
 # PlayPulse

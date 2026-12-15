@@ -1,6 +1,6 @@
 {
   "name": "playpulse",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "private": true,
   "description": "PlayPulse — Pulse of apps: Google Play reviews, ratings, listings and change history as REST + GraphQL",
   "type": "module",
@@ -30,7 +30,8 @@
     "topup": "npm run topup --workspace @playpulse/api --",
     "watch:xlm": "npm run watch:xlm --workspace @playpulse/api --",
     "history:seed": "npm run history:seed --workspace @playpulse/api --",
-    "prepare": "husky || true"
+    "prepare": "husky || true",
+    "pretest": "npm run version:check"
   },
   "author": "PlayPulse contributors",
   "license": "AGPL-3.0-only",
