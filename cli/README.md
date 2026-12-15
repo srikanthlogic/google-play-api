@@ -134,9 +134,17 @@ HTTP status mapping is locked by `test/errors.test.js` and `test/http.test.js`: 
 
 ## Development
 
+From the repository root:
+
 ```bash
-npm run test:cli     # from the repository root
+npm run generateoas        # parity test reads api/openapi/swagger.json
+npm run test:cli           # unit + parity + local-server e2e
+npm run test:cli:coverage  # c8, 70% line floor for cli/
 npx eslint .
 ```
+
+- `test/*.test.js` unit suites run the CLI in-process with a fake `fetch`.
+- `test/parity.test.js` fails when a registered CLI route, query param, body field, or enum drifts from the generated OpenAPI document.
+- `test/e2e.test.js` boots the real API on an ephemeral localhost port with storage/auth off, then drives `bin/playpulse.js` for `--version`, `--help`, `health --json`, an exit-2 bad flag, and a real problem+json 401. No database or external network needed.
 
 Node 22 or newer is required.

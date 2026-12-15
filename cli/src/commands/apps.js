@@ -1,7 +1,7 @@
 'use strict';
 
 import { UsageError } from '../errors.js';
-import { pickOptions } from '../options.js';
+import { OPTIONS, pickOptions } from '../options.js';
 import {
   renderAppDetail,
   renderAppList,
@@ -51,7 +51,7 @@ async function runAppsSearch(context) {
   const base = {
     q: term,
     pageSize: values['page-size'] === undefined ? undefined : validate.integer(values['page-size'], '--page-size', { min: 1, max: 100 }),
-    price: values.price === undefined ? undefined : validate.oneOf(values.price, ['all', 'free', 'paid'], '--price'),
+    price: values.price === undefined ? undefined : validate.oneOf(values.price, OPTIONS.price.values, '--price'),
     fullDetail: values['full-detail'] ? 'true' : undefined,
     country: validate.country(values.country),
     lang: validate.lang(values.lang)

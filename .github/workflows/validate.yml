@@ -109,6 +109,29 @@ jobs:
           GPLAY_REFILL_SCHEDULER: 'off'
         run: ${{ inputs.run-coverage && 'npm run test:coverage' || 'npm test' }}
 
+      # CLI suites include the OpenAPI parity gate and a real-server e2e smoke
+      # (storage/auth off, ephemeral port). Coverage enforces the 70% line floor.
+      - name: Run CLI tests
+        run: ${{ inputs.run-coverage && 'npm run test:cli:coverage' || 'npm run test:cli' }}
+
+      - name: CLI coverage summary
+        if: always() && inputs.run-coverage
+        run: |
+          if [ -f cli/coverage/coverage-summary.json ]; then
+            echo "## 📊 CLI Coverage" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            node -e "
+              const s = require('./cli/coverage/coverage-summary.json').total;
+              const row = (k) => \`| \${k} | \${s[k].pct}% | \${s[k].covered}/\${s[k].total} |\`;
+              console.log('| Metric | Covered | Ratio |');
+              console.log('|--------|---------|-------|');
+              console.log(row('lines'));
+              console.log(row('functions'));
+              console.log(row('branches'));
+              console.log(row('statements'));
+            " >> $GITHUB_STEP_SUMMARY
+          fi
+
       - name: Publish test results (JUnit)
         if: always()
         uses: dorny/test-reporter@v1
@@ -155,5 +178,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: coverage-report
-          path: api/coverage/
+          path: |
+            api/coverage/
+            cli/coverage/
           retention-days: 14

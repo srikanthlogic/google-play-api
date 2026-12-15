@@ -2,7 +2,7 @@
 
 import { UsageError } from '../errors.js';
 import { EXIT_CODES } from '../exitCodes.js';
-import { pickOptions } from '../options.js';
+import { OPTIONS, pickOptions } from '../options.js';
 import { confirm } from '../prompt.js';
 import {
   REVEAL_WARNING,
@@ -47,7 +47,7 @@ async function runMeUsage(context) {
   }
   const groupBy = values['group-by'] === undefined
     ? undefined
-    : validate.oneOf(values['group-by'], ['endpoint', 'day', 'key'], '--group-by');
+    : validate.oneOf(values['group-by'], OPTIONS['group-by'].values, '--group-by');
   const payload = await apiData(context, '/me/usage', {
     query: { from, to, groupBy }
   });
