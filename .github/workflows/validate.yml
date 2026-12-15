@@ -64,9 +64,7 @@ jobs:
         run: npm install -g npm@11
 
       - name: Audit production dependencies
-        run: |
-          npm install -g npm@11
-          npm audit --omit=dev --audit-level=high
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Generate OpenAPI document
         run: npm run generateoas
@@ -113,6 +111,16 @@ jobs:
       # (storage/auth off, ephemeral port). Coverage enforces the 70% line floor.
       - name: Run CLI tests
         run: ${{ inputs.run-coverage && 'npm run test:cli:coverage' || 'npm run test:cli' }}
+
+      # The customer skill is validated against the CLI registry, so it runs
+      # after the CLI suites that prove the registry matches the API contract.
+      - name: Run skill tests
+        run: npm run test:skill
+
+      # Prove the publishable CLI tarball contains only bin/ and src/, not the
+      # workspace test suite or repository fixtures.
+      - name: Pack CLI (dry run)
+        run: npm pack --dry-run --workspace @playpulse/cli
 
       - name: CLI coverage summary
         if: always() && inputs.run-coverage
