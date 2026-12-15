@@ -218,3 +218,131 @@ export function renderCategories(payload) {
 export function renderJson(payload) {
   return JSON.stringify(payload, null, 2);
 }
+
+/** Never coerce amounts: the API sends stroop/XLM values as strings. */
+function exact(value) {
+  return value === undefined || value === null ? '' : String(value);
+}
+
+export function renderCredits(payload) {
+  return renderKeyValues([
+    ['Org', payload?.orgId],
+    ['Plan', payload?.plan],
+    ['Balance', `${exact(payload?.balance)} credits`],
+    ['Weekly allowance', `${exact(payload?.weeklyCredits)} credits`],
+    ['Spent this week', `${exact(payload?.spentThisWeek)} credits`],
+    ['Balance cap', `${exact(payload?.balanceCap)} credits`],
+    ['Active keys', payload?.keyCount]
+  ]);
+}
+
+export function renderUsage(payload) {
+  const rows = Array.isArray(payload?.rows) ? payload.rows : [];
+  const table = renderTable(
+    ['Bucket', 'Calls', 'Credits'],
+    rows.map((row) => [row?.bucket, row?.calls, row?.credits]),
+    [40, 10, 12]
+  );
+  return [
+    `${exact(payload?.from)} → ${exact(payload?.to)} (by ${exact(payload?.groupBy)})`,
+    table
+  ].join('\n');
+}
+
+export function renderKeys(payload) {
+  const keys = Array.isArray(payload?.keys) ? payload.keys : [];
+  return renderTable(
+    ['Prefix', 'Name', 'Status', 'Created', 'Grace until', 'Last 4'],
+    keys.map((key) => [
+      key?.prefix,
+      key?.name,
+      key?.status,
+      key?.createdAt ? String(key.createdAt).slice(0, 19).replace('T', ' ') : '',
+      key?.graceUntil ? String(key.graceUntil).slice(0, 19).replace('T', ' ') : '',
+      key?.last4 ? `…${key.last4}` : ''
+    ]),
+    [12, 28, 10, 20, 20, 8]
+  );
+}
+
+const REVEAL_WARNING = 'Copy this secret now. It is shown only once and is not stored by this CLI.';
+
+export function renderCreatedKey(payload) {
+  return [
+    'API key created.',
+    '',
+    `  ${payload?.key}`,
+    '',
+    renderKeyValues([
+      ['Name', payload?.name],
+      ['Prefix', payload?.prefix],
+      ['Last 4', payload?.last4],
+      ['Status', payload?.status],
+      ['Created', payload?.createdAt]
+    ])
+  ].join('\n');
+}
+
+export function renderRotatedKey(payload) {
+  return [
+    'API key rotated. The previous key keeps working until its grace window ends.',
+    '',
+    `  ${payload?.key}`,
+    '',
+    renderKeyValues([
+      ['Name', payload?.name],
+      ['Prefix', payload?.prefix],
+      ['Last 4', payload?.last4],
+      ['Rotated from', payload?.rotatedFrom],
+      ['Grace until', payload?.graceUntil],
+      ['Created', payload?.createdAt]
+    ])
+  ].join('\n');
+}
+
+export function renderRevokedKey(payload) {
+  return renderKeyValues([
+    ['Prefix', payload?.prefix],
+    ['Name', payload?.name],
+    ['Status', payload?.status],
+    ['Revoked at', payload?.revokedAt]
+  ]);
+}
+
+export function renderTopup(payload) {
+  const memo = exact(payload?.memo);
+  return [
+    `Invoice ${exact(payload?.id)} — status ${exact(payload?.status)}${payload?.reused ? ' (reused)' : ''}`,
+    '',
+    renderKeyValues([
+      ['Credits', payload?.credits],
+      ['Amount', `${exact(payload?.amountXlm)} ${exact(payload?.asset)}`],
+      ['Pay to', exact(payload?.payTo?.address || payload?.address)],
+      ['Memo', memo],
+      ['Expires', payload?.expiresAt]
+    ]),
+    '',
+    'IMPORTANT: send exactly the amount above to the address above with EXACTLY this memo.',
+    'A missing or different memo cannot be matched to your account and the payment will be lost.'
+  ].join('\n');
+}
+
+export function renderInvoices(payload) {
+  const invoices = Array.isArray(payload?.invoices) ? payload.invoices : [];
+  return renderTable(
+    ['Status', 'Credits', 'Amount', 'Memo', 'Tx', 'Created', 'Expires'],
+    invoices.map((invoice) => [
+      invoice?.status,
+      invoice?.credits,
+      `${exact(invoice?.amountXlm)} ${exact(invoice?.asset)}`,
+      invoice?.memo,
+      invoice?.txHash ?? '',
+      invoice?.createdAt ? String(invoice.createdAt).slice(0, 19).replace('T', ' ') : '',
+      invoice?.expiresAt ? String(invoice.expiresAt).slice(0, 19).replace('T', ' ') : ''
+    ]),
+    [10, 8, 16, 24, 20, 20, 20]
+  );
+}
+
+export { REVEAL_WARNING };
+

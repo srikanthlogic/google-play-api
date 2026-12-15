@@ -201,6 +201,18 @@ export function recoveryHint(problem) {
     const topup = firstLink(problem, 'topup');
     return `Your credit balance cannot cover this request. Top up${topup ? ` at ${topup}` : ' in the dashboard'} or check your plan.`;
   }
+  if (problem.status === 404 && code === 'KEY_NOT_FOUND') {
+    return 'No key with that prefix belongs to this account. Run `playpulse me keys list` to see the prefixes you can revoke or rotate.';
+  }
+  if (problem.status === 409 && code === 'KEY_NOT_ACTIVE') {
+    return 'That key is already revoked or expired. Run `playpulse me keys list` to find an active key.';
+  }
+  if (problem.status === 409 && code === 'KEY_CEILING') {
+    return 'This plan has no room for another active key. Revoke or rotate an existing key first.';
+  }
+  if (problem.status === 503 && code === 'TOPUPS_NOT_CONFIGURED') {
+    return 'Crypto top-ups are not enabled on this deployment yet. Ask the operator to configure the XLM receiving address, or use another payment path.';
+  }
   if (problem.status === 429) {
     return `Rate limit reached.${retryText || ' Wait for the Retry-After window before retrying.'}`;
   }

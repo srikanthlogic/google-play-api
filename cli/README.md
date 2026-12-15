@@ -48,6 +48,33 @@ Highest wins:
 
 The base URL accepts either an origin (`https://gplayapiv2.fly.dev`) or a `/v2`-suffixed base and normalizes to exactly one `/v2`. `.env` files are **not** loaded automatically.
 
+## Account commands
+
+`/v2/me/*` needs an API key (`playpulse login`). Create the first key in the dashboard; afterwards `me keys create` issues more.
+
+| Command | What it does |
+| --- | --- |
+| `playpulse me credits` | plan, balance, weekly allowance/spend, cap, active key count |
+| `playpulse me usage [--from] [--to] [--group-by endpoint\|day\|key]` | usage rollups |
+| `playpulse me keys list` | prefix, name, status (including `expired`), created, grace window, last four |
+| `playpulse me keys create [--name]` | create a key; the secret is shown exactly once |
+| `playpulse me keys revoke <prefix> [--yes]` | revoke a key (interactive confirmation unless `--yes`) |
+| `playpulse me keys rotate <prefix> [--grace-hours 0-168]` | rotated replacement with a 24h default grace |
+| `playpulse me topup --credits <n>` | XLM invoice with exact address, memo, and amount |
+| `playpulse me invoices` | invoice status, credits, amount, memo, tx hash, timestamps |
+
+The full secret from `keys create` / `keys rotate` is printed once and never stored by the CLI. In `--json` mode the reveal is the API payload on stdout and the one-time warning goes to stderr, so piping to a file still works. XLM and stroop amounts are printed exactly as the API sends them (strings, never floats).
+
+Top-ups require sending **exactly** the amount shown to the printed address with **exactly** the printed memo. A different or missing memo cannot be matched to the account. `me topup` reports `503 TOPUPS_NOT_CONFIGURED` honestly when the deployment has not enabled the XLM rail.
+
+```bash
+playpulse me credits
+playpulse me keys create --name ci
+playpulse me keys rotate abcd234567 --grace-hours 48
+playpulse me topup --credits 500
+playpulse me invoices --json
+```
+
 ## Read commands
 
 All read commands accept the global options above and `--json`.
