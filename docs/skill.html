@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent skill — PlayPulse</title>
+  <meta name="description" content="Install the PlayPulse Agent Skill, see how it chooses REST, GraphQL or the CLI, and review its credential and privacy rules." />
+  <link rel="stylesheet" href="/docs/css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3530'/%3E%3Cpolyline points='8,36 22,36 28,20 36,48 42,36 56,36' fill='none' stroke='%2335b08f' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="PlayPulse agent guide" />
+  <link rel="service-desc" type="application/json" href="/openapi.json" title="PlayPulse OpenAPI 3.1 specification" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="PlayPulse home"><span class="brand-name">Play<span class="accent">Pulse</span></span><span class="brand-sub">Pulse of apps</span></a>
+      <nav aria-label="Primary">
+      <a data-nav="product" href="/">Product</a>
+      <a data-nav="business" href="/docs/business.html">Business</a>
+      <a data-nav="developers" href="/docs/developers.html" class="is-active" aria-current="page">Developers</a>
+      <a data-nav="pricing" href="/docs/pricing.html">Pricing</a>
+      <a data-nav="docs" href="/docs/">Docs</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="/api-docs">API reference</a>
+        <a class="btn btn-primary btn-small" href="/auth/login">Sign up free</a>
+      </div>
+    </div>
+    <div class="subnav"><div class="subnav-inner" role="navigation" aria-label="Section">
+        <a href="/docs/developers.html">Overview</a>
+        <a href="/docs/endpoints.html">Endpoints</a>
+        <a href="/docs/graphql.html">GraphQL</a>
+        <a href="/docs/auth.html">Auth &amp; keys</a>
+        <a href="/docs/errors.html">Errors</a>
+        <a href="/docs/throttling.html">Limits</a>
+        <a href="/docs/localization.html">Localization</a>
+        <a href="/docs/cli.html">CLI</a>
+        <a href="/docs/skill.html" class="is-active" aria-current="page">Agent skill</a>
+      </div></div>
+  </header>
+
+  <main>
+    <h1>PlayPulse agent skill</h1>
+    <p class="lead">
+      The skill is a compact playbook that teaches a coding or research agent
+      when PlayPulse fits, which surface to use, how to authenticate, what each
+      call costs, and how to stop cleanly on 401/402/429/504. It ships with the
+      same release as the API and the CLI.
+    </p>
+
+    <h2>Install</h2>
+    <p>
+      Use the Agent Skills CLI from the repository. The skill lives in
+      <code>skills/playpulse/</code>; the CLI discovers it by name or by path.
+    </p>
+<pre><code>npx skills add srikanthlogic/PlayPulse --skill playpulse
+
+# pin a branch or release tag for reproducibility
+npx skills add https://github.com/srikanthlogic/PlayPulse/tree/v0.0.5 --skill playpulse</code></pre>
+    <p>
+      To check what a repository offers before installing, add
+      <code>--list</code>:
+    </p>
+<pre><code>npx skills add srikanthlogic/PlayPulse --list</code></pre>
+    <p>
+      Installed skills are plain files. If your tool reads skills from a
+      directory instead, copy <code>skills/playpulse/</code> — the folder holds
+      <code>SKILL.md</code>, <code>references/endpoints.md</code>, and
+      <code>references/cli.md</code>. The metadata pins
+      <code>version: 0.0.5</code> and
+      <code>compatibility: playpulse &gt;= 0.0.5</code>, so keep the skill and
+      the CLI on the same release.
+    </p>
+
+    <h2>What it knows</h2>
+    <ul>
+      <li>Which jobs PlayPulse covers: app details, listings and metadata, ratings, reviews, permissions, data safety, availability, search suggestions, charts, developer catalogs, and rating/metadata change history.</li>
+      <li>That the API returns review <em>text</em> — sentiment scoring is the agent's job, not an endpoint.</li>
+      <li>The canonical contract: <a href="/openapi.json"><code>/openapi.json</code></a>, the compact guide <a href="/llms.txt"><code>/llms.txt</code></a>, and the human pages under <a href="/docs/">/docs/</a>.</li>
+      <li>The cost model: per-call credits, a flat 5-credit export, <code>X-Credits-Charged</code>, free <code>/v2/me/*</code> reads, and the anonymous 100 credits/day pool.</li>
+      <li>Recovery: 400 means fix the request, 401/403 means stop and ask a human, 402 means report the balance and top up, 429/504 mean wait <code>Retry-After</code> and back off.</li>
+    </ul>
+
+    <h2>How it chooses a surface</h2>
+    <table>
+      <tr><th>Surface</th><th>The skill picks it when</th></tr>
+      <tr>
+        <td>REST <code>/v2</code></td>
+        <td>The default: one read or a filtered review page, a streaming export, or a conditional <code>If-None-Match</code> watch.</td>
+      </tr>
+      <tr>
+        <td>GraphQL <code>POST /v2/graphql</code></td>
+        <td>One request needs several related reads — for example an app, its reviews and its similar apps — and the agent can use introspection.</td>
+      </tr>
+      <tr>
+        <td><a href="/docs/cli.html"><code>playpulse</code> CLI</a></td>
+        <td>The agent has a shell and Node 22+, and wants the CLI to handle key resolution, retries, atomic exports, and exit codes.</td>
+      </tr>
+    </table>
+    <p>
+      The skill never builds new work against <code>/api/</code>. That mount is the
+      frozen v1 surface with the legacy error shape.
+    </p>
+
+    <h2>Example prompts</h2>
+<pre><code>“Find the Play Store listing for com.spotify.music and summarize what changed
+ since January.”
+
+“Pull the newest one-star reviews for our app, score them, and group the
+ complaints.”
+
+“Export six months of reviews for sentiment analysis — one streamed file, not
+ page-by-page calls.”
+
+“Our rating dropped after the 12 March release. Check the listing changes and
+ the low-score reviews from that week.”
+
+“Compare our app with these three competitors on rating and recent review
+ themes.”</code></pre>
+
+    <h2>Credentials and privacy</h2>
+    <ul>
+      <li>The skill reads <code>PLAYPULSE_API_KEY</code>, then the existing-scripts alias <code>GPLAY_API_KEY</code>, then the CLI config. A human creates the first key in the <a href="/dashboard">dashboard</a>; the full secret is shown once.</li>
+      <li>Keys are never printed, logged, pasted into chat, or committed. The CLI masks them, and the server stores only a scrypt hash.</li>
+      <li>Review identity fields (<code>userName</code>, <code>userImage</code>) are omitted unless the task explicitly needs <code>userdata=true</code>; developer replies need <code>replies=true</code>.</li>
+      <li>Anonymous callers get only 100 credits/day per IP. If a task needs more than a couple of calls, the skill asks the human for a key instead of looping.</li>
+      <li>Rotate without downtime through <a href="/docs/auth.html">the key API</a>; the old key keeps working for the grace window (default 24 hours).</li>
+    </ul>
+
+    <h2>Related references</h2>
+    <ul>
+      <li><a href="/llms.txt"><code>/llms.txt</code></a> — the compact machine-readable guide the skill links to.</li>
+      <li><a href="/openapi.json"><code>/openapi.json</code></a> — OpenAPI 3.1, generated from the response schemas; validate every parameter here.</li>
+      <li><a href="/docs/cli.html">CLI page</a> — install, commands, exit codes, and scripting with <code>--json</code>.</li>
+      <li><a href="/docs/endpoints.html">Endpoints</a>, <a href="/docs/graphql.html">GraphQL</a>, <a href="/docs/errors.html">Errors</a>, and <a href="/docs/billing.html">Billing</a>.</li>
+      <li>Source: <a href="https://github.com/srikanthlogic/PlayPulse/tree/main/skills/playpulse"><code>skills/playpulse/</code></a> in the repository.</li>
+    </ul>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-cols">
+        <div>
+          <h3>Product</h3>
+          <ul>
+            <li><a href="/">What it does</a></li>
+            <li><a href="/docs/business.html">For business</a></li>
+            <li><a href="/docs/pricing.html">Pricing</a></li>
+            <li><a href="/docs/demo.html">Demo showcase</a></li>
+            <li><a href="/auth/login">Sign up free</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Developers</h3>
+          <ul>
+            <li><a href="/docs/developers.html">Developer guide</a></li>
+            <li><a href="/docs/cli.html">CLI</a></li>
+            <li><a href="/docs/skill.html">Agent skill</a></li>
+            <li><a href="/docs/endpoints.html">Endpoints</a></li>
+            <li><a href="/docs/graphql.html">GraphQL</a></li>
+            <li><a href="/api-docs">API reference</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Documentation</h3>
+          <ul>
+            <li><a href="/docs/">All documentation</a></li>
+            <li><a href="/docs/deployment.html">Deployment</a></li>
+            <li><a href="/docs/roadmap.html">Roadmap</a></li>
+            <li><a href="/docs/changelog.html">Changelog</a></li>
+            <li><a href="/dashboard">Dashboard</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Legal</h3>
+          <ul>
+            <li><a href="/docs/terms.html">Terms of Service</a></li>
+            <li><a href="/docs/privacy.html">Privacy Policy</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-base">
+        <p>PlayPulse &mdash; Pulse of apps. Google Play reviews, ratings, listings and change history as an API.</p>
+        <p>Independent project; not affiliated with Google. <a href="https://github.com/srikanthlogic/PlayPulse">github.com/srikanthlogic/PlayPulse</a></p>
+      </div>
+    </div>
+  </footer>
+  <script src="/docs/js/main.js"></script>
+</body>
+</html>

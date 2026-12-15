@@ -2,7 +2,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { COMMANDS } from '../../cli/src/registry.js';
 
 const readDoc = (name) => readFileSync(new URL('../../docs/' + name, import.meta.url), 'utf8');
 
@@ -20,7 +21,7 @@ test('#285 every top-level docs page carries the "Pulse of apps" header and foot
   const pages = readdirSync(new URL('../../docs', import.meta.url))
     .filter((name) => name.endsWith('.html'))
     .sort();
-  assert.equal(pages.length, 18, 'expected all 18 top-level docs pages');
+  assert.equal(pages.length, 20, 'expected all 20 top-level docs pages');
 
   for (const name of pages) {
     const html = readDoc(name);
@@ -482,4 +483,200 @@ test('signup abuse caps are documented with defaults, env knobs and audit action
   assert.match(text, /signup\.cap_refused/);
   assert.match(text, /key\.create_cap_refused/);
   assert.match(text, /HMAC hashes/);
+});
+
+// ─── #332: customer docs for the CLI and agent skill ────────────────────────
+
+const decodeEntities = (value) => value
+  .replace(/&lt;/g, '<')
+  .replace(/&gt;/g, '>')
+  .replace(/&quot;/g, '"')
+  .replace(/&amp;/g, '&');
+
+const GLOBAL_FLAGS = new Set([
+  'base-url', 'api-key', 'timeout', 'header', 'json', 'quiet', 'no-color', 'help', 'version'
+]);
+const COMMAND_PATHS = COMMANDS.map((command) => command.path);
+
+function resolveCliCommand(tokens) {
+  let match = null;
+  for (const path of COMMAND_PATHS) {
+    if (path.length > tokens.length) continue;
+    if (!path.every((part, index) => part === tokens[index])) continue;
+    if (!match || path.length > match.length) match = path;
+  }
+  return match;
+}
+
+// Walk one `playpulse ...` snippet and reject invented subcommands or flags.
+function checkCliMention(snippet) {
+  const words = (snippet.match(/"[^"]*"|'[^']*'|\S+/g) ?? [])
+    .map((word) => word.replace(/;$/, ''));
+  assert.equal(words[0], 'playpulse');
+  const base = [];
+  const flags = [];
+  for (const word of words.slice(1)) {
+    if (word.startsWith('--')) {
+      flags.push(word.split('=')[0].slice(2));
+      continue;
+    }
+    if (word.startsWith('-') && word !== '-') continue;
+    if (flags.length) continue;
+    base.push(word);
+  }
+  if (!base.length) {
+    return flags.every((flag) => GLOBAL_FLAGS.has(flag))
+      ? null
+      : `global-only invocation uses unknown flag(s): ${flags.join(', ')}`;
+  }
+  const path = resolveCliCommand(base);
+  if (!path) return `unknown command: ${base.join(' ')}`;
+  const command = COMMANDS.find((entry) => entry.path.join(' ') === path.join(' '));
+  if (command.group && base.length > path.length) {
+    const next = base[path.length];
+    const child = COMMANDS.find((entry) => entry.path.length === path.length + 1
+      && path.every((part, index) => entry.path[index] === part)
+      && entry.path[entry.path.length - 1] === next);
+    if (!child) return `unknown subcommand: ${base.slice(0, path.length + 1).join(' ')}`;
+  }
+  const allowed = new Set([...GLOBAL_FLAGS, ...Object.keys(command.options ?? {})]);
+  const unknown = flags.filter((flag) => !allowed.has(flag));
+  if (unknown.length) return `${path.join(' ')} uses unknown flag(s): ${unknown.join(', ')}`;
+  return null;
+}
+
+// <code> holds both single commands and whole <pre> blocks in these pages.
+function playpulseSnippets(html) {
+  const snippets = [];
+  for (const block of html.matchAll(/<code>([\s\S]*?)<\/code>/g)) {
+    for (const line of decodeEntities(block[1]).split('\n')) {
+      const trimmed = line.trim().replace(/\\$/, '');
+      if (/^playpulse\b/.test(trimmed)) snippets.push(trimmed);
+    }
+  }
+  return snippets;
+}
+
+const DEPRECATED_CALL = /\/api\/(?:apps|reviews|developers|suggest|me|health|categories|collections|lists|graphql)\b/;
+const REAL_LOOKING_KEY = /gpa_[a-z2-7]{10}_[A-Za-z0-9]{16,}/;
+
+test('#332 CLI page documents install, configuration, scripting and recovery', () => {
+  const cli = readDoc('cli.html');
+  const text = asText(cli);
+
+  assert.match(text, /npm install -g @playpulse\/cli/, 'must document the global install');
+  assert.match(text, /npx @playpulse\/cli/, 'must document the no-install path');
+  for (const name of [
+    'PLAYPULSE_BASE_URL', 'PLAYPULSE_API_KEY', 'GPLAY_API_KEY', 'PLAYPULSE_TIMEOUT_MS'
+  ]) {
+    assert.ok(text.includes(name), `CLI page must document ${name}`);
+  }
+  assert.match(text, /--json/, 'must document JSON output');
+  assert.match(text, /Idempotency-Key/, 'must document safe POST retries');
+  assert.match(text, /0600/, 'must state the config file mode');
+  assert.match(text, /0700/, 'must state the config directory mode');
+  assert.match(text, /TOPUPS_NOT_CONFIGURED/, 'must document the top-up rail being off');
+
+  // The exit-code table is the scripting contract.
+  for (const code of ['0', '1', '2', '3', '4', '5', '6']) {
+    assert.match(cli, new RegExp(`<td><code>${code}</code></td>`), `CLI page must document exit code ${code}`);
+  }
+  assert.match(text, /401\/403/);
+  assert.match(text, /429/);
+  assert.match(text, /408\/502\/503\/504/);
+
+  assert.doesNotMatch(cli, DEPRECATED_CALL, 'CLI quickstart must use /v2/, not /api/');
+  assert.doesNotMatch(cli, REAL_LOOKING_KEY, 'CLI examples must not contain a real-looking key');
+});
+
+test('#332 CLI page covers every command in the registry', () => {
+  const cli = decodeEntities(readDoc('cli.html'));
+  const missing = COMMANDS
+    .filter((command) => !command.group)
+    .map((command) => `playpulse ${command.path.join(' ')}`)
+    .filter((phrase) => !cli.includes(phrase));
+  assert.deepEqual(missing, [], `CLI page is missing: ${missing.join(', ')}`);
+});
+
+test('#332 CLI page commands and flags exist in the registry', () => {
+  const failures = [];
+  for (const snippet of playpulseSnippets(readDoc('cli.html'))) {
+    const problem = checkCliMention(snippet);
+    if (problem) failures.push(`${problem}\n  in: ${snippet}`);
+  }
+  assert.deepEqual(failures, [], failures.join('\n'));
+});
+
+test('#332 skill page documents install, routing, credentials and privacy', () => {
+  const skill = readDoc('skill.html');
+  const text = asText(skill);
+
+  assert.match(text, /npx skills add srikanthlogic\/PlayPulse --skill playpulse/,
+    'must document the install command');
+  assert.match(text, /--list/, 'must document checking discovery first');
+  for (const surface of ['REST', 'GraphQL', 'CLI']) {
+    assert.match(text, new RegExp(`\\b${surface}\\b`), `must explain the ${surface} surface`);
+  }
+  for (const link of ['/llms.txt', '/openapi.json', '/docs/cli.html']) {
+    assert.ok(skill.includes(`href="${link}"`), `skill page must link ${link}`);
+  }
+  assert.ok(text.includes('PLAYPULSE_API_KEY'), 'must document the preferred key variable');
+  assert.ok(text.includes('GPLAY_API_KEY'), 'must document the compatibility alias');
+  assert.match(text, /userdata=true/, 'must document the review privacy default');
+  assert.match(text, /100 credits\/day per IP/, 'must state the anonymous pool');
+  assert.match(text, /never printed/i, 'must forbid printing keys');
+
+  // Keep the page on the shipped skill version instead of a hand-maintained claim.
+  const version = readRepoFile('skills/playpulse/SKILL.md').match(/^version:\s*(\S+)$/m)[1];
+  assert.ok(text.includes(`version: ${version}`), `skill page must show version ${version}`);
+  assert.ok(text.includes(`playpulse >= ${version}`), 'skill page must show the compatibility line');
+
+  assert.doesNotMatch(skill, DEPRECATED_CALL, 'skill page must route new work to /v2/');
+  assert.doesNotMatch(skill, REAL_LOOKING_KEY, 'skill examples must not contain a real-looking key');
+});
+
+test('#332 index, developer guide, llms.txt and README point at the CLI and skill', () => {
+  for (const page of ['index.html', 'developers.html']) {
+    const html = readDoc(page);
+    assert.ok(html.includes('href="/docs/cli.html"'), `${page} must link the CLI page`);
+    assert.ok(html.includes('href="/docs/skill.html"'), `${page} must link the skill page`);
+  }
+
+  const developers = asText(readDoc('developers.html'));
+  assert.match(developers, /npm install -g @playpulse\/cli/, 'developer quickstart must show the CLI install');
+  assert.match(developers, /npx skills add srikanthlogic\/PlayPulse --skill playpulse/,
+    'developer guide must show the skill install');
+
+  const llms = readRepoFile('docs/llms.txt');
+  assert.match(llms, /\/docs\/cli\.html/);
+  assert.match(llms, /\/docs\/skill\.html/);
+  assert.match(llms, /npm install -g @playpulse\/cli/);
+  assert.match(llms, /npx skills add srikanthlogic\/PlayPulse --skill playpulse/);
+  assert.match(llms, /PLAYPULSE_API_KEY/);
+
+  const readme = readRepoFile('README.md');
+  assert.match(readme, /docs\/cli\.html/);
+  assert.match(readme, /docs\/skill\.html/);
+  assert.match(readme, /npm install -g @playpulse\/cli/);
+  assert.match(readme, /npx skills add srikanthlogic\/PlayPulse --skill playpulse/);
+
+  // The developer subnav exposes the new pages from every developer doc.
+  for (const page of [
+    'developers.html', 'endpoints.html', 'graphql.html', 'auth.html',
+    'errors.html', 'throttling.html', 'localization.html'
+  ]) {
+    const html = readDoc(page);
+    assert.ok(html.includes('href="/docs/cli.html"'), `${page} subnav must link the CLI page`);
+    assert.ok(html.includes('href="/docs/skill.html"'), `${page} subnav must link the skill page`);
+  }
+});
+
+test('#332 new customer docs pages only link to pages that exist', () => {
+  for (const page of ['cli.html', 'skill.html']) {
+    for (const match of readDoc(page).matchAll(/href="(\/docs\/[^"#]+\.html)(?:#[^"]*)?"/g)) {
+      const file = match[1].replace('/docs/', '');
+      assert.ok(existsSync(new URL('../../docs/' + file, import.meta.url)),
+        `${page} links to missing /docs/${file}`);
+    }
+  }
 });
