@@ -69,6 +69,12 @@ playpulse login --api-key "$PLAYPULSE_API_KEY"
 playpulse reviews com.instagram.android --score 1 --sort newest --num 20
 playpulse me credits</code></pre>
     <p>
+      The 0.0.5 npm publication is still pending a repository token
+      (<a href="https://github.com/srikanthlogic/PlayPulse/issues/354">#354</a>); until
+      <code>npm view @playpulse/cli version</code> answers, install the tarball
+      attached to the release instead of the registry name.
+    </p>
+    <p>
       Add <code>--json</code> when a script consumes the output: the payload goes to
       stdout and diagnostics go to stderr. Failures map to exit codes instead of
       parsed prose &mdash; <code>3</code> for auth, <code>4</code> for credits,
