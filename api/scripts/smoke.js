@@ -11,6 +11,7 @@
  */
 
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const PORT = process.env.SMOKE_PORT || 3199;
 const BASE = `http://localhost:${PORT}`;
@@ -75,7 +76,8 @@ async function runCheck (check) {
 
 async function main () {
   console.log(`Starting server on port ${PORT}...`);
-  const server = spawn('node', ['server.js'], {
+  const server = spawn(process.execPath, [fileURLToPath(new URL('../server.js', import.meta.url))], {
+    cwd: fileURLToPath(new URL('..', import.meta.url)),
     env: { ...process.env, PORT, LOGGING: 'false' },
     stdio: ['ignore', 'pipe', 'pipe']
   });

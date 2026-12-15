@@ -8,6 +8,8 @@ import swaggerUi from 'swagger-ui-express';
 import compression from 'compression';
 import crypto from 'node:crypto';
 import fs from 'fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import morgan from 'morgan';
 import cors from 'cors';
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
@@ -26,6 +28,10 @@ import { statusJsonHandler, statusPageHandler } from './lib/status.js';
 
 const app = Express();
 const port = process.env.PORT || 3000;
+const API_ROOT = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(API_ROOT, '..');
+const DOCS_ROOT = path.join(REPO_ROOT, 'docs');
+const OPENAPI_FILE = path.join(API_ROOT, 'openapi', 'swagger.json');
 
 app.set('trust proxy', 1);
 
@@ -115,17 +121,17 @@ if (process.env.LOGGING || false) {
   app.use(morgan('combined'));
 }
 
-const swaggerDocument = JSON.parse(fs.readFileSync('./openapi/swagger.json', 'utf8'));
+const swaggerDocument = JSON.parse(fs.readFileSync(OPENAPI_FILE, 'utf8'));
 
 const options = {
   customCss: '.swagger-ui .topbar { display: none }'
 };
 
-app.use('/openapi.json', Express.static('openapi/swagger.json'));
+app.use('/openapi.json', Express.static(OPENAPI_FILE));
 // Agent-native discovery: the llms.txt guide advertises the OpenAPI spec
 // and the human developer guide via RFC 8288 Link headers, and is mirrored
 // at the well-known location so crawlers/agents find it without the docs.
-const llmsStatic = Express.static('docs/llms.txt', {
+const llmsStatic = Express.static(path.join(DOCS_ROOT, 'llms.txt'), {
   setHeaders: (res) => {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('Link', '</openapi.json>; rel="service-desc"; type="application/json", </docs/developers.html>; rel="service-doc"; type="text/html"');
@@ -133,7 +139,7 @@ const llmsStatic = Express.static('docs/llms.txt', {
 });
 app.use('/llms.txt', llmsStatic);
 app.use('/.well-known/llms.txt', llmsStatic);
-app.use('/docs', Express.static('docs', { index: 'index.html' }));
+app.use('/docs', Express.static(DOCS_ROOT, { index: 'index.html' }));
 
 app.get('/healthz', function (req, res) {
   res.json({ status: 'ok' });
@@ -225,7 +231,7 @@ app.use('/v2/', router);
 
 // Landing page at the root: free-plan pitch + sign-up entry point
 // (/auth/login). API docs remain at /api-docs.
-const landingHtml = fs.readFileSync(new URL('./docs/landing.html', import.meta.url), 'utf8');
+const landingHtml = fs.readFileSync(new URL('../docs/landing.html', import.meta.url), 'utf8');
 
 app.get('/', function (req, res) {
   res.type('html').send(landingHtml);

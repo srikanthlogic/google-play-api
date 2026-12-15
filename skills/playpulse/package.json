@@ -1,0 +1,12 @@
+{
+  "name": "@playpulse/skill",
+  "version": "0.0.5",
+  "private": true,
+  "description": "PlayPulse customer Agent Skill",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "author": "PlayPulse contributors",
+  "license": "AGPL-3.0-only"
+}

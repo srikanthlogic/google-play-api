@@ -28,6 +28,7 @@ fly.staging.toml
 
 # Testing
 test.js
+api/test.js
 newman
 # PostmanCollections - needed for generateoas script during build
 coverage
@@ -63,10 +64,10 @@ tmp
 temp
 # Repo-only material (never in the image; allowlist Dockerfile copies
 # only runtime paths, this is belt-and-suspenders for the build context)
-test/
-bruno/
+api/test/
+api/bruno/
 examples/
 v2-plan/
 PostmanCollections/
 .data/
-openapi/swagger.json
+api/openapi/swagger.json

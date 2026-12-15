@@ -1,0 +1,27 @@
+{
+  "name": "@playpulse/cli",
+  "version": "0.0.5",
+  "description": "PlayPulse command-line client for Google Play app data, reviews, history and account management",
+  "type": "module",
+  "bin": {
+    "playpulse": "./bin/playpulse.js"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test --experimental-test-module-mocks test/*.test.js"
+  },
+  "author": "PlayPulse contributors",
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/srikanthlogic/PlayPulse.git",
+    "directory": "cli"
+  },
+  "homepage": "https://github.com/srikanthlogic/PlayPulse#readme"
+}

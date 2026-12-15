@@ -32,8 +32,8 @@ build/
 
 newman
 
-openapi/swagger.json
+api/openapi/swagger.json
 # CI test artifacts
-bruno/*/junit.xml
+api/bruno/*/junit.xml
 eslint-report.json
-test/junit-unit.xml
+api/test/junit-unit.xml

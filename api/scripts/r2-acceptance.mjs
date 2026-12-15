@@ -15,16 +15,19 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
 const PORT = process.env.PORT || 3399;
 const BASE = `http://127.0.0.1:${PORT}`;
 const org = `acc_${crypto.randomBytes(3).toString('hex')}`;
 const failures = [];
+const API_ROOT = fileURLToPath(new URL('..', import.meta.url));
+const APIKEY = fileURLToPath(new URL('./apikey.mjs', import.meta.url));
 
 function cli (args, { allowFailure = false } = {}) {
   try {
-    return execFileSync('node', ['scripts/apikey.mjs', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    return execFileSync(process.execPath, [APIKEY, ...args], { cwd: API_ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (err) {
     if (allowFailure) return `${err.stdout || ''}${err.stderr || ''}`;
     throw err;
@@ -64,7 +67,8 @@ async function main () {
   const restricted = fields(cli(['create', '--org', org, '--name', 'pinned', '--allow-cidr', '10.0.0.0/8']));
   const meKeys = cli(['list', '--org', org]);
 
-  const server = spawn('node', ['server.js'], {
+  const server = spawn(process.execPath, [fileURLToPath(new URL('../server.js', import.meta.url))], {
+    cwd: API_ROOT,
     // Scheduler off: this gate asserts auth promises with an explicit
     // --credits 100 grant; a boot-time weekly refill would change the balance.
     env: { ...process.env, PORT: String(PORT), GPLAY_AUTH_MODE: 'required', GPLAY_REFILL_SCHEDULER: 'off', GPLAY_IP_SALT: `acc-${org}-0123456789abcdef` },

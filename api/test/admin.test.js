@@ -715,7 +715,7 @@ test('generated OpenAPI restricts every admin operation to the v2 server', (t) =
 });
 
 test('deployment docs cover the admin token, console routes and rotation', () => {
-  const html = fs.readFileSync(path.join(REPO_ROOT, 'docs/deployment.html'), 'utf8');
+  const html = fs.readFileSync(path.join(REPO_ROOT, '..', 'docs/deployment.html'), 'utf8');
 
   assert.match(html, /GPLAY_ADMIN_TOKEN/);
   assert.match(html, /href="\/docs\/deployment\.html#operator-console"|id="operator-console"/);

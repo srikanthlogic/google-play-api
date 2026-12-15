@@ -332,7 +332,7 @@ test('the shared router starts the scheduler exactly once at module evaluation',
 });
 
 test('the operations runbook covers custody, reserve, secrets, price and alerts', () => {
-  const file = fileURLToPath(new URL('../docs/deployment.html', import.meta.url));
+  const file = fileURLToPath(new URL('../../docs/deployment.html', import.meta.url));
   const html = readFileSync(file, 'utf8');
   for (const needle of [
     'Freighter', 'Lobstr', 'we custody', 'recovery phrase',
